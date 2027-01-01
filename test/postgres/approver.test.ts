@@ -100,6 +100,23 @@ describe('the approver is who manages the project when the hours are submitted',
   });
 });
 
+test('a week that is submitted in the call that makes it goes to the project manager', async () => {
+  const project = await staffedProject(app, before, team, 'Made submitted');
+  const made = { psa_project: project.id, period_start: '2026-03-02', period_end: '2026-03-08', status: 'submitted' };
+  const { id } = await team[0].user.create('psa_timesheet', made);
+  expect(await sheet(id)).toMatchObject({ status: 'submitted', approver: before.id, entered_by: team[0].id });
+  expect((await asked(id)).map((request) => request.people)).toEqual([[before.id]]);
+});
+
+test('a week that moves to another project as it is submitted goes to the manager of that one', async () => {
+  const from = await staffedProject(app, before, team, 'Moved from');
+  const to = await staffedProject(app, after, team, 'Moved to');
+  const { id } = await team[0].user.create('psa_timesheet', { psa_project: from.id, period_start: '2026-03-02', period_end: '2026-03-08' });
+  expectOk(await team[0].user.call('PATCH', `/data/psa_timesheet/${id}`, { psa_project: to.id, status: 'submitted' }), 'move and submit');
+  expect((await sheet(id)).approver).toBe(after.id);
+  expect((await asked(id)).map((request) => request.people)).toEqual([[after.id]]);
+});
+
 describe('nobody approves what is their own, or what they entered', () => {
   test('with nobody left, an administrator who is not one of them is asked', async () => {
     const [user] = await app.users(1);
@@ -148,6 +165,7 @@ describe('nobody approves what is their own, or what they entered', () => {
     expect((await sheet(entered.id)).entered_by).toBe(id);
     expect(await week(team[0], project.id)).toBe(entered.id);
     expectOk(await submit(team[0].user, entered.id), 'submit');
+    expect((await sheet(entered.id)).approver).toBeNull();
     const [request] = await asked(entered.id);
     expect(request.people).toEqual([lead.id]);
     expect((await decide(app.owner, request.id, 'approve')).status).toBe(403);
@@ -175,8 +193,9 @@ test('only the person submits their hours', async () => {
   for (const [who, status] of [[before.user, 404], [lead.user, 403], [team[1].user, 404], [app.owner, 403]] as const) {
     expect((await submit(who, id)).status, who.email).toBe(status);
   }
-  const refused = await app.owner.call('PATCH', `/data/psa_timesheet/${id}`, { status: 'submitted', owner_id: app.owner.email });
-  expect(refused.ok).toBe(false);
+  // Nor by taking them over in the same call.
+  const [{ id: admin }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${app.owner.email}'`);
+  expect((await app.owner.call('PATCH', `/data/psa_timesheet/${id}`, { status: 'submitted', owner_id: admin })).status).toBe(403);
   // Nor in the call that makes the timesheet.
   const made = { psa_project: project.id, owner_id: team[1].id, period_start: '2026-03-02', period_end: '2026-03-08', status: 'submitted' };
   expect((await before.user.call('POST', '/data/psa_timesheet', made)).status).toBe(403);

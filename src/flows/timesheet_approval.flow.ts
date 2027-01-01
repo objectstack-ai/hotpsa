@@ -13,9 +13,9 @@ type FlowEdge = Flow['edges'][number];
  * those they entered for somebody else: then the delivery leads are asked, and with none of
  * them left an administrator. A recall returns it to Draft.
  *
- * PLATFORM-GAP objectstack-ai/objectstack (number to follow): an app cannot hand a waiting request to
+ * PLATFORM-GAP objectstack-ai/objectstack#47724: an app cannot hand a waiting request to
  * somebody else, so after a change of manager it stays with the old one until it is recalled or reassigned.
- * PLATFORM-GAP objectstack-ai/objectstack (number to follow): a delivery lead cannot decide a request
+ * PLATFORM-GAP objectstack-ai/objectstack#47725: a delivery lead cannot decide a request
  * without being asked, so they decide only those that come to them.
  */
 const RECALLED = {
