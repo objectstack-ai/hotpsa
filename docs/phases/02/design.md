@@ -152,7 +152,7 @@ Finance is a new position. Cost is opened person by person: Finance ticks **sees
 
 **My Week** is a page of its own: one row for each job that the person holds on an open project, and for each job with hours of theirs in that week; seven days, totals below. A cell is one entry and is saved when it is left;
 emptying it deletes the entry. A second ordinary entry of one person for the same job and day is refused, also when two windows save at once. Corrections stand in rows of their own and are not typed into a cell. *Submit Week* submits every timesheet of that week, and says for each
-project that was refused why. A row that is submitted or approved cannot be typed in. *Notes* and *Not billable* open from the cell. All jobs are there without being added, so the button *same rows as last week* of the product design is not needed. On a phone it shows one day.
+project that was refused why. A row that is submitted or approved cannot be typed in. *Notes* and *Not billable* open from the cell. All jobs are there without being added, so no button *same rows as last week* is needed. On a phone it shows one day.
 
 ![My Week of a consultant: three rows, seven days, the total of each day and the button Submit Week.](images/my-week.png)
 
@@ -176,7 +176,7 @@ and the test kit set it. Where it is off, the page says so, and hours can still 
 
 | | When |
 |---|---|
-| Billing, billing batches, adjustments, charging hours over, whether rebilled expenses count toward the cap, a monthly fee that changes, prices that begin on a day, a price of one person, receipts | 0.3 |
+| Billing, billing batches, adjustments, charging hours over, whether rebilled expenses count toward the cap, a monthly fee that changes, prices that begin on a day, taking prices again in bulk, a price of one person, receipts | 0.3 |
 | Bookings, leave, open jobs, utilization, the share of a person that is available | 0.4 |
 | Overview, revenue forecast, AI that drafts | 1.0 |
 | Several currencies, month-end closing of revenue, paying expenses back to employees | not before 1.0 |
@@ -189,8 +189,8 @@ and the test kit set it. Where it is off, the page says so, and hours can still 
 | What does a cancelled project earn? | What is entered as final amount (rule 26) |
 | Who approves a project manager's own hours? | A delivery lead (rule 8). Today it is an administrator |
 | Is the first month of a retainer a whole one? | By the day (rules 19, 27) |
-| Does a project manager see the money of a project on which they are only on the team? | The product design says *own projects*. Agreed: bill rates, contract value, earned, revenue when it is done and expenses yes, as in 0.1; cost and margin never. Closing these too means keeping them apart from the project as well |
-| Where does the forecast margin of all projects stand? | In a list of its own, *Project Margins*, and not as a column of the project list as the product design says: so cost cannot leak through the project |
+| Does a project manager see the money of a project on which they are only on the team? | The Chinese original said *own projects*, which left this open. Agreed: bill rates, contract value, earned, revenue when it is done and expenses yes, as in 0.1; cost and margin never. Closing these too means keeping them apart from the project as well |
+| Where does the forecast margin of all projects stand? | In a list of its own, *Project Margins*, and not as a column of the project list, as the Chinese original had it: so cost cannot leak through the project |
 | May a month be closed while hours in it still wait? | Yes, and they can still be approved (rule 7). Otherwise a week with the end of a month in it is stuck |
 
 ## How it is cut into cards

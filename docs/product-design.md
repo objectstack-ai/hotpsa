@@ -5,7 +5,7 @@ What HotPSA is as a whole, up to 1.0. Jack, the product owner, agreed to it on 2
 
 **What counts when two texts differ:** the design of a phase in [`phases/`](phases/) for that phase, then this file, then
 [`ROADMAP.md`](ROADMAP.md) for the order. This file is the English version of the design that Jack read in Chinese; what
-[phase 2](phases/02/design.md) has worked out since is linked and not repeated. From now on it is changed here, by pull request. A change of scope goes to the product owner first. The comparison with other products that belongs to the original is kept outside the repository.
+[phase 2](phases/02/design.md) has worked out since is linked and not repeated. From now on it is changed here, by pull request. A change of scope goes to the product owner first. 
 
 **Names:** the original speaks of *roles*. The platform keeps that word for permissions, so here it is a **job**. Names of objects that are not built yet are
 settled by the design of their phase.
@@ -60,8 +60,8 @@ All hours and rates are by the hour; a price by the day counts as 8 hours.
 
 ### Three rules that are never broken
 
-1. An entry copies price and cost when it is written. A later change of a rate does not change the past. If a rate was entered wrongly, Finance takes the values again in bulk: a price only for hours that are in no valid batch; a cost whether
-   billed or not, but never for a day that is closed. Before, after, reason and person are kept.
+1. An entry copies price and cost when it is written: those valid on the day worked, not on the day of typing. A later change of a rate does not change the past. If a rate was entered wrongly, Finance takes the values again in bulk:
+   a cost (0.2) whether billed or not, but never for a day that is closed; a price (0.3) only for hours that are in no valid batch. Before, after, reason and person are kept.
 2. Hours, an expense or a billing item are in at most one valid billing batch at a time.
 3. What is in a valid batch is not changed. Either the batch is voided first, or a correction or an adjustment is entered.
 
@@ -70,7 +70,7 @@ All hours and rates are by the hour; a price by the day counts as 8 hours.
 - The consultant sees one table for the week. Behind it there is one timesheet for each project, and each goes to its own project manager.
 - Rows come by themselves: in 0.2 from the jobs a person holds; from 0.4 also from confirmed bookings, whose planned hours are shown lightly and taken over with a click.
 - The whole week is submitted at once. If one project is sent back, only that part is filled in again. Sending back needs a reason.
-- Corrections, closing time and who approves: [phase 2](phases/02/design.md).
+- Corrections, closing time and who approves: [phase 2](phases/02/design.md). From 0.3, hours in a valid batch cannot be sent back either, even on an open day: they are corrected, or the batch is voided first.
 - On a phone one day is shown. Nothing is entered offline.
 
 ## Staffing (0.4)
@@ -88,7 +88,7 @@ The main page lists people with their load in the coming weeks, and can be turne
 
 - A cell says what it means: *13 hours free*, *full*, *4 hours over*. Colour only helps.
 - Open jobs are summed up in one row for each month, which opens into the single jobs.
-- Whoever is chosen from a list is shown with their free hours in the chosen dates, those with time first. A period that is overbooked is marked while it is being planned.
+- The list to choose a person from can be filtered by job and free time, and shows each person's free hours in the chosen dates, those with time first. A booking shows its total hours and its hours a day, and a period that is overbooked is marked while it is being planned.
 - **Billable utilization** = billable hours ÷ (capacity − leave). Looking back it uses approved hours, looking ahead bookings.
 - **Hours that can be staffed** = (capacity − leave) × the share of the person. With 40 hours and 80 %, 32. The share does not change utilization.
 - Skills are not matched before 1.0.
@@ -125,7 +125,7 @@ A batch is a draft, locked, exported, invoiced or void. All but void are valid. 
 
 The first page of a delivery lead is a list of things to do, not charts without an action:
 
-- projects whose forecast margin is below the target
+- projects whose forecast margin is below the target, only for those who see cost
 - people who are overbooked or free in the next four weeks, and open jobs
 - last week's hours that were not submitted, and hours that wait for approval
 - amounts to bill, and the projects where they have waited longest
@@ -145,7 +145,7 @@ Nobody approves their own hours or expenses. A rule, a message or an export neve
 
 ## AI
 
-What sets HotPSA apart is that a customer can let AI change the system itself safely. In daily work AI prepares a draft and a person submits it.
+A customer can let AI change the system itself safely: an administrator reviews each change before it is published. In daily work AI prepares a draft and a person submits it.
 
 | AI does | Result | Who confirms |
 |---|---|---|
@@ -160,12 +160,12 @@ What sets HotPSA apart is that a customer can let AI change the system itself sa
 3. It writes in four steps: draft, check, confirmation by the person, save. The check saves nothing and says which rule would be broken.
 4. Sums come from the system. AI quotes the numbers that the page shows and adds up none itself.
 5. What the person may not see is treated as not there. It does not say *you may not see this cost*.
-6. What AI wrote is kept in the same history as what people wrote, with who confirmed it.
+6. What AI wrote is kept in the same history as what people wrote, marked as drafted by AI and with who confirmed it.
 
 ## Connections
 
 1. **CSV** in and out: customers, people, projects, billing batches.
-2. **One accounting software,** chosen with pilot customers.
+2. **One accounting software,** QuickBooks Online or Xero, built after pilot customers have chosen. Neither has been tried yet.
 3. **Jira:** brings work logs into the draft of a week. No tasks are synchronised.
 4. **HotCRM:** a deal that was won makes an unconfirmed project. Optional.
 
@@ -178,8 +178,8 @@ HotERP manages goods, HotPSA the time of people. Each works alone; only a compan
 3. Both keep customers of their own, matched by a customer code. They share no table.
 4. Later, purchases and subcontractors of a project come back from HotERP as cost.
 
-**Not built now.** The batch gets a neutral form, so that HotERP or any accounting software can take it. Before the connection is built these are settled: customer codes, and refusal when the currencies differ; the tax rate, or a mark that it is
-missing; a right in HotERP that only makes drafts; a unique source number, so that a second try makes no second invoice; the states that come back, credit notes and part payments included; only one way out, so no batch goes to two systems; the hours as
+**Not built now,** and not before customers can use HotERP in production. The batch gets a neutral form, so that HotERP or any accounting software can take it. Only companies that are connected will see what was paid. Before the connection is built these are settled: customer codes, and refusal when the currencies differ; the tax rate, or a mark that it is
+missing; a right in HotERP that only makes drafts; a unique source number, so that a second try makes no second invoice; the states that come back: draft, posted, reversed, deleted, and part payments, credit notes and write-offs; only one way out, so no batch goes to two systems; the hours as
 an attachment. None of it has been tried.
 
 ## Decided
@@ -189,7 +189,7 @@ Jack, 2027-01-01:
 1. Who sees the cost and the margin of projects is granted by Finance, apart from anything else.
 2. Each billing batch gives a list that can be printed, without a number and without tax.
 3. No month-end closing and no revenue records before 1.0. Earned is always worked out afresh.
-4. Hours may be booked before the contract is signed, and cost. They can be billed only once the project is confirmed.
+4. Hours may be booked before the contract is signed, and cost. They can be billed only once the project is confirmed. Presales hours are booked on a presales project.
 
 ## Assumed, and still open
 
