@@ -306,7 +306,12 @@ describe('somebody with several rights reads what any of them opens', () => {
     await readsWithoutMoney(user);
     expect(await setsCost()).toBe(403);
     await alsoHolds({ user, id }, 'manager');
-    for (const object of NAMES) expectOk(await user.call('GET', `/data/${object}/${records[object].member}`), `${object} as a manager too`);
+    for (const object of NAMES) {
+      const read = await user.call('GET', `/data/${object}/${records[object].member}`);
+      // The position shows them cost and margin, and so of the projects alone that they manage, once they are marked.
+      if (object === 'psa_project_cost') expect(read.status, object).toBe(404);
+      else expectOk(read, `${object} as a manager too`);
+    }
     await alsoHolds({ user, id }, 'finance');
     await readsAs(user, ['finance']);
     expect(await setsCost()).toBe(200);

@@ -342,6 +342,30 @@ describe('in the same moment', () => {
       [from, to] = [to, from];
     }
   });
+
+  test('approved timesheets are sent back while others are approved, the project is handed over, and the nightly run works', async () => {
+    const [first, second] = await people(app, 2, MANAGER);
+    const [director] = await people(app, 1, DIRECTOR);
+    const team = await people(app, 6, 'psa_team_member');
+    const { id } = await staffedProject(app, first, team, 'Hazel');
+    const requests = await submitted(id, team, '2026-03-04');
+    ok(await Promise.all(requests.slice(0, 3).map((request) => approve(first, request))));
+    const back = await app.database.query<Row>(`select id from psa_timesheet where psa_project = '${id}' and status = 'approved'`);
+    expect(back).toHaveLength(3);
+    const night = nightly();
+    const waiting = requests.slice(3);
+    const [change, ...answers] = await Promise.all([
+      handOver(first, id, second),
+      ...back.map((sheet) => director.user.action('psa_timesheet', 'send_back', { reason: 'Wrong day' }, String(sheet.id))),
+      ...waiting.map((request) => approve(first, request)),
+    ]);
+    await night;
+    // An approval that comes after the hand-over is refused, and given by the next manager.
+    const late = waiting.filter((_, i) => !answers[back.length + i].ok);
+    ok([change, ...answers.slice(0, back.length), ...(await Promise.all(late.map((request) => approve(second, request))))]);
+    expect(await one(`select project_manager, actual_labor_cost::float as cost from psa_project_cost where psa_project = '${id}'`))
+      .toEqual({ project_manager: second.id, cost: 3 * 400 });
+  });
 });
 
 /** An administrator starts the nightly run, for a day or for today. */
