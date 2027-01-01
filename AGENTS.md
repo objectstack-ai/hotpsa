@@ -75,8 +75,8 @@ what the owner is asked, this file holds for this repository.
   the branch with it.
 - ⛔ Nothing is copied or translated from another PSA product: no code, text, test data or list of tables and fields. What it does for its users may be
   studied in its public documentation. No other product's name or logo appears in the app.
-- HotPSA is AGPL-3.0-only with the [HotPSA Exception](LICENSE-EXCEPTION.md), and ObjectStack AI LLC may also offer it commercially (product owner,
-  2027-01-01). So ⛔ no code, text or picture from outside is merged before its author has signed [`CLA.md`](CLA.md). Outside is whoever is not employed
+- HotPSA is AGPL-3.0-only ([`LICENSE`](LICENSE)), without additional permissions, like HotERP, and ObjectStack AI LLC may also offer it commercially
+  (product owner, 2027-01-01). So ⛔ no code, text or picture from outside is merged before its author has signed [`CLA.md`](CLA.md). Outside is whoever is not employed
   by ObjectStack AI LLC and has no contract that gives it the rights.
 - **Release:** `pnpm changeset:version` in a PR of its own; its merge makes the tag and the GitHub release. *Publish to marketplace* is then started by hand for
   that tag: staging, where a session that did not build it installs and tries it, then production, on the product owner's word for that version.

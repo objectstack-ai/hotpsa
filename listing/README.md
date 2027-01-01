@@ -42,6 +42,5 @@ HotPSA needs no credentials and connects to no outside service.
 
 ## Licence and help
 
-HotPSA is open source under the [AGPL-3.0](https://github.com/objectstack-ai/hotpsa/blob/main/LICENSE) with the
-[HotPSA Exception](https://github.com/objectstack-ai/hotpsa/blob/main/LICENSE-EXCEPTION.md): you may run and change it for your own company without offering its
-source to those who use it. Questions and faults go to [GitHub Issues](https://github.com/objectstack-ai/hotpsa/issues).
+HotPSA is open source under the [AGPL-3.0](https://github.com/objectstack-ai/hotpsa/blob/main/LICENSE).
+Questions and faults go to [GitHub Issues](https://github.com/objectstack-ai/hotpsa/issues).
