@@ -5,7 +5,8 @@ import type { HookApi } from './_hook-api.js';
 
 /**
  * Only the person changes their timesheet, whoever it is shared with, and who created it for them.
- * Of others, an administrator can still decide a submitted one that no approval is waiting for.
+ * Of others, an administrator can still decide a submitted one that no approval is waiting for. Nobody
+ * approves their own, nor one they created.
  * One change of it at a time, so that one submission asks for one approval, and what was
  * submitted stays as it was. As the system, since the person may not edit the projects whose
  * rows it holds. What the totals write comes without it: that has its turn already.
@@ -22,6 +23,7 @@ const timesheetTurn: Hook = {
       status: 403,
       reasons: {
         keeps_their_own: { message: 'Only the person and whoever created a timesheet delete it, or change its person, project or period. Ask them.' },
+        own_hours: { message: 'Nobody approves a timesheet of their own, or one they created for somebody else. Ask another administrator, or reject it so that it can be submitted again.' },
       },
     },
     RECORD_LOCKED: {
@@ -66,6 +68,10 @@ const timesheetTurn: Hook = {
     const projectIds = [refId(held.psa_project), refId(input.psa_project)].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
     if (projectIds.length > 1) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
     if (ctx.event === 'beforeDelete') return;
+    if (input.status === 'approved' && held.status !== 'approved' && [refId(previous.owner_id), refId(previous.entered_by)].includes(ctx.user.id)
+      && ((ctx.session?.positions ?? []) as string[]).some((one) => ['platform_admin', 'org_owner', 'org_admin'].includes(one))) {
+      throw Object.assign(new Error(), { code: 'FORBIDDEN', reason: 'own_hours' });
+    }
     if (held.status === 'submitted' || held.status === 'approved') {
       if (held.status === 'submitted' && input.status === 'draft') throw Object.assign(new Error(), { code: 'RECORD_LOCKED', reason: 'waiting' });
       if (another) throw Object.assign(new Error(), { code: 'RECORD_LOCKED' });

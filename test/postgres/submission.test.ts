@@ -15,6 +15,8 @@ beforeAll(async () => {
   team = await people(app, 6, 'psa_team_member');
   const [{ id }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${app.owner.email}'`);
   admin = { user: app.owner, id };
+  // They manage projects here, and plan their revenue.
+  expectOk(await admin.user.call('POST', '/data/sys_user_position', { user_id: id, position: 'psa_finance' }), 'assign Finance');
 });
 afterAll(() => app?.stop());
 
@@ -144,7 +146,7 @@ describe('only the person changes their hours and their timesheet; the approver 
 
 describe('an administrator enters hours for somebody else on a timesheet that they created for them', () => {
   const week = { period_start: '2026-03-02', period_end: '2026-03-08' };
-  const KEPT = 'Only the person and whoever created a timesheet enter and change its hours. Ask them, or choose New Timesheet for Somebody Else under Timesheets, and add the hours there. Somebody else then approves it.';
+  const KEPT = 'Only the person and whoever created a timesheet enter and change its hours. Ask them, or choose New Timesheet for Somebody Else under My Timesheets, and add the hours there. Somebody else then approves it.';
 
   test('not on one that the person created, and the answer says what to do', async () => {
     const project = await staffedProject(app, admin, team, 'Created by the person');
@@ -240,6 +242,66 @@ describe('hours stay with who entered them', () => {
     expectOk(await manager.user.call('DELETE', `/data/psa_time_entry/${entry.id}`), 'delete');
     expectOk(await patchSheet(admin, sheet, { owner_id: team[0].id }), 'without hours');
   });
+});
+
+describe('what comes back from the recycle bin', () => {
+  const week = { period_start: '2026-03-02', period_end: '2026-03-08' };
+  const remove = async (person: Person, object: string, id: string) => expectOk(await person.user.call('DELETE', `/data/${object}/${id}`), 'delete').data.recycleBinEntryId as string;
+  const restore = (object: string, bin: string) => admin.user.call('POST', `/data/${object}/recycle-bin/${bin}/restore`, {});
+
+  test('a timesheet comes back with its hours, and who created it', async () => {
+    const project = await staffedProject(app, manager, [...team, admin], 'Restored');
+    const created = record(await admin.user.call('POST', '/data/psa_timesheet', { psa_project: project.id, owner_id: team[1].id, ...week }), 'create').id as string;
+    expectOk(await post(admin, { psa_timesheet: created, psa_project: project.id, entry_date: '2026-03-04', hours: 8 }), 'add');
+    const theirs = record(await book(team[0], project.id, '2026-03-04'), 'book').psa_timesheet as string;
+    const own = record(await book(admin, project.id, '2026-03-04'), 'book').psa_timesheet as string;
+    for (const [person, sheet] of [[team[0], theirs], [admin, own], [admin, created]] as const) {
+      const all = async () => ({ ...await stored(sheet), by: await app.database.query(`select entered_by, total_hours from psa_timesheet where id = '${sheet}'`) });
+      const before = await all();
+      expect(before.entries).toHaveLength(1);
+      const bin = await remove(person, 'psa_timesheet', sheet);
+      expect((await stored(sheet)).sheet).toEqual([]);
+      expectOk(await restore('psa_timesheet', bin), 'restore');
+      expect(await all()).toEqual(before);
+    }
+  });
+
+  test('an entry comes back onto its timesheet only while person, project and period are those it was entered for', async () => {
+    const project = await staffedProject(app, manager, team, 'Restored entry');
+    const elsewhere = await staffedProject(app, manager, team, 'Restored entry, elsewhere');
+    const changes = [{ owner_id: team[1].id }, { psa_project: elsewhere.id }, { period_start: '2026-03-16', period_end: '2026-03-22' }];
+    for (const [at, values] of changes.entries()) {
+      const { id: sheet } = record(await admin.user.call('POST', '/data/psa_timesheet', { psa_project: project.id, owner_id: team[2 + at].id, ...week }), 'create');
+      const entry = record(await post(admin, { psa_timesheet: sheet, psa_project: project.id, entry_date: '2026-03-04', hours: 5 }), 'add');
+      const bin = await remove(admin, 'psa_time_entry', entry.id);
+      expectOk(await patchSheet(admin, sheet, values), 'change');
+      const answer = await restore('psa_time_entry', bin);
+      expect([answer.status, answer.code, answer.message], JSON.stringify(values)).toEqual([409, 'RECORD_LOCKED',
+        'The timesheet of these hours now has another person, project or period, so they cannot be restored to it. Enter them again where they belong.']);
+      expect((await stored(sheet)).entries).toEqual([]);
+      expectOk(await patchSheet(admin, sheet, { owner_id: team[2 + at].id, psa_project: project.id, ...week }), 'change back');
+      expectOk(await restore('psa_time_entry', bin), 'restore');
+      expect((await stored(sheet)).entries).toMatchObject([{ id: entry.id }]);
+    }
+  });
+});
+
+test('nobody approves a timesheet of their own, nor one they created, also when no approval is waiting', async () => {
+  const project = await staffedProject(app, manager, [...team, admin], 'Without an approval');
+  const own = record(await book(admin, project.id, '2026-03-04'), 'book').psa_timesheet as string;
+  const created = record(await admin.user.call('POST', '/data/psa_timesheet', { psa_project: project.id, owner_id: team[0].id, period_start: '2026-03-02', period_end: '2026-03-08' }), 'create').id as string;
+  expectOk(await post(admin, { psa_timesheet: created, psa_project: project.id, entry_date: '2026-03-04', hours: 8 }), 'add');
+  const [user] = await app.users(1, 'admin_full_access');
+  for (const [person, sheet] of [[admin, own], [team[0], created]] as const) {
+    expectOk(await submit(person, sheet), 'submit');
+    await app.database.query(`update sys_approval_request set status = 'recalled' where record_id = '${sheet}'`);
+    const before = await stored(sheet);
+    const answer = await patchSheet(admin, sheet, { status: 'approved' });
+    expect([answer.status, answer.code, answer.message]).toEqual([403, 'FORBIDDEN',
+      'Nobody approves a timesheet of their own, or one they created for somebody else. Ask another administrator, or reject it so that it can be submitted again.']);
+    expect(await stored(sheet)).toEqual(before);
+    expectOk(await user.call('PATCH', `/data/psa_timesheet/${sheet}`, { status: 'approved' }), 'another administrator');
+  }
 });
 
 test('a project that has timesheets cannot be deleted, and the answer says so', async () => {
@@ -515,6 +577,44 @@ describe('nobody waits for somebody who waits for them', () => {
     const { id: empty } = record(await person.user.call('POST', '/data/psa_timesheet', { psa_project: projects[0], period_start: '2026-04-06', period_end: '2026-04-12' }), 'create');
     await takes(project(projects[0]), [project(projects[1])], () => patchSheet(person, empty, { psa_project: projects[1] }));
     await takes(project(projects[0]), [project(projects[1])], () => patchSheet(person, empty, { psa_project: projects[0] }));
+  });
+
+  test('a move and an import that wait while somebody starts their week take that timesheet before the projects', async () => {
+    const projects = [await staffedProject(app, manager, team, 'Started one'), await staffedProject(app, manager, team, 'Started two')].map((one) => one.id as string).sort();
+    const starting = [
+      async (person: Person, day: string) => {
+        const entry = record(await book(person, projects[1], '2026-03-04', 1), 'book');
+        return () => patchEntry(person, entry.id, { psa_project: projects[0], entry_date: day });
+      },
+      async (person: Person, day: string) => () => person.user.call('POST', '/data/psa_time_entry/import', {
+        format: 'json', rows: projects.map((project) => ({ psa_project: project, entry_date: project === projects[0] ? day : '2026-03-05', hours: 1 })),
+      }),
+    ];
+    for (const [at, prepare] of starting.entries()) {
+      const person = team[at];
+      expectOk(await book(person, projects[1], '2026-03-05', 1), 'book');
+      const go = await prepare(person, '2026-04-08');
+      const [staffing] = await app.database.query<{ id: string }>(`select id from psa_project_member where psa_project = '${projects[0]}' and person = '${person.id}'`);
+      const sheet = `started${at}`;
+      let answer!: Promise<Answer>;
+      await app.database.atOnce(async (starter) => {
+        await app.database.atOnce(async (database) => {
+          await database.query(`select id from psa_project_member where id = '${staffing.id}' for no key update`);
+          answer = go();
+          await new Promise((done) => setTimeout(done, 1_500));
+          // The week begins while the call waits for the staffing, and somebody is at work on it.
+          await app.database.query(`insert into psa_timesheet (id, name, owner_id, entered_by, psa_project, period_start, period_end, status, organization_id)
+            select '${sheet}', 'Started meanwhile', '${person.id}', '${person.id}', id, '2026-04-06', '2026-04-12', 'draft', organization_id from psa_project where id = '${projects[0]}'`);
+          expect(await starter.query(`select id from psa_timesheet where id = '${sheet}' for no key update`)).toHaveLength(1);
+        });
+        await new Promise((done) => setTimeout(done, 1_500));
+        const [{ waiting }] = await starter.query<{ waiting: number }>(`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`);
+        expect(waiting, 'it waits').toBeGreaterThan(0);
+        for (const project of projects) expect(await starter.query(`select id from psa_project where id = '${project}' for no key update skip locked`), 'the projects are free').toHaveLength(1);
+      });
+      expectOk(await answer, 'when it has its turn');
+      expect((await stored(sheet)).entries).toHaveLength(1);
+    }
   });
 
   test('hours that are moved crosswise, and imports in opposite order, are all saved', async () => {

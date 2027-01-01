@@ -9,7 +9,8 @@ import type { HookApi } from './_hook-api.js';
  *
  * ⛔ Everybody holds staffing rows first, then timesheets, then projects, and of several the smaller id first,
  * so that no two wait for each other: these, `time_entry_costing.hook.ts`, `timesheet_turn.hook.ts` and
- * `timesheet_approver.hook.ts`. The totals of a timesheet write in the same order.
+ * `timesheet_approver.hook.ts`. The totals of a timesheet write in the same order. Only the platform holds a
+ * project first, while it deletes it: a booking in that moment can be refused, with the request to send it again.
  */
 
 /**
@@ -121,13 +122,14 @@ const timeEntryMoveTurn: Hook = {
     const day = typeof date === 'string' ? date.slice(0, 10) : '';
     if (!owner || !projectId || !day) return;
 
-    const covering = await api.object('psa_timesheet').find({
+    const covered = async (): Promise<boolean> => (await api.object('psa_timesheet').find({
       where: { owner_id: owner, psa_project: projectId, period_start: { $lte: day }, period_end: { $gte: day } },
       fields: ['id'],
       top: 1,
-    });
-    if (covering.length > 0) return;
+    })).length > 0;
+    if (await covered()) return;
     await api.object('psa_project_member').find({ where: { psa_project: projectId, person: owner }, fields: ['id'], lockRows: true });
+    if (await covered()) return; // started while this waited: `time_entry_costing.hook.ts` holds it before the projects
     const leaving = refId(previous.psa_timesheet);
     if (leaving) await api.object('psa_timesheet').find({ where: { id: leaving }, fields: ['id'], lockRows: true });
     const projectIds = [from, projectId].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();

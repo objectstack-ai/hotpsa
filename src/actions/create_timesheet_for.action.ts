@@ -5,7 +5,8 @@ import { P } from '@objectstack/spec';
 
 /**
  * Create a timesheet for somebody else: the same write, as the caller, as New Timesheet, whose form
- * has no person. Only administrators find it; the platform refuses anybody else.
+ * has no person. Only who may create records for others finds it: the administrators
+ * of the platform, not those of an organization alone.
  */
 export const CreateTimesheetForAction: Action = {
   name: 'create_timesheet_for',
@@ -16,7 +17,7 @@ export const CreateTimesheetForAction: Action = {
   method: 'POST',
   target: '/api/v1/data/psa_timesheet',
   locations: ['list'],
-  visible: P`current_user.positions.exists(p, p in ["platform_admin", "org_owner", "org_admin"])`,
+  visible: P`"platform_admin" in current_user.positions`,
   description: 'Add their hours on it afterwards. The person submits it, and somebody else approves it.',
   params: [
     { field: 'owner_id', required: true },

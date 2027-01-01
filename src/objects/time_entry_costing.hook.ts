@@ -20,6 +20,7 @@ const timeEntryCosting: Hook = {
       status: 409,
       reasons: {
         approved: { message: 'This timesheet has been approved, so its hours stay as they are.' },
+        restored: { message: 'The timesheet of these hours now has another person, project or period, so they cannot be restored to it. Enter them again where they belong.' },
       },
     },
     CONCURRENT_UPDATE: {
@@ -44,7 +45,7 @@ const timeEntryCosting: Hook = {
       reasons: {
         named: { message: 'Hours can only be booked by people staffed on the project "{{project}}". Ask its project manager to add you.' },
         not_theirs: { message: 'Hours are entered and changed only by the person who worked them.' },
-        keeps_their_own: { message: 'Only the person and whoever created a timesheet enter and change its hours. Ask them, or choose New Timesheet for Somebody Else under Timesheets, and add the hours there. Somebody else then approves it.' },
+        keeps_their_own: { message: 'Only the person and whoever created a timesheet enter and change its hours. Ask them, or choose New Timesheet for Somebody Else under My Timesheets, and add the hours there. Somebody else then approves it.' },
         stays: { message: 'These hours are on a timesheet that somebody else created for the person, so they cannot move to another one. Delete this entry, and enter the hours again where they belong.' },
       },
     },
@@ -101,7 +102,8 @@ const timeEntryCosting: Hook = {
     }
     const sheet = held.find((one) => one.id === sheetId);
     if (!sheet) {
-      if (ctx.event === 'beforeDelete') return;
+      // Restored together with its timesheet, which the platform writes after this. An entry alone it refuses itself.
+      if (ctx.event === 'beforeDelete' || ctx.event === 'beforeRestore') return;
       throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE', reason: 'timesheet' });
     }
     const leaving = fromId !== sheetId ? held.find((one) => one.id === fromId) : undefined;
@@ -127,7 +129,17 @@ const timeEntryCosting: Hook = {
     if (byPerson && creator && creator !== refId(leaving?.owner_id) && creator !== refId(sheet.entered_by)) {
       throw Object.assign(new Error(), { code: 'FORBIDDEN', reason: 'stays' });
     }
-    if (ctx.event === 'beforeDelete' || ctx.event === 'beforeRestore') return;
+    if (ctx.event === 'beforeDelete') return;
+    if (ctx.event === 'beforeRestore') {
+      // PLATFORM-GAP objectstack-ai/objectstack#48054: the totals of the timesheet follow a restore in a second step,
+      // so a submission in that moment can come between the two.
+      // It comes back as it was, so it has to fit the timesheet as that is now.
+      const date = (value: unknown): string => (typeof value === 'string' ? value.slice(0, 10) : '');
+      const fits = refId(input.owner_id) === refId(sheet.owner_id) && refId(input.psa_project) === refId(sheet.psa_project)
+        && date(sheet.period_start) <= date(input.entry_date) && date(input.entry_date) <= date(sheet.period_end);
+      if (!fits) throw Object.assign(new Error(), { code: 'RECORD_LOCKED', reason: 'restored' });
+      return;
+    }
 
     // A new day or project had its timesheet found before this hook, unless it was submitted then and is open again now.
     const unfound = ctx.event === 'beforeUpdate' && ('entry_date' in input || 'psa_project' in input) && !('psa_timesheet' in input);
