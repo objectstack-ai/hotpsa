@@ -60,6 +60,22 @@ describe('the project boots and serves what src/ holds', () => {
     expect(await served('app')).toEqual(exported(apps));
   });
 
+  // An object that is not in this list yet fails here: the table in src/objects/index.ts says which colour its family has.
+  it('serves every object in the colour of its family', async () => {
+    const items: { name: string; color?: string; _packageId?: string }[] = (await read('/meta/object')).items;
+    const own = items.filter((item) => item._packageId === config.manifest?.id);
+    expect(Object.fromEntries(own.map((item) => [item.name, item.color]))).toEqual({
+      psa_project: 'teal',
+      psa_person: 'purple',
+      psa_project_member: 'purple',
+      psa_time_entry: 'orange',
+      psa_timesheet: 'orange',
+      psa_customer: 'blue',
+      psa_contact: 'blue',
+      psa_rate_card: 'green',
+    });
+  });
+
   it("shows the project's name in every language src/translations/ holds", async () => {
     const id = config.manifest?.id ?? '';
     for (const [language, texts] of Object.entries(translationBundle)) {

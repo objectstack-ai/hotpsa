@@ -3,6 +3,7 @@
 import { ObjectSchema, Field } from '@objectstack/spec/data';
 import { P } from '@objectstack/spec';
 import { RATE_CARD_SENIORITY_OPTIONS, RATE_CARD_UNIT_OPTIONS } from './_options.js';
+import { SeePeopleCost, SeePrice } from '../security/capabilities.js';
 
 /**
  * What an hour (or a day) of one seniority costs the company and is billed at.
@@ -13,7 +14,7 @@ export const RateCard = ObjectSchema.create({
   label: 'Rate Card',
   pluralLabel: 'Rate Cards',
   icon: 'badge-dollar-sign',
-  color: 'teal',
+  color: 'green',
   description: 'The cost rate and bill rate of one seniority level',
 
   sharingModel: 'public_read',
@@ -59,12 +60,13 @@ export const RateCard = ObjectSchema.create({
       group: 'rates',
       required: true,
       options: RATE_CARD_UNIT_OPTIONS.map((o) => (o.value === 'hour' ? { ...o, default: true } : o)),
-      description: 'A day rate is counted as eight hours.',
+      description: 'A day rate is counted as eight hours. To enter both rates of a new card you need the position Finance.',
     }),
 
     cost_rate: Field.currency({
       label: 'Cost Rate',
       group: 'rates',
+      requiredPermissions: [SeePeopleCost.name],
       required: true,
       min: 0,
       description: 'What one unit of this role costs the company.',
@@ -73,6 +75,7 @@ export const RateCard = ObjectSchema.create({
     bill_rate: Field.currency({
       label: 'Bill Rate',
       group: 'rates',
+      requiredPermissions: [SeePrice.name],
       required: true,
       min: 0,
       description: 'What one unit of this role is billed to the customer at.',
