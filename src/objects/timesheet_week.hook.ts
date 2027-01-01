@@ -40,8 +40,8 @@ const timesheetWeek: Hook = {
     const from = states.map((one) => day(one.period_start)).filter((one) => one !== '').sort()[0];
     const to = states.map((one) => day(one.period_end)).filter((one) => one !== '').sort().pop();
     if (people.length === 0 || !from || !to) return;
-    // ⛔ In the order that `person_week.hook.ts` names.
-    for (const id of unique(states.map((one) => refId(one.psa_project)))) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+    // ⛔ In the order that `person_week.hook.ts` names. The totals follow a restore on their own, so it takes no project.
+    if (ctx.event !== 'afterRestore') for (const id of unique(states.map((one) => refId(one.psa_project)))) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
     await api.object('sys_user').find({ where: { id: { $in: people } }, fields: ['id'], lockRows: true });
     const first = new Date(Date.parse(`${from}T00:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10);
     const rows = await api.object('psa_person_week').find({ where: { person: { $in: people }, week_start: { $gte: first, $lte: to } }, fields: ['id', 'all_submitted'] });

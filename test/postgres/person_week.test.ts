@@ -178,6 +178,17 @@ describe('on Monday', () => {
       }
       expect(await weekOf(person), leave).toMatchObject({ all_submitted: true, not_submitted: false });
     }
+    // And what an administrator brings back from the recycle bin counts again. Hours they bring back only to a timesheet that they created.
+    const back = async (object: string, id: string) => {
+      const bin = expectOk(await app.owner.call('DELETE', `/data/${object}/${id}`), 'delete').data.recycleBinEntryId;
+      expect(await weekOf(person), `${object} deleted`).toMatchObject({ all_submitted: true, not_submitted: false });
+      expectOk(await app.owner.call('POST', `/data/${object}/recycle-bin/${bin}/restore`, {}), 'restore');
+      await expect.poll(async () => (await weekOf(person))?.not_submitted, { message: `${object} restored`, timeout: 10_000 }).toBe(true);
+    };
+    const { id: sheet } = await app.owner.create('psa_timesheet', { owner_id: person.id, psa_project: two.id, period_start: WEEK, period_end: '2026-03-08' });
+    const { id: entry } = await app.owner.create('psa_time_entry', { psa_timesheet: sheet, psa_project: two.id, entry_date: WEDNESDAY, hours: 1 });
+    await back('psa_time_entry', entry);
+    await back('psa_timesheet', sheet);
   });
 
   test('a week that was there before Monday is asked for too', async () => {

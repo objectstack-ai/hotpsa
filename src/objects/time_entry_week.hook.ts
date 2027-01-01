@@ -42,8 +42,8 @@ const timeEntryWeek: Hook = {
     const people = sheets.map((one) => refId(one.owner_id)).filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
     const projects = sheets.map((one) => refId(one.psa_project)).filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
     if (people.length === 0) return;
-    // ⛔ In the order that `person_week.hook.ts` names. The totals take the projects right after this anyway.
-    for (const id of projects) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+    // ⛔ In the order that `person_week.hook.ts` names. The totals take the projects right after this anyway, but for a restore, which they follow on their own.
+    if (ctx.event !== 'afterRestore') for (const id of projects) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
     await api.object('sys_user').find({ where: { id: { $in: people } }, fields: ['id'], lockRows: true });
     const weeks = touched.map((one) => one.week).filter((one, i, all) => one !== '' && all.indexOf(one) === i);
     const rows = await api.object('psa_person_week').find({ where: { person: { $in: people }, week_start: { $in: weeks } }, fields: ['id', 'all_submitted'] });
