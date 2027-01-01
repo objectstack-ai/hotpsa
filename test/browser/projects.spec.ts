@@ -46,3 +46,40 @@ test('a team member submits their week with the button', async ({ page }) => {
   const [{ status }] = await app.database.query<{ status: string }>(`select status from psa_timesheet where id = '${sheet.id}'`);
   expect(status).toBe('submitted');
 });
+
+test.describe('the menu entry Timesheets to Approve', () => {
+  const holding = (...positions: string[]) => async () => {
+    const [person] = await people(app, 1, positions[0]);
+    for (const position of positions.slice(1)) {
+      expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: person.id, position }), `assign ${position}`);
+    }
+    return person.user;
+  };
+  /** Who administers the organization, holds no position of the app and does not run the server. */
+  const inTheOrganization = (role: 'admin' | 'owner') => async () => {
+    const [user] = await app.users(1);
+    const [row] = await app.database.query<{ id: string; organization_id: string }>(
+      `select m.id, m.organization_id from sys_member m join sys_user u on u.id = m.user_id where u.email = '${user.email}'`,
+    );
+    const promotion = { memberId: row.id, organizationId: row.organization_id, role };
+    expectOk(await app.owner.call('POST', '/auth/organization/update-member-role', promotion), `make them ${role}`);
+    return user;
+  };
+
+  for (const [who, signIn, entries] of [
+    ['a team member does not find', async () => member.user, 0],
+    ['a project manager finds', async () => manager.user, 1],
+    ['a delivery lead finds', holding('psa_delivery_lead'), 1],
+    ['a team member who also manages projects finds', holding('psa_team_member', 'psa_project_manager'), 1],
+    ['the administrator who set the app up finds', async () => app.owner, 1],
+    ['an administrator of the organization finds', inTheOrganization('admin'), 1],
+    ['an owner of the organization finds', inTheOrganization('owner'), 1],
+    ['an administrator of the platform finds', async () => (await app.users(1, 'admin_full_access'))[0], 1],
+  ] as const) {
+    test(`${who} it`, async ({ page }) => {
+      await openAs(page, app, await signIn());
+      await expect(page.getByRole('link', { name: 'My Timesheets', exact: true })).toBeVisible(); // the menu is there
+      await expect(page.getByRole('link', { name: 'Timesheets to Approve', exact: true })).toHaveCount(entries);
+    });
+  }
+});
