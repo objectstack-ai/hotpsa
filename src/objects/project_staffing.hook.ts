@@ -41,9 +41,10 @@ const projectManagerNeeded: Hook = {
     if (ctx.event === 'beforeUpdate') {
       if (!('project_manager' in input) && input.status !== 'active') return;
       // Everybody takes a staffing row first and the project second, so that no two wait for each other: a booking, a change
-      // of the staffing, and this. A change of the staffing holds the project already when it writes the copy, and changes no
-      // further row, so it must not come back for one. It writes as the system, which nobody who calls the app can claim.
-      if ('project_manager' in input && !ctx.session?.isSystem) {
+      // of the staffing, and this. Only `project_team_sync` comes without: it holds the project already, and changes no further
+      // staffing row. It is the one that writes the team as the system. `team_members` is read-only, so nobody who
+      // calls the app can send it, and a hook that a customer adds to choose a manager does not write it.
+      if ('project_manager' in input && !(ctx.session?.isSystem && 'team_members' in input)) {
         await api.object('psa_project_member').find({
           where: { psa_project: previous.id, person: { $in: [refId(previous.project_manager), refId(input.project_manager)] } },
           fields: ['id'],

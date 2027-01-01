@@ -277,4 +277,19 @@ describe('in the same moment', () => {
       expect([...(await kept(project.id)).team_members!].sort()).toEqual([manager, ...joining.slice(0, 2)].map((one) => one.id).sort());
     }
   });
+
+  test('the manager books while a rule of the customer hands the project over as the system: it waits for the bookings too', async () => {
+    const own = await app.startAnother('test/postgres/own-rule.config.ts');
+    const at = ({ user, id }: Person): Person => ({ user: user.at(own), id });
+    const [manager, next] = managers.map(at);
+    for (let round = 0; round < 10; round++) {
+      const project = await manager.user.create('psa_project', delivery(`By a rule ${round}`, { status: 'active' }));
+      const bookings = weekly(manager, project.id);
+      await new Promise((done) => setTimeout(done, 20)); // the bookings are under way
+      expectOk(await at(lead).user.call('PATCH', `/data/psa_customer/${customer.id}`, { notes: `${project.id} ${next.id}` }), 'hand over');
+      expect((await Promise.all(bookings)).filter((answer) => !answer.ok && answer.status !== 403).map(said)).toEqual([]);
+      expect(await kept(project.id)).toMatchObject({ project_manager: next.id, team_members: [next.id] });
+    }
+    await app.kill(own);
+  });
 });
