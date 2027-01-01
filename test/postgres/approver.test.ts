@@ -262,7 +262,7 @@ describe('in the same moment', () => {
     expect((await sheetsOf(project.id)).map((one) => one.status)).toEqual(Array(6).fill('approved'));
     // 6 people, 8 hours each, an hour costs 50.
     const [seen] = await app.database.query<{ project_manager: string; actual_labor_cost: string }>(
-      `select project_manager, actual_labor_cost from psa_project where id = '${project.id}'`,
+      `select p.project_manager, c.actual_labor_cost from psa_project p join psa_project_cost c on c.psa_project = p.id where p.id = '${project.id}'`,
     );
     expect([seen.project_manager, Number(seen.actual_labor_cost)]).toEqual([after.id, 2400]);
   });

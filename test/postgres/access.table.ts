@@ -24,13 +24,29 @@ export const READERS = {
   keepers: ['lead', 'finance'],
   /** What people cost and what follows from it, and who sees that. */
   finance: ['finance'],
+  /** What a project costs, and its margin: a project manager and a project director only while Finance has marked them. */
+  project_cost: ['manager', 'lead', 'finance'],
   /** Who sees cost: of the positions, Finance alone knows. An administrator without a position reads and sets it too. */
   mark: ['finance'],
 } satisfies Record<string, Position[]>;
 export type Group = keyof typeof READERS;
 
 /** What the object itself asks for before it shows a field of the group. So it is closed to whoever holds no position that opens it, administrators too. */
-export const ASKED: Partial<Record<Group, string>> = { price: 'psa.see_price', finance: 'psa.see_people_cost' };
+export const ASKED: Partial<Record<Group, string>> = { price: 'psa.see_price', finance: 'psa.see_people_cost', project_cost: 'psa.see_project_cost' };
+
+/**
+ * What else has to be true of a record that is shared with a position, asked anew on each read: that the person is among the people, active and
+ * marked with *Sees Cost*, and for a project manager that they manage the project now.
+ */
+export const CONDITIONS: Record<Position, string[]> = {
+  member: [],
+  manager: ['psa_project_cost select project_manager == current_user.id && organization_id in current_user.psa_cost_readers'],
+  lead: ['psa_project_cost select organization_id in current_user.psa_cost_readers'],
+  finance: ['psa_project_cost select 1 == 1'],
+};
+
+/** Sums over fields that are closed to whoever reads the sum, and for whom that is meant so. */
+export const TOTALS_ALONE: Record<string, Position[]> = { 'psa_project_cost.actual_labor_cost': ['manager', 'lead'] };
 
 /** Who takes what they read out as a file. */
 export const EXPORTERS: Position[] = ['manager', 'lead', 'finance'];
@@ -51,16 +67,17 @@ export const PLATFORM_FIELDS = [
 ];
 
 /**
- * Whose records. `own`: those of the person. `project`: also those of the others on a project on which they are, or which they manage.
+ * Whose records. `none`: the object is closed. `own`: those of the person. `project`: also those of the others on a project on which they are, or
+ * which they manage.
  */
-export type Reach = 'own' | 'project' | 'all';
+export type Reach = 'none' | 'own' | 'project' | 'all';
 export interface Rights {
   read: Reach;
   create?: true;
   edit?: Reach;
   delete?: true;
   /** What `src/security` says beside that, where the records that the object shares are not enough. */
-  also?: { allowTransfer?: true; viewAllRecords?: true; modifyAllRecords?: true; readScope?: string; writeScope?: string };
+  also?: { allowTransfer?: true; viewAllRecords?: boolean; modifyAllRecords?: true; readScope?: string; writeScope?: string };
 }
 
 /** Somebody who works on a project that somebody manages. */
@@ -140,17 +157,33 @@ export const ACCESS: Record<string, ObjectAccess> = {
         'actual_start', 'actual_end', 'time_entry_locked', 'project_manager', 'team_members',
       ],
       price: ['planned_revenue', 'billable_labor_amount'],
-      finance: ['actual_labor_cost', 'gross_margin', 'gross_margin_percent'],
     },
     rights: {
       member: { read: 'project' },
-      manager: { read: 'project', create: true, edit: 'project', also: { allowTransfer: true } },
-      lead: { read: 'all', create: true, edit: 'all', also: { allowTransfer: true } },
+      manager: { read: 'project', create: true, edit: 'project' },
+      lead: { read: 'all', create: true, edit: 'all' },
       finance: { read: 'all' },
     },
     record: async ({ project }) => project,
     values: async () => ({ name: 'Another project', kind: 'internal' }),
     change: { description: 'Changed' },
+  },
+
+  psa_project_cost: {
+    fields: {
+      everyone: ['name', 'psa_project', 'project_manager', 'checked_on'],
+      project_cost: ['actual_labor_cost', 'gross_margin', 'gross_margin_percent'],
+    },
+    // Of people who are marked with *Sees Cost*. What becomes of the others is in `project-cost.test.ts`.
+    rights: {
+      member: { read: 'none' },
+      manager: { read: 'project' },
+      lead: { read: 'all', also: { viewAllRecords: false, readScope: 'own' } },
+      finance: { read: 'all' },
+    },
+    record: ({ id, project }) => id(`select id from psa_project_cost where psa_project = '${project}'`),
+    values: async ({ project }) => ({ psa_project: project }),
+    change: { checked_on: '2026-01-01' },
   },
 
   psa_project_member: {
@@ -189,7 +222,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
     fields: {
       everyone: ['name', 'psa_project', 'period_start', 'period_end', 'status', 'approver', 'entered_by', 'total_hours', 'billable_hours', 'notes'],
       price: ['total_bill_amount'],
-      finance: ['total_cost'],
+      finance: ['total_cost', 'project_cost'],
     },
     rights: {
       member: { read: 'own', create: true, edit: 'own', delete: true },
