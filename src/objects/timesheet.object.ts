@@ -15,7 +15,7 @@ export const Timesheet = ObjectSchema.create({
   pluralLabel: 'Timesheets',
   icon: 'clock',
   color: 'orange',
-  actionLayout: { record: { pinned: ['submit_timesheet'] } },
+  actionLayout: { record: { pinned: ['submit_timesheet', 'send_back'] } },
   description: 'One person\'s hours on one project for one period, approved as a unit',
 
   sharingModel: 'private',
@@ -77,6 +77,15 @@ export const Timesheet = ObjectSchema.create({
       group: 'basic',
       readonly: true,
       description: 'Who created this timesheet. Neither they nor the person whose hours these are can approve it.',
+    }),
+
+    sent_back_reason: Field.textarea({
+      label: 'Why It Was Sent Back',
+      group: 'basic',
+      readonly: true,
+      trackHistory: true,
+      maxLength: 1000,
+      description: 'Written by who sent the approved timesheet back. Empty again once it is submitted.',
     }),
 
     total_hours: Field.summary({
@@ -142,13 +151,13 @@ export const Timesheet = ObjectSchema.create({
       name: 'timesheet_status_progression',
       type: 'state_machine',
       severity: 'error',
-      message: 'This status change is not allowed. A timesheet moves Draft → Submitted → Approved or Rejected; a rejected timesheet goes back to Draft to be corrected.',
+      message: 'This status change is not allowed. A timesheet moves Draft → Submitted → Approved or Rejected; a rejected timesheet, or an approved one that is sent back, goes back to Draft to be corrected.',
       field: 'status',
       initialStates: ['draft', 'submitted'],
       transitions: {
         draft: ['submitted'],
         submitted: ['approved', 'rejected', 'draft'],
-        approved: [],
+        approved: ['draft'], // through Send Back alone: `timesheet_send_back.hook.ts`
         rejected: ['draft'],
       },
     },

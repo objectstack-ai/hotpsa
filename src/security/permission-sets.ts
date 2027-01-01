@@ -1,11 +1,12 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { FULL, READ } from './_levels.js';
-import { SeePeopleCost, SeePrice } from './capabilities.js';
+import { CloseTime, SeePeopleCost, SeePrice } from './capabilities.js';
 import { CUSTOMER_RIGHTS } from './customers.rights.js';
 import { PEOPLE_RIGHTS } from './people.rights.js';
 import { PROJECT_RIGHTS } from './projects.rights.js';
 import { RATE_RIGHTS } from './rates.rights.js';
+import { SETTINGS_RIGHTS } from './settings.rights.js';
 import { TIME_RIGHTS } from './time.rights.js';
 
 /**
@@ -65,6 +66,7 @@ export const ProjectMemberSet = {
     ...PEOPLE_RIGHTS.member,
     ...PROJECT_RIGHTS.member,
     ...RATE_RIGHTS.member,
+    ...SETTINGS_RIGHTS.member,
     ...TIME_RIGHTS.member,
     ...COLLABORATION,
   },
@@ -82,6 +84,7 @@ export const ProjectManagerSet = {
       ...PEOPLE_RIGHTS.manager,
       ...PROJECT_RIGHTS.manager,
       ...RATE_RIGHTS.manager,
+      ...SETTINGS_RIGHTS.manager,
       ...TIME_RIGHTS.manager,
     }),
     ...COLLABORATION,
@@ -100,6 +103,7 @@ export const DeliveryLeadSet = {
       ...PEOPLE_RIGHTS.lead,
       ...PROJECT_RIGHTS.lead,
       ...RATE_RIGHTS.lead,
+      ...SETTINGS_RIGHTS.lead,
       ...TIME_RIGHTS.lead,
     }),
     ...COLLABORATION,
@@ -110,14 +114,15 @@ export const DeliveryLeadSet = {
 export const FinanceSet = {
   name: 'psa_finance',
   label: 'Project Accountant',
-  description: 'Reads every project and timesheet with its prices, cost and margin, keeps the people and the rate cards, and decides who sees cost.',
-  systemPermissions: [SeePrice.name, SeePeopleCost.name],
+  description: 'Reads every project and timesheet with its prices, cost and margin, keeps the people and the rate cards, closes time, and decides who sees cost.',
+  systemPermissions: [SeePrice.name, SeePeopleCost.name, CloseTime.name],
   objects: {
     ...exported({
       ...CUSTOMER_RIGHTS.finance,
       ...PEOPLE_RIGHTS.finance,
       ...PROJECT_RIGHTS.finance,
       ...RATE_RIGHTS.finance,
+      ...SETTINGS_RIGHTS.finance,
       ...TIME_RIGHTS.finance,
     }),
     ...COLLABORATION,
