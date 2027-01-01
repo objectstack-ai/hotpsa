@@ -76,7 +76,7 @@ export const NightlyFlow: Flow = {
       id: 'not_done',
       type: 'end',
       label: 'Not done',
-      config: { outcome: 'refused', message: 'The nightly run went over every project, and could not put right the margin of some. Why stands on the failed steps of this run.' },
+      config: { outcome: 'refused', message: 'The nightly run went over every project, and could not put right the margin of some. Why stands in Setup, in the run history of Nightly Run, on the steps that failed.' },
     },
     { id: 'end', type: 'end', label: 'End' },
   ],
