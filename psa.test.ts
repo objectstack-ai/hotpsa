@@ -98,7 +98,7 @@ describe('time', () => {
     const b = await row('psa_time_entry', (await bookDay('2026-03-06', 2)).id);
     expect(b.psa_timesheet).toBe(a.psa_timesheet);
     expect(await row('psa_timesheet', a.psa_timesheet)).toMatchObject({
-      period_start: '2026-03-02', period_end: '2026-03-08', owner_id: consultant.id, approver: manager.id, status: 'draft', total_hours: 6,
+      period_start: '2026-03-02', period_end: '2026-03-08', owner_id: consultant.id, entered_by: consultant.id, approver: null, status: 'draft', total_hours: 6,
     });
     expect(a).toMatchObject({ cost_rate: 50, cost_amount: 200, bill_rate: 100, bill_amount: 400 });
   });
@@ -112,6 +112,7 @@ describe('time', () => {
     const sheet = entry.psa_timesheet as string;
     const before = Number((await row('psa_project', project.id)).actual_labor_cost ?? 0);
     await update('psa_timesheet', { id: sheet, status: 'submitted' }, consultant.token);
+    expect((await row('psa_timesheet', sheet)).approver).toBe(manager.id);
     await expect(update('psa_time_entry', { id: entry.id, hours: 6 }, consultant.token)).rejects.toThrow();
     expect(Number((await row('psa_project', project.id)).actual_labor_cost ?? 0)).toBe(before);
     expect(await decide(sheet, consultant.token, 'approve'), 'nobody approves their own').not.toBe(200);
@@ -142,11 +143,11 @@ describe('time', () => {
     await expect(update('psa_timesheet', { id: sheet, status: 'approved' }, manager.token)).rejects.toThrow();
   });
 
-  it('sends a manager\'s own hours to an administrator', async () => {
+  it('sends a manager\'s own hours to a delivery lead', async () => {
     const entry = await row('psa_time_entry', (await bookDay('2026-04-01', 2, manager)).id);
     await update('psa_timesheet', { id: entry.psa_timesheet, status: 'submitted' }, manager.token);
     expect(await decide(entry.psa_timesheet, manager.token, 'approve')).not.toBe(200);
-    expect(await decide(entry.psa_timesheet, admin, 'approve')).toBe(200);
+    expect(await decide(entry.psa_timesheet, lead.token, 'approve')).toBe(200);
   });
 
   it('cannot be submitted on a locked project, nor booked on a cancelled one', async () => {

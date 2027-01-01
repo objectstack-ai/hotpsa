@@ -19,7 +19,7 @@ Give each person one of these positions after you install HotPSA:
 
 | Position | Can |
 | --- | --- |
-| Delivery Lead | read and edit every project, see cost, keep the rate cards |
+| Delivery Lead | read and edit every project, approve the project managers' own time, see cost, keep the rate cards |
 | Project Manager | open and staff projects, approve their team's time, see cost |
 | Project Team Member | read the projects they are staffed on and book their own time; cost and margin stay hidden |
 

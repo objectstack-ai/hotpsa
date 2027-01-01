@@ -18,7 +18,7 @@ HotPSA is made for small and mid-size IT services and consulting firms. It is pr
 
 | Position | Can |
 | --- | --- |
-| Delivery Lead | read and edit every project, see cost and margin, keep the rate cards |
+| Delivery Lead | read and edit every project, approve the project managers' own time, see cost and margin, keep the rate cards |
 | Project Manager | open and staff projects, approve their team's time, see cost and margin |
 | Project Team Member | read the projects they are staffed on and book their own time, without cost or margin |
 
