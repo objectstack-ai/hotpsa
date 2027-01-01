@@ -33,6 +33,16 @@ test('an administrator asks for a week by hand', async ({ page }) => {
   await expect(page.getByText('People asked: 5. Still to be asked: 0.')).toBeVisible();
 });
 
+test('a project accountant reads the week of somebody else, and has no button that would be refused', async ({ page }) => {
+  await ask();
+  const [finance] = await people(app, 1, 'psa_finance');
+  const { id } = await weekOf(team[0]);
+  await openAs(page, app, finance.user, `psa_person_week/record/${id}`);
+  await expect(page.getByText('Week From').first()).toBeVisible();
+  await expect(page.getByText('Missing in People').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nothing to Book', exact: true })).toHaveCount(0);
+});
+
 for (const [n, [screen, use]] of ([['a computer', {}], ['a phone', iPhone]] as const).entries()) {
   test.describe(`on ${screen}`, () => {
     test.use(use);
