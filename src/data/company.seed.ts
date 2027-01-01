@@ -26,7 +26,7 @@ const [GRETA, FARAH, PRIYA, MARCUS, ANNA, ELENA, TOM, YUKI] = [
 ];
 const [SENIOR, CONSULTANT, ARCHITECT, INTERNAL] = ['Senior Consultant', 'Consultant', 'Lead Architect', 'Internal Delivery'];
 
-export const companyPeople = defineSeed(Person, {
+const people = defineSeed(Person, {
   env,
   externalId: 'user',
   records: [
@@ -41,7 +41,7 @@ export const companyPeople = defineSeed(Person, {
   ],
 });
 
-export const companyCustomers = defineSeed(Customer, {
+const customers = defineSeed(Customer, {
   env,
   externalId: 'name',
   records: [
@@ -49,7 +49,7 @@ export const companyCustomers = defineSeed(Customer, {
   ],
 });
 
-export const companyContacts = defineSeed(Contact, {
+const contacts = defineSeed(Contact, {
   env,
   externalId: 'email',
   records: [
@@ -72,7 +72,7 @@ const PROJECTS = {
 };
 type ProjectKey = keyof typeof PROJECTS;
 
-export const companyProjects = defineSeed(Project, {
+const projects = defineSeed(Project, {
   env,
   externalId: 'name',
   records: [
@@ -182,14 +182,14 @@ const staffed = TEAM.map(({ project, person, responsibility, card, share }) => (
   psa_project: PROJECTS[project], person, responsibility, rate_card: card, allocation_percent: share, is_billable: BILLED.includes(project),
 }));
 
-export const companyStaffing = defineSeed(ProjectMember, {
+const staffing = defineSeed(ProjectMember, {
   env,
   externalId: ['psa_project', 'person'],
   records: staffed.filter(({ responsibility }) => responsibility !== 'project_manager'),
 });
 
 /** The app itself puts a project manager on the staffing, without a rate card. So each start writes these again. */
-export const companyManagers = defineSeed(ProjectMember, {
+const managers = defineSeed(ProjectMember, {
   env,
   externalId: ['psa_project', 'person'],
   mode: 'update',
@@ -208,7 +208,7 @@ const WEEKS = TEAM.flatMap(({ project, person, weeks }) => weeks.flatMap((text, 
 }));
 
 /** The app names the approver when a week is submitted. So one that is approved is loaded as submitted first, and then set to approved. */
-export const companyTimesheets = defineSeed(Timesheet, {
+const timesheets = defineSeed(Timesheet, {
   env,
   externalId: 'id',
   records: WEEKS.map(({ id, project, person, weeksAgo, approved }) => ({
@@ -216,7 +216,7 @@ export const companyTimesheets = defineSeed(Timesheet, {
     period_start: fromMonday(-7 * weeksAgo), period_end: fromMonday(6 - 7 * weeksAgo),
   })),
 });
-export const companyTimesheetsApproved = defineSeed(Timesheet, {
+const timesheetsApproved = defineSeed(Timesheet, {
   env,
   externalId: 'id',
   mode: 'update',
@@ -234,7 +234,7 @@ const WORK: Record<ProjectKey, string[]> = {
   route: ['Interviews with planners', 'Data of the tours', 'Model', 'Report', 'Presentation'],
 };
 
-export const companyTimeEntries = defineSeed(TimeEntry, {
+const timeEntries = defineSeed(TimeEntry, {
   env,
   externalId: 'id',
   records: WEEKS.flatMap(({ id, project, weeksAgo, hours }) => hours.flatMap((worked, day) => (worked === 0 ? [] : [{
@@ -242,3 +242,8 @@ export const companyTimeEntries = defineSeed(TimeEntry, {
     is_billable: BILLED.includes(project), notes: WORK[project][day],
   }]))),
 });
+
+/** In this order: of two that write the same rows, the second one comes later. */
+export const company = [
+  people, customers, contacts, projects, staffing, managers, timesheets, timesheetsApproved, timeEntries,
+];
