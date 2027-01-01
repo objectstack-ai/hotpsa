@@ -11,7 +11,7 @@ import type { HookApi } from './_hook-api.js';
 const timeEntryCosting: Hook = {
   name: 'time_entry_costing',
   object: 'psa_time_entry',
-  events: ['beforeInsert', 'beforeUpdate', 'beforeDelete'],
+  events: ['beforeInsert', 'beforeUpdate', 'beforeDelete', 'beforeRestore'],
   priority: 100,
   runAs: 'system',
   refusals: {
@@ -31,6 +31,7 @@ const timeEntryCosting: Hook = {
       params: ['project'],
       reasons: {
         named: { message: 'Hours can only be booked by people staffed on the project "{{project}}". Ask its project manager to add you.' },
+        not_theirs: { message: 'Hours are entered and changed only by the person who worked them.' },
       },
     },
   },
@@ -95,6 +96,11 @@ const timeEntryCosting: Hook = {
       const entry = await api.object('psa_time_entry').findOne({ where: { id: previous.id }, fields: ['id', 'psa_timesheet'] });
       if (!entry || refId(entry.psa_timesheet) !== refId(previous.psa_timesheet)) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
     }
+    const ADMIN_IDENTITIES = ['platform_admin', 'org_owner', 'org_admin'];
+    const byAdmin = ((ctx.session?.positions ?? []) as string[]).some((one) => ADMIN_IDENTITIES.includes(one));
+    if (byPerson && !ctx.session?.isSystem && !byAdmin && refId(sheet.owner_id) !== ctx.user?.id) {
+      throw Object.assign(new Error(), { code: 'FORBIDDEN', reason: 'not_theirs' });
+    }
     if (byPerson && [sheet.status, leaving?.status].some((s) => s === 'submitted' || s === 'approved')) {
       throw refuse(
         'This timesheet has been submitted, so its hours cannot change. Send it back to Draft to correct them.',
@@ -102,10 +108,13 @@ const timeEntryCosting: Hook = {
         409,
       );
     }
-    if (ctx.event === 'beforeDelete') return;
+    if (ctx.event === 'beforeDelete' || ctx.event === 'beforeRestore') return;
 
+    // A new day or project had its timesheet found before this hook, unless it was submitted then and is open again now.
+    const unfound = ctx.event === 'beforeUpdate' && ('entry_date' in input || 'psa_project' in input) && !('psa_timesheet' in input);
     const sheetProject = refId(sheet.psa_project);
     if ('psa_project' in input && refId(input.psa_project) && refId(input.psa_project) !== sheetProject) {
+      if (unfound) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
       throw Object.assign(refuse(
         'The project must be this timesheet\'s project.',
         'VALIDATION_FAILED',
@@ -120,6 +129,7 @@ const timeEntryCosting: Hook = {
     const from = typeof sheet.period_start === 'string' ? sheet.period_start.slice(0, 10) : '';
     const to = typeof sheet.period_end === 'string' ? sheet.period_end.slice(0, 10) : '';
     if (day && from && to && (day < from || day > to)) {
+      if (unfound) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
       throw Object.assign(refuse(
         `The date ${day} is outside this timesheet's period (${from} – ${to}).`,
         'VALIDATION_FAILED',
