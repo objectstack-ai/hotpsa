@@ -10,4 +10,4 @@ The names of all positions now begin with *Project*, so that you can tell them f
 - The position for finance is called **Project Accountant**.
 - The permission sets that belong to them have the same names.
 
-On the staffing of a project, the responsibility *Project Director* is now called **Engagement Lead**, because *Project Director* is the position. Staffing that has it keeps it under the new name. To import staffing from a spreadsheet, write *Engagement Lead*.
+On the staffing of a project, the responsibility *Project Director* is now called **Engagement Lead**, because *Project Director* is the position. Staffing that has it keeps it under the new name. A spreadsheet of staffing that you import has to say *Engagement Lead*: the old name is refused.

@@ -33,8 +33,9 @@ it('each position begins with Project, and the permission set of the same name h
 
 it.each(['README.md', 'listing/README.md'])('%s calls the app and the positions what the app calls them', (file) => {
   const text = readFileSync(file, 'utf8');
-  const table = [...text.matchAll(/^\| (Project [^|]+|Finance|Delivery Lead) \|/gm)].map(([, name]) => name);
-  expect(table.sort()).toEqual(config.positions?.map(({ label }) => label).sort());
+  const [, rows] = text.match(/^\| Position \| Can \|\n.*\n((?:\|.*\n)+)/m)!;
+  const names = [...rows.matchAll(/^\| ([^|]+) \|/gm)].map(([, name]) => name);
+  expect(names.sort()).toEqual(config.positions?.map(({ label }) => label).sort());
   expect(text).toContain(`*${config.apps?.[0].label}*`);
   expect(text).not.toMatch(/delivery lead|\bFinance\b/i);
 });
