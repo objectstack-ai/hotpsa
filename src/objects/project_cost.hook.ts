@@ -29,6 +29,8 @@ const projectCostCopies: Hook = {
     if (!api || !input) return;
     // A new sum of the hours touches none of it.
     if (ctx.event === 'beforeUpdate' && !['owner_id', 'name', 'psa_project', 'project_manager'].some((key) => key in input)) return;
+    // Several saved in one write share one payload: each would be given the manager of the last.
+    if (ctx.dispatch?.mode === 'per-row') throw new Error('Project margins are saved one at a time.');
     const previous = (ctx.previous ?? {}) as Record<string, unknown>;
     const id = refId('psa_project' in input ? input.psa_project : previous.psa_project);
     // Holds the project until this is saved: a change of its manager comes either before it or after it, and is never overwritten.

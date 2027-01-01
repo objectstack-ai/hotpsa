@@ -32,6 +32,7 @@ const timesheetStamps: Hook = {
       params: ['timesheet'],
       reasons: {
         named: { message: 'There is already a timesheet for this project and period: {{timesheet}}. Add the hours to that one.' },
+        keeps_their_own: { message: 'The person already has a timesheet for this project and period: {{timesheet}}. Only they and whoever created it enter hours there. Ask them to add the hours.' },
       },
     },
   },
@@ -134,7 +135,7 @@ const timesheetStamps: Hook = {
     if (ctx.user?.id && owner && projectId && periodStart && (ctx.event === 'beforeInsert' || 'period_start' in input || 'psa_project' in input)) {
       const others = await api.object('psa_timesheet').find({
         where: { owner_id: owner, psa_project: projectId, period_start: periodStart },
-        fields: ['id', 'name'],
+        fields: ['id', 'name', 'owner_id', 'entered_by'],
         top: 2,
       });
       const clash = others.find((t) => t.id !== previous.id);
@@ -144,7 +145,7 @@ const timesheetStamps: Hook = {
           `There is already a timesheet for this project and period${clashName}. Add the hours to that one.`,
           'DUPLICATE_VALUE',
           409,
-        ), clashName ? { reason: 'named', params: { timesheet: String(clash.name) } } : {});
+        ), clashName ? { reason: [refId(clash.owner_id), refId(clash.entered_by)].includes(ctx.user.id) ? 'named' : 'keeps_their_own', params: { timesheet: String(clash.name) } } : {});
       }
     }
   },

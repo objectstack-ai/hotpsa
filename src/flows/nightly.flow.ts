@@ -4,6 +4,33 @@ import { P, cel } from '@objectstack/spec';
 import type * as Automation from '@objectstack/spec/automation';
 type Flow = Automation.Flow;
 
+type Node = Flow['nodes'][number];
+type Value = ReturnType<typeof cel>;
+
+/** Saves one margin, which takes its name and manager anew. */
+const takeAnew = (id: string, margin: Value): Node => ({
+  id,
+  type: 'update_record',
+  label: 'Take its manager anew',
+  config: { objectName: 'psa_project_cost', filter: { id: margin }, fields: { project_manager: null } },
+});
+/** The same, and a failure is noted instead of ending the run. */
+const tried = (id: string, note: string, margin: Value, noted: Record<string, Value>): Node => ({
+  id: `${id}_or_note`,
+  type: 'try_catch',
+  label: 'Check it, or note that it failed',
+  config: {
+    try: { nodes: [takeAnew(id, margin)], edges: [] },
+    catch: { nodes: [{ id: note, type: 'assignment', label: 'Note it', config: { assignments: noted } }], edges: [] },
+  },
+});
+const eachOf = (id: string, label: string, collection: Value, node: Node): Node => ({
+  id,
+  type: 'loop',
+  label,
+  config: { collection, iteratorVariable: 'item', body: { nodes: [node], edges: [] } },
+});
+
 /**
  * What is worked out again every night, for one day: today, unless it is started for another.
  *
@@ -12,7 +39,7 @@ type Flow = Automation.Flow;
  *
  * Who reads the margin of a project follows each change at once (`project_cost.object.ts`). The run puts right what was changed past the
  * app: a margin that is saved without a manager is given that of its project by `project_cost_copies`, and the platform shares it anew. Where
- * nothing was wrong, nothing changes, and the history gets no line.
+ * nothing was wrong, the history of the project gets no line.
  */
 export const NightlyFlow: Flow = {
   name: 'nightly',
@@ -25,6 +52,7 @@ export const NightlyFlow: Flow = {
     { name: 'day', type: 'date', isInput: true, isOutput: true },
     { name: 'margins', type: 'list', isInput: false, isOutput: false },
     { name: 'missed', type: 'list', isInput: false, isOutput: false, defaultValue: [] },
+    { name: 'failed', type: 'list', isInput: false, isOutput: false, defaultValue: [] },
   ],
   nodes: [
     { id: 'start', type: 'start', label: 'Start (every night)', config: { schedule: { type: 'cron', expression: '0 1 * * *', timezone: 'UTC' } } },
@@ -32,7 +60,7 @@ export const NightlyFlow: Flow = {
       id: 'choose_day',
       type: 'assignment',
       label: 'Today, unless a day is given',
-      config: { assignments: { day: cel`has(vars.day) && vars.day != null && vars.day != "" ? vars.day : isoDate(today())` } },
+      config: { assignments: { day: cel`has(vars.day) && vars.day != null && vars.day != "" ? isoDate(date(vars.day)) : isoDate(today())` } },
     },
     {
       id: 'find_margins',
@@ -40,59 +68,22 @@ export const NightlyFlow: Flow = {
       label: 'Find every project margin',
       config: { objectName: 'psa_project_cost', fields: ['id'], limit: 100000, outputVariable: 'margins' },
     },
-    {
-      id: 'each_margin',
-      type: 'loop',
-      label: 'For each of them',
-      config: {
-        collection: cel`margins`,
-        iteratorVariable: 'margin',
-        body: {
-          nodes: [
-            {
-              id: 'check_or_note',
-              type: 'try_catch',
-              label: 'Check it, or note that it failed',
-              config: {
-                try: {
-                  nodes: [
-                    {
-                      id: 'check_margin',
-                      type: 'update_record',
-                      label: 'Take its manager anew',
-                      config: { objectName: 'psa_project_cost', filter: { id: cel`margin.id` }, fields: { project_manager: null } },
-                    },
-                  ],
-                  edges: [],
-                },
-                catch: {
-                  nodes: [{ id: 'note_missed', type: 'assignment', label: 'Note it', config: { assignments: { missed: cel`vars.missed + [margin.id]` } } }],
-                  edges: [],
-                },
-              },
-            },
-          ],
-          edges: [],
-        },
-      },
-    },
-    { id: 'any_missed', type: 'decision', label: 'Did one fail?' },
-    {
-      id: 'check_missed',
-      type: 'update_record',
-      label: 'Once more; what fails now, fails the run',
-      config: { objectName: 'psa_project_cost', filter: { id: { $in: cel`vars.missed` } }, fields: { project_manager: null } },
-    },
+    eachOf('each_margin', 'For each of them', cel`margins`, tried('check_margin', 'note_missed', cel`item.id`, { missed: cel`vars.missed + [item.id]` })),
+    // One at a time here too: several saved in one write would all be given the manager of the last.
+    eachOf('each_missed', 'Once more, for those that failed', cel`vars.missed`, tried('check_missed', 'note_failed', cel`item`, { failed: cel`vars.failed + [item]` })),
+    { id: 'any_failed', type: 'decision', label: 'Did one fail again?' },
+    { ...takeAnew('check_failed', cel`vars.failed[0]`), label: 'The first of them: what fails now, fails the run' },
     { id: 'end', type: 'end', label: 'End' },
   ],
   edges: [
     { id: 'e_start', source: 'start', target: 'choose_day', type: 'default' },
     { id: 'e_day', source: 'choose_day', target: 'find_margins', type: 'default' },
     { id: 'e_found', source: 'find_margins', target: 'each_margin', type: 'default' },
-    { id: 'e_checked', source: 'each_margin', target: 'any_missed', type: 'default' },
-    { id: 'e_missed', source: 'any_missed', target: 'check_missed', type: 'conditional', label: 'yes', condition: P`size(vars.missed) > 0` },
-    { id: 'e_none', source: 'any_missed', target: 'end', type: 'conditional', label: 'no', condition: P`size(vars.missed) == 0` },
-    { id: 'e_done', source: 'check_missed', target: 'end', type: 'default' },
+    { id: 'e_checked', source: 'each_margin', target: 'each_missed', type: 'default' },
+    { id: 'e_missed', source: 'each_missed', target: 'any_failed', type: 'default' },
+    { id: 'e_failed', source: 'any_failed', target: 'check_failed', type: 'conditional', label: 'yes', condition: P`size(vars.failed) > 0` },
+    { id: 'e_none', source: 'any_failed', target: 'end', type: 'conditional', label: 'no', condition: P`size(vars.failed) == 0` },
+    { id: 'e_done', source: 'check_failed', target: 'end', type: 'default' },
   ],
 };
 

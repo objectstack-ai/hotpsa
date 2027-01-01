@@ -28,7 +28,7 @@ HotPSA is released for the first time with the core of this phase, as 0.2 and ma
 | Retainers. Until then *Retainer* cannot be chosen as a billing type, because it would show a wrong margin | rules 18 and 19 for retainers, 27, and what 16 says about them; `psa_project_month`, `psa_month_cost`; examples 3, 4, 15, 23 |
 | Notices about the budget and the target margin. The marks are there | rules 28, 29; example 20 |
 | Import from spreadsheets, with the hours approved before the start | *Screens*, Import |
-| Ordinary hours entered for somebody else, such as a subcontractor without an account | as rule 10 does it for corrections |
+| Ordinary hours entered for somebody else, such as a subcontractor without an account, or hours forgotten by somebody who has left | as rule 10 does it for corrections |
 | A presales project becomes a delivery project in one step; questions to AI about five numbers; the value at bill rates on a fixed fee | each gets a design first |
 
 What is built after the release finds customers' data in place: a field that is renamed, removed or given another meaning needs the steps to carry it over.
@@ -78,7 +78,8 @@ Project Accountant is a new position. Cost is opened person by person: a project
 |---|---|---|---|---|
 | Projects | reads those they are on | reads and edits those they manage, reads those they are on | reads and edits all | reads all |
 | Own hours and expenses | yes | yes | yes | yes |
-| Approve hours and expenses | no | of the projects they manage, never their own | all, never their own | no |
+| Approve hours and expenses | no | of the projects they manage, never their own or what they changed or submitted for somebody else | all, with the same exceptions | no |
+| Put right and submit the open hours and expenses of somebody inactive (rule 8) | no | on the projects they manage | all | no |
 | Bill rates, contract value, earned, revenue when it is done, expenses of a project | no | of the projects they reach | all | all |
 | Run Correct Rate | no | on the projects they manage | all | no |
 | `psa_rate_change`; written by Correct Rate alone | no | reads those of the projects they reach | reads all | reads all |
@@ -117,8 +118,8 @@ Project Accountant is a new position. Cost is opened person by person: a project
 6. Somebody may book on an Unconfirmed project. That counts as cost.
 7. **Time is closed through** a day that a project accountant sets, yesterday at the latest. Up to it no hours or expenses are added, changed, moved or deleted, but for the price by Correct Rate (rule 3). What was entered before can still be submitted, approved or rejected, so a week is not stuck because a month
    ends in it. Before closing, a project accountant sees what is still draft or submitted up to that day. To change a rejected entry on a closed day, a project accountant sets an earlier day for as long as it takes; the page names the days that open again and asks once. The history shows each change.
-8. Only the person themselves submits their hours and expenses (but for rule 10). For somebody who is inactive, the project's manager or a project director submits what is still draft, and somebody else approves it. **The approver** is who manages the project when they are submitted. When the manager changes, what is waiting goes to the new one, and the old one loses access to it.
-   A project director may decide any of them, and is the one asked when the person manages the project. Nobody approves what is their own, or what they entered for somebody else. If nobody is left, an administrator for whom that holds is asked.
+8. Only the person themselves submits their hours and expenses (but for rule 10). For somebody who is inactive, the project's manager or a project director submits what is still draft or was sent back or rejected on that project, and gives a reason. Before that they may lower or delete these hours and expenses, mark hours *Not billable*, and put hours on another job that the person held on the same project. They add nothing, raise nothing, and change neither day nor project: nobody is there to confirm it. The history shows who did it and the value before. For this they can read what that person has open on the project. It ends when the person is active again. **The approver** is who manages the project when they are submitted. When the manager changes, what is waiting goes to the new one, and the old one loses access to it.
+   A project director may decide any of them, and is the one asked when the person manages the project, or when its manager changed or submitted it for somebody inactive. What a project director submitted that way goes to the manager. Nobody approves what is their own, or what they entered, changed or submitted for somebody else. If nobody is left, an administrator for whom that holds is asked.
 9. An approved timesheet or expense is **sent back** to draft by who may approve it, with a reason, while none of its days is closed.
 10. After that, hours are corrected with a **correction**: an entry that names the approved one, with hours below zero, on a day that is open. It takes that entry's job, cost, price and *Not billable*, and counts in the month of that entry in
     `psa_project_month`. The person enters it, or the project's manager or a project director for them; it is submitted by who entered it and approved by somebody else. It is allowed on a project that is over or cancelled, and for somebody

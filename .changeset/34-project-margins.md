@@ -16,5 +16,5 @@ The cost and the margin of a project now stand in a list of their own, **Project
 What to know before you update:
 
 - *Labor Cost*, *Gross Margin* and *Gross Margin %* are no longer fields of a project. A view, a report or an integration of yours that reads them there has to read them from *Project Margins* (`psa_project_cost`), where `psa_project` names the project. The fields keep their names.
-- A permission set of your own that is to show them needs *See Cost and Margin of Projects* (`psa.see_project_cost`) and the right to view all records of *Project Margins*.
+- A permission set of your own that is to show them needs *See Cost and Margin of Projects* (`psa.see_project_cost`) and the right to view all records of *Project Margins*. *Gross Margin* and *Gross Margin %* also need what shows the contract value: *See Prices* (`psa.see_price`), the right to read projects, and the field *Contract Value* opened.
 - A project manager or a project director without an entry under *People* sees no cost. Add them there first.

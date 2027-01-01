@@ -75,6 +75,42 @@ for (const [screen, use] of [['a computer', {}], ['a phone', iPhone]] as const) 
   });
 }
 
+test('an administrator creates a timesheet for somebody else and enters hours on it', async ({ page, browser }) => {
+  const other = await browser.newPage();
+  await openAs(other, app, member.user, 'psa_timesheet');
+  await expect(other.getByRole('button', { name: 'New Timesheet', exact: true })).toBeVisible();
+  await expect(other.getByRole('button', { name: 'New Timesheet for Somebody Else' })).toHaveCount(0);
+  await other.close();
+  // Nor does an administrator of the organization alone, whom the platform lets create nothing for others.
+  const [boss] = await people(app, 1, 'psa_project_manager');
+  const [row] = await app.database.query<{ id: string; organization_id: string }>(`select id, organization_id from sys_member where user_id = '${boss.id}'`);
+  expectOk(await app.owner.call('POST', '/auth/organization/update-member-role', { memberId: row.id, organizationId: row.organization_id, role: 'admin' }), 'make them an administrator');
+  const theirs = await browser.newPage();
+  await openAs(theirs, app, boss.user, 'psa_timesheet');
+  await expect(theirs.getByRole('button', { name: 'New Timesheet', exact: true })).toBeVisible();
+  await expect(theirs.getByRole('button', { name: 'New Timesheet for Somebody Else' })).toHaveCount(0);
+  await theirs.close();
+  await openAs(page, app, app.owner, 'psa_timesheet');
+  await page.getByRole('button', { name: 'New Timesheet for Somebody Else' }).click();
+  const dialog = page.getByRole('dialog');
+  for (const [field, name] of [['Person', member.user.email.split('@')[0]], ['Project', 'Harbor Rollout']]) {
+    await dialog.getByRole('button', { name: field }).or(dialog.getByRole('combobox', { name: field })).first().click();
+    await page.getByRole('option', { name: new RegExp(name) }).first().click();
+  }
+  await dialog.getByLabel('Period Start').fill('2026-04-06');
+  await dialog.getByLabel('Period End').fill('2026-04-12');
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(page).toHaveURL(/psa_timesheet\/record\//);
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  const entry = page.getByRole('dialog', { name: 'Create Time Entry' });
+  await entry.getByLabel('Date').fill('2026-04-07');
+  await entry.getByLabel('Hours').fill('7');
+  await entry.getByRole('button', { name: /^Create( Ctrl|$)/ }).click();
+  await expect(entry).toBeHidden();
+  const [sheet] = await app.database.query(`select owner_id, total_hours::float as hours, status from psa_timesheet where period_start = '2026-04-06'`);
+  expect(sheet).toEqual({ owner_id: member.id, hours: 7, status: 'draft' });
+});
+
 test('a team member submits their week with the button', async ({ page, browser }) => {
   const entry = { psa_project: project.id, entry_date: '2026-03-04', hours: 8 };
   expectOk(await member.user.call('POST', '/data/psa_time_entry', entry), 'book');

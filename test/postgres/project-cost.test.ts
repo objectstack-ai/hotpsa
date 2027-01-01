@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp, type User } from '../kit/app';
+import { NightlyFlow } from '../../src/flows/nightly.flow';
 import { people, rateCard, staffedProject, type Person } from '../kit/people';
 
 /**
@@ -221,11 +222,34 @@ test('whoever made the project, or its first booking, reads its cost no more tha
   }
 });
 
+test('a week that is moved counts on the project where it ends up, and the cost follows the name of its project', async () => {
+  const [manager] = await people(app, 1, MANAGER);
+  const [worker] = await people(app, 1, 'psa_team_member');
+  await marked(manager);
+  const [from, to] = [await staffedProject(app, manager, [worker], 'Kelp'), await staffedProject(app, manager, [worker], 'Larch')];
+  await worker.user.create('psa_time_entry', { psa_project: from.id, entry_date: '2026-03-04', hours: 8 });
+  const { id } = await one(`select id from psa_timesheet where psa_project = '${from.id}'`);
+  expectOk(await worker.user.call('PATCH', `/data/psa_timesheet/${id}`, { psa_project: to.id }), 'move');
+  expectOk(await worker.user.call('PATCH', `/data/psa_timesheet/${id}`, { status: 'submitted' }), 'submit');
+  expectOk(await approve(manager, (await one(`select id from sys_approval_request where record_id = '${id}'`)).id), 'approve');
+  const cost = async (project: string) => Number((await one(`select actual_labor_cost from psa_project_cost where psa_project = '${project}'`)).actual_labor_cost ?? 0);
+  expect([await cost(from.id), await cost(to.id)]).toEqual([0, 400]);
+
+  expectOk(await manager.user.call('PATCH', `/data/psa_project/${to.id}`, { name: 'Larch renamed' }), 'rename');
+  expect((await one(`select name from psa_project_cost where psa_project = '${to.id}'`)).name).toBe('Larch renamed');
+});
+
 test('nobody makes themselves the manager of a project that they do not manage, nor writes its cost', async () => {
   const [manager, former, guest, stranger] = await people(app, 4, MANAGER);
   const [worker] = await people(app, 1, 'psa_team_member');
   await marked(former, guest, stranger, worker);
   const { id } = await staffedProject(app, former, [guest, worker], 'Elm');
+  // Nor does a manager keep a way back, or give one to somebody else.
+  for (const who of [former, stranger]) {
+    for (const access_level of ['read', 'edit']) {
+      expect((await former.user.call('POST', `/data/psa_project/${id}/shares`, { recipient_type: 'user', recipient_id: who.id, access_level })).status).toBe(403);
+    }
+  }
   expectOk(await handOver(former, id, manager), 'hand over');
   const cost = await costOf(id);
   const row = async (who: Person) => (await app.database.query<Row>(`select id from psa_project_member where psa_project = '${id}' and person = '${who.id}'`))[0]?.id;
@@ -234,7 +258,7 @@ test('nobody makes themselves the manager of a project that they do not manage, 
       (select count(*)::int from psa_project_member m where m.psa_project = p.id) as staffing, (select count(*)::int from psa_project_cost) as costs
     from psa_project p join psa_project_cost c on c.psa_project = p.id where p.id = '${id}'`);
   const before = await state();
-  expect(before).toMatchObject({ project_manager: manager.id, owner_id: manager.id, on_cost: manager.id, cost_owner: null });
+  expect(before).toMatchObject({ project_manager: manager.id, owner_id: null, on_cost: manager.id, cost_owner: null });
   const attempts = async (me: Person): Promise<[string, string, unknown][]> => [
     ['PATCH', `/data/psa_project/${id}`, { project_manager: me.id }],
     ['PATCH', `/data/psa_project/${id}`, { owner_id: me.id }],
@@ -304,7 +328,7 @@ describe('in the same moment', () => {
       expect(await one(`
         select c.project_manager, c.actual_labor_cost::float as cost, p.project_manager as manager, p.owner_id as owner
         from psa_project p join psa_project_cost c on c.psa_project = p.id where p.id = '${id}'`),
-      ).toEqual({ project_manager: to.id, cost: 6 * 400 * (round + 1), manager: to.id, owner: to.id });
+      ).toEqual({ project_manager: to.id, cost: 6 * 400 * (round + 1), manager: to.id, owner: null });
       await expectNothing(from, 'Grove');
       await expectSees(to, 'Grove');
       [from, to] = [to, from];
@@ -338,6 +362,7 @@ describe('the nightly run', () => {
   const kept = (id: string) => one(`select name, project_manager, owner_id from psa_project_cost where id = '${id}'`);
 
   test('is waiting for the night', () => {
+    expect(NightlyFlow.nodes[0].config).toEqual({ schedule: { type: 'cron', expression: '0 1 * * *', timezone: 'UTC' } });
     const log = app.serverLog();
     expect(log).toMatch(/flow\(s\) +\d+ bound to triggers/);
     expect(log).not.toMatch(/'nightly'.*NOT bound/); // what the platform says when the schedule does not run
@@ -385,6 +410,11 @@ describe('the nightly run', () => {
     }
   });
 
+  test('is refused a day that is none', async () => {
+    const started = expectOk(await app.owner.call('POST', '/automation/nightly_by_hand/trigger', {}), 'start').data;
+    expect((await app.owner.call('POST', `/automation/nightly_by_hand/runs/${started.runId}/resume`, { inputs: { day: 'nonsense' } })).ok).toBe(false);
+  });
+
   test('tells no amount in its history, and adds no line to that of the projects', async () => {
     const lines = () => one(`select count(*)::int as lines from sys_activity where object_name = 'psa_project_cost'`);
     const before = await lines();
@@ -398,21 +428,44 @@ describe('the nightly run', () => {
     }
   });
 
-  test('goes on after a project that fails, and says that the run failed', async () => {
-    let bad = '';
-    const origin = await app.startAnother('test/postgres/failing-margin.config.ts');
-    try {
-      const [broken, good] = [await spoil('Broken Heath'), await spoil('Heath')];
-      const started = expectOk(await app.owner.at(origin).call('POST', '/automation/nightly_by_hand/trigger', {}), 'start').data;
-      const answer = await app.owner.at(origin).call('POST', `/automation/nightly_by_hand/runs/${started.runId}/resume`, { inputs: { day: '2026-05-02' } });
-      bad = broken;
-      expect(answer.ok && answer.data?.success !== false, JSON.stringify(answer.data)).toBe(false);
-      expect(await kept(good)).toMatchObject({ project_manager: manager.id });
-      expect(await kept(broken)).toMatchObject({ project_manager: wrong.id });
-    } finally {
-      await app.kill(origin);
-    }
-    await nightly();
-    expect(await kept(bad)).toMatchObject({ name: 'Broken Heath', project_manager: manager.id });
+  test('tries what failed once more, and fails when it still does', async () => {
+    const run = async () => {
+      const started = expectOk(await app.owner.call('POST', '/automation/nightly_by_hand/trigger', {}), 'start').data;
+      return app.owner.call('POST', `/automation/nightly_by_hand/runs/${started.runId}/resume`, { inputs: {} });
+    };
+    for (const [name, by] of [['Once A', manager], ['Once B', wrong]] as const) await staffedProject(app, by, [], name);
+    // The database refuses a spoilt margin: "Once" the first time, "Broken" always. A sequence counts also what is rolled back.
+    const spoil = async (...names: string[]) => {
+      await app.database.query(`drop trigger if exists refuses on psa_project_cost`);
+      for (const name of names) {
+        const other = name === 'Once B' ? manager : wrong;
+        await app.database.query(`update psa_project_cost set project_manager = '${other.id}', name = name || ' (spoilt)' where name = '${name}'`);
+      }
+      await app.database.query(`
+        drop sequence if exists once_a, once_b; create sequence once_a; create sequence once_b;
+        create or replace function refuses() returns trigger language plpgsql as $$ begin
+          if old.name = 'Once A (spoilt)' and nextval('once_a') = 1 or old.name = 'Once B (spoilt)' and nextval('once_b') = 1 or old.name = 'Broken Heath (spoilt)' then
+            raise exception 'Refused by the database.';
+          end if;
+          return new;
+        end $$;
+        create trigger refuses before update on psa_project_cost for each row execute function refuses()`);
+    };
+    const state = async () => Object.fromEntries((await app.database.query<Row>(`
+      select p.name, c.name as copied, c.project_manager from psa_project_cost c join psa_project p on p.id = c.psa_project
+      where p.name in ('Once A', 'Once B', 'Broken Heath', 'Heath')`)).map((row) => [row.name, [row.copied, row.project_manager]]));
+    const right = { 'Once A': ['Once A', manager.id], 'Once B': ['Once B', wrong.id], Heath: ['Heath', manager.id], 'Broken Heath': ['Broken Heath', manager.id] };
+
+    await spoil('Once A', 'Once B');
+    expectOk(await run(), 'the second try');
+    expect(await state()).toEqual(right);
+
+    await spoil('Once A', 'Once B', 'Broken Heath', 'Heath');
+    expect((await run()).ok).toBe(false);
+    expect(await state()).toEqual({ ...right, 'Broken Heath': ['Broken Heath (spoilt)', wrong.id] });
+
+    await app.database.query('drop trigger refuses on psa_project_cost');
+    expectOk(await run(), 'the next night');
+    expect(await state()).toEqual(right);
   });
 });

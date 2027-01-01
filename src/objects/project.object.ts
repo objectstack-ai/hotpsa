@@ -52,7 +52,7 @@ export const Project = ObjectSchema.create({
       system: true,
       readonly: true,
       hidden: true,
-      description: 'The project manager, copied here.',
+      description: 'Always empty.',
     }),
 
     project_number: Field.autonumber({

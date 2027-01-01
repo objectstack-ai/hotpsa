@@ -226,7 +226,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
     },
     rights: {
       member: { read: 'own', create: true, edit: 'own', delete: true },
-      manager: { read: 'project', create: true, edit: 'project', delete: true },
+      manager: { read: 'project', create: true, edit: 'own', delete: true },
       lead: { read: 'all', create: true, edit: 'own', delete: true },
       finance: { read: 'all', create: true, edit: 'own', delete: true },
     },
@@ -252,7 +252,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
     },
     rights: {
       member: { read: 'own', create: true, edit: 'own', delete: true },
-      manager: { read: 'project', create: true, edit: 'project', delete: true },
+      manager: { read: 'project', create: true, edit: 'own', delete: true },
       lead: { read: 'all', create: true, edit: 'own', delete: true },
       finance: { read: 'all', create: true, edit: 'own', delete: true },
     },
