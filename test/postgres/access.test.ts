@@ -292,6 +292,8 @@ describe('somebody with several rights reads what any of them opens', () => {
     await alsoHolds({ user, id }, 'member');
     await readsWithoutMoney(user);
     expect(await setsCost()).toBe(403);
+    await alsoHolds({ user, id }, 'manager');
+    for (const object of NAMES) expectOk(await user.call('GET', `/data/${object}/${records[object].member}`), `${object} as a manager too`);
     await alsoHolds({ user, id }, 'finance');
     await readsAs(user, ['finance']);
     expect(await setsCost()).toBe(200);

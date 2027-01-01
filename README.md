@@ -18,6 +18,8 @@ app is called *Projects & Time*.
 - **Time**: book hours by project and day; the week's timesheet is created for you. The project manager approves it in
   the Inbox, and only approved time counts toward the project. Nobody approves their own. An approved timesheet can be sent back to its person, with a reason.
 - **Closed time**: a project accountant closes time through a day. Up to it nobody adds, changes, moves or deletes hours, and no timesheet with hours there is sent back. What waits can still be approved.
+- **Reminder**: on Monday at 9 in the company's time zone, whoever has not submitted the hours of last week gets a message, once. *Not Submitted*
+  shows them to their project manager. Who did not work that week says so with *Nothing to Book*.
 
 | Position | Can |
 | --- | --- |
@@ -29,7 +31,7 @@ app is called *Projects & Time*.
 ## Not here yet
 
 Budgets, tasks and project plans, project expenses, a to-bill list, dashboards, languages other than English, and a
-connection to HotCRM. Gross margin is the contract value less the cost so far, so it reads too high until a project ends. When a user is renamed, their staffing rows show the old name until each row is saved again.
+connection to HotCRM. Gross margin is the contract value less the cost so far, so it reads too high until a project ends. When a user is renamed, their staffing rows and their weeks show the old name until each is saved again.
 
 ## Run it
 
