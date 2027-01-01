@@ -25,6 +25,10 @@ const NOT_RECALLED = {
   approver_review: P`!has(vars.approver_review) || !has(vars.approver_review.decision) || vars.approver_review.decision != "recall"`,
 };
 
+/**
+ * PLATFORM-GAP objectstack-ai/objectstack#47837: `previous` can be out of date when two changes of one
+ * record overlap. `timesheet_turn.hook.ts` lets people change a timesheet one after the other.
+ */
 const SUBMITTED_NOW = P`has(record.status) && record.status == "submitted"
   && (!has(previous.status) || previous.status != "submitted")`;
 

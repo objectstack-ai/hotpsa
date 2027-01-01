@@ -32,6 +32,7 @@ const timeEntryCosting: Hook = {
       reasons: {
         named: { message: 'Hours can only be booked by people staffed on the project "{{project}}". Ask its project manager to add you.' },
         not_theirs: { message: 'Hours are entered and changed only by the person who worked them.' },
+        keeps_their_own: { message: 'Only the person and whoever created a timesheet enter and change its hours. Ask them, or create a timesheet for the person and add the hours there. Somebody else then approves it.' },
       },
     },
   },
@@ -84,7 +85,7 @@ const timeEntryCosting: Hook = {
     for (const id of sheetIds) {
       held.push(...await api.object('psa_timesheet').find({
         where: { id },
-        fields: ['id', 'owner_id', 'psa_project', 'period_start', 'period_end', 'status'],
+        fields: ['id', 'owner_id', 'entered_by', 'psa_project', 'period_start', 'period_end', 'status'],
         lockRows: true,
       }));
     }
@@ -96,10 +97,12 @@ const timeEntryCosting: Hook = {
       const entry = await api.object('psa_time_entry').findOne({ where: { id: previous.id }, fields: ['id', 'psa_timesheet'] });
       if (!entry || refId(entry.psa_timesheet) !== refId(previous.psa_timesheet)) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
     }
-    const ADMIN_IDENTITIES = ['platform_admin', 'org_owner', 'org_admin'];
-    const byAdmin = ((ctx.session?.positions ?? []) as string[]).some((one) => ADMIN_IDENTITIES.includes(one));
-    if (byPerson && !ctx.session?.isSystem && !byAdmin && [sheet, leaving].some((one) => one && refId(one.owner_id) !== ctx.user?.id)) {
-      throw Object.assign(new Error(), { code: 'FORBIDDEN', reason: 'not_theirs' });
+    // Who created the timesheet for somebody else enters hours on it too: the approval leaves them out, and would not know of anybody else.
+    const mine = (one: Record<string, unknown>): boolean => [refId(one.owner_id), refId(one.entered_by)].includes(ctx.user?.id ?? '');
+    if (byPerson && !ctx.session?.isSystem && [sheet, leaving].some((one) => one && !mine(one))) {
+      const ADMIN_IDENTITIES = ['platform_admin', 'org_owner', 'org_admin'];
+      const byAdmin = ((ctx.session?.positions ?? []) as string[]).some((one) => ADMIN_IDENTITIES.includes(one));
+      throw Object.assign(new Error(), { code: 'FORBIDDEN', reason: byAdmin ? 'keeps_their_own' : 'not_theirs' });
     }
     if (byPerson && [sheet.status, leaving?.status].some((s) => s === 'submitted' || s === 'approved')) {
       throw refuse(
