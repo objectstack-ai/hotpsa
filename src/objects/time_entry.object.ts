@@ -13,7 +13,7 @@ export const TimeEntry = ObjectSchema.create({
   label: 'Time Entry',
   pluralLabel: 'Time Entries',
   icon: 'timer',
-  color: 'teal',
+  color: 'orange',
   description: 'A day\'s hours in a timesheet, and the cost they stand for',
 
   sharingModel: 'controlled_by_parent',
