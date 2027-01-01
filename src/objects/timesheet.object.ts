@@ -1,0 +1,158 @@
+// Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only with the HotPSA Exception.
+
+import { ObjectSchema, Field } from '@objectstack/spec/data';
+import { P } from '@objectstack/spec';
+import { SUBMISSION_STATUS_OPTIONS } from './_options.js';
+
+/**
+ * One person's hours on one project for one period, submitted and approved as a unit.
+ * Only an approved timesheet counts toward the project's cost.
+ */
+export const Timesheet = ObjectSchema.create({
+  name: 'psa_timesheet',
+  label: 'Timesheet',
+  pluralLabel: 'Timesheets',
+  icon: 'clock',
+  color: 'teal',
+  actionLayout: { record: { pinned: ['submit_timesheet'] } },
+  description: 'One person\'s hours on one project for one period, approved as a unit',
+
+  sharingModel: 'private',
+  userActions: { transfer: false },
+  nameField: 'name',
+  highlightFields: ['psa_project', 'period_start', 'status', 'total_hours'],
+
+  fieldGroups: [
+    { key: 'basic',  label: 'Timesheet', icon: 'clock' },
+    { key: 'totals', label: 'Totals',    icon: 'sigma' },
+  ],
+
+  relatedLists: [
+    { list: 'psa_time_entry', columns: ['entry_date', 'hours', 'is_billable', 'notes', 'cost_amount'] },
+    '*',
+  ],
+
+  fields: {
+    owner_id: Field.lookup('sys_user', {
+      label: 'Person',
+      group: 'basic',
+      system: true,
+      readonly: false,
+      trackHistory: true,
+    }),
+
+    name: Field.text({
+      label: 'Timesheet',
+      group: 'basic',
+      maxLength: 200,
+    }),
+
+    psa_project: Field.lookup('psa_project', {
+      label: 'Project',
+      group: 'basic',
+      required: true,
+    }),
+
+    period_start: Field.date({ label: 'Period Start', group: 'basic', required: true }),
+    period_end: Field.date({ label: 'Period End', group: 'basic', required: true }),
+
+    status: Field.select({
+      label: 'Status',
+      group: 'basic',
+      required: true,
+      trackHistory: true,
+      options: SUBMISSION_STATUS_OPTIONS.map((o) => (o.value === 'draft' ? { ...o, default: true } : o)),
+    }),
+
+    approver: Field.lookup('sys_user', {
+      label: 'Approver',
+      group: 'basic',
+      readonly: true,
+    }),
+
+    total_hours: Field.summary({
+      label: 'Total Hours',
+      group: 'totals',
+      scale: 2,
+      readonly: true,
+      summaryOperations: { object: 'psa_time_entry', field: 'hours', function: 'sum', relationshipField: 'psa_timesheet' },
+    }),
+
+    billable_hours: Field.summary({
+      label: 'Billable Hours',
+      group: 'totals',
+      scale: 2,
+      readonly: true,
+      summaryOperations: {
+        object: 'psa_time_entry',
+        field: 'hours',
+        function: 'sum',
+        relationshipField: 'psa_timesheet',
+        filter: { is_billable: true },
+      },
+    }),
+
+    total_cost: Field.summary({
+      label: 'Total Cost',
+      group: 'totals',
+      scale: 2,
+      readonly: true,
+      currencyConfig: { currencyMode: 'dynamic' },
+      summaryOperations: { object: 'psa_time_entry', field: 'cost_amount', function: 'sum', relationshipField: 'psa_timesheet' },
+    }),
+
+    total_bill_amount: Field.summary({
+      label: 'Amount to Bill',
+      group: 'totals',
+      scale: 2,
+      readonly: true,
+      currencyConfig: { currencyMode: 'dynamic' },
+      summaryOperations: {
+        object: 'psa_time_entry',
+        field: 'bill_amount',
+        function: 'sum',
+        relationshipField: 'psa_timesheet',
+        filter: { is_billable: true },
+      },
+    }),
+
+    notes: Field.textarea({ label: 'Notes', group: 'basic' }),
+  },
+
+  validations: [
+    {
+      name: 'timesheet_period',
+      type: 'script',
+      severity: 'error',
+      message: 'Period End must be on or after Period Start, and a timesheet covers at most 31 days.',
+      condition: P`has(record.period_start) && record.period_start != null && has(record.period_end) && record.period_end != null && (record.period_end < record.period_start || daysBetween(record.period_start, record.period_end) > 30)`,
+    },
+    {
+      name: 'timesheet_status_progression',
+      type: 'state_machine',
+      severity: 'error',
+      message: 'This status change is not allowed. A timesheet moves Draft → Submitted → Approved or Rejected; a rejected timesheet goes back to Draft to be corrected.',
+      field: 'status',
+      initialStates: ['draft', 'submitted'],
+      transitions: {
+        draft: ['submitted'],
+        submitted: ['approved', 'rejected', 'draft'],
+        approved: [],
+        rejected: ['draft'],
+      },
+    },
+  ],
+
+  indexes: [
+    { fields: ['owner_id'] },
+    { fields: ['psa_project'] },
+    { fields: ['status'] },
+    { fields: ['period_start'] },
+  ],
+
+  enable: {
+    trackHistory: true,
+    apiEnabled: true,
+    apiMethods: ['get', 'list', 'create', 'update', 'delete'],
+  },
+});

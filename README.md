@@ -1,3 +1,61 @@
 # HotPSA
 
-Professional services automation on [ObjectStack](https://objectstack.ai).
+Run client projects in one place: who works on them, the hours they book, and the margin that results.
+HotPSA is made for small and mid-size IT services and consulting firms. It is professional services automation
+(PSA) built on [ObjectStack](https://objectstack.ai), and it runs on its own, with no CRM needed.
+
+> Early version (0.1.0).
+
+## What it does today
+
+- **Customers and contacts**: a short list of who the work is for.
+- **Projects**: presales, delivery or internal, from Draft to Closed, with planned revenue, labor cost and gross margin.
+- **Staffing**: who works on a project, in what responsibility, at which rate card. The project's manager and team follow from it.
+- **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
+- **Time**: book hours by project and day; the week's timesheet is created for you. The project manager approves it in
+  the Inbox, and only approved time counts toward the project. Nobody approves their own.
+
+| Position | Can |
+| --- | --- |
+| Delivery Lead | read and edit every project, see cost and margin, keep the rate cards |
+| Project Manager | open and staff projects, approve their team's time, see cost and margin |
+| Project Team Member | read the projects they are staffed on and book their own time, without cost or margin |
+
+## Not here yet
+
+Budgets, tasks and project plans, project expenses, a to-bill list, dashboards, languages other than English, and a
+connection to HotCRM. Gross margin is planned revenue less the cost so far, so it reads too high until a project ends. When a user is renamed, their staffing rows show the old name until each row is saved again.
+
+## Run it
+
+```bash
+pnpm install
+pnpm dev
+```
+
+Open `http://localhost:3000/_console/` and sign in as `admin@objectos.ai` / `admin123`, the development administrator.
+Sample customers, rate cards and projects are loaded on first start. To try staffing and time, add people in Setup and
+give them one of the positions above.
+
+## Check a change
+
+```bash
+pnpm validate && pnpm lint && pnpm typecheck && pnpm test
+```
+
+`psa.test.ts` holds the business rules, run on the real engine. Contributor and agent rules are in [AGENTS.md](./AGENTS.md).
+
+## Origin
+
+The project, staffing and time model comes from the Project Delivery module of
+[HotCRM](https://github.com/objectstack-ai/hotcrm).
+
+## License
+
+HotPSA is licensed under [AGPL-3.0 only](LICENSE), with the [HotPSA Exception](LICENSE-EXCEPTION.md): you may run and change it for your own company
+without offering its source to those who use it. Copyright (C) 2027 ObjectStack AI LLC, which also offers commercial terms. The two texts decide.
+
+Parts of it were adapted from HotCRM, which is under Apache-2.0. So are the skills in `.claude/skills/`, which come from
+[ObjectStack](https://github.com/objectstack-ai/objectstack); [their licence](.claude/skills/LICENSE) is the text of both.
+
+Before a contribution from outside is merged, its author signs the [contributor agreement](CLA.md).

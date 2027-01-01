@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schemas.objectstack.dev/template-manifest.json",
+  "namespace": "psa",
+  "displayName": "HotPSA",
+  "readmePath": "README.md",
+  "description": "Professional services automation: customers, projects, staffing, time and margin.",
+  "license": "AGPL-3.0-only"
+}
