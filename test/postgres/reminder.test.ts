@@ -22,9 +22,12 @@ test('the schedule follows the time zone of the company, also when it is changed
 
   // The settings answer beside `/api/v1`.
   expectOk(await app.owner.call('PUT', '/../settings/localization', { timezone: 'Asia/Tokyo' }), 'the time zone');
-  await expect.poll(weeks, { timeout: 90_000 }).toEqual([{ person: member.id, week: '2026-03-02' }]);
+  // The manager is on the project too.
+  const both = [manager.id, member.id].sort().map((person) => ({ person, week: '2026-03-02' }));
+  await expect.poll(async () => (await weeks()).sort((a, b) => (a.person < b.person ? -1 : 1)), { timeout: 90_000 }).toEqual(both);
   const later = await runs();
   await expect.poll(runs, { timeout: 30_000 }).toBeGreaterThan(later + 1);
-  const notices = await app.database.query(`select id from sys_inbox_message where user_id = '${member.id}'`);
-  expect(notices).toHaveLength(1);
+  for (const { id } of [manager, member]) {
+    expect(await app.database.query(`select id from sys_inbox_message where user_id = '${id}'`)).toHaveLength(1);
+  }
 });
