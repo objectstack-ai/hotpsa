@@ -107,27 +107,37 @@ for (const [screen, use, phone] of [['a computer', {}, false], ['a phone', iPhon
       for (const label of [...first, ...later]) await expect(field(edit, label), label).toBeAttached();
     });
 
-    test('another manager is chosen in the same form, on a new project and on one that was made by mistake', async ({ page }) => {
+    test('another manager is chosen in the same form, on a new project and on one that was made by mistake, which is then theirs', async ({ page }) => {
       await openAs(page, app, manager.user, 'psa_project');
-      const project = `For a colleague on ${screen}`;
-      const form = await openNew(page, 'Project');
-      await form.getByLabel('Project Name').fill(project);
-      await choose(form, 'Customer', 'Harbor');
-      await choose(form, 'Billing Type', 'Fixed Fee');
-      await choose(form, 'Project Manager', name(colleague));
-      await save(form);
-      await expect(page.getByRole('heading', { name: project })).toBeVisible();
-      const managedBy = async () =>
-        (await app.database.query<{ name: string; project_manager: string; person: string; responsibility: string }>(
-          `select p.name, p.project_manager, m.person, m.responsibility from psa_project p join psa_project_member m on m.psa_project = p.id where p.name = '${project}'`,
+      const managedBy = async (project: string) =>
+        (await app.database.query<{ project_manager: string; person: string; responsibility: string }>(
+          `select p.project_manager, m.person, m.responsibility from psa_project p join psa_project_member m on m.psa_project = p.id where p.name = '${project}'`,
         ));
-      const only = (person: Person) => [{ name: project, project_manager: person.id, person: person.id, responsibility: 'project_manager' }];
-      expect(await managedBy()).toEqual(only(colleague));
-
+      const only = (person: Person) => [{ project_manager: person.id, person: person.id, responsibility: 'project_manager' }];
+      const create = async (project: string, other?: Person) => {
+        const form = await openNew(page, 'Project');
+        await expect(form.getByText('the project is then theirs')).toBeVisible();
+        await form.getByLabel('Project Name').fill(project);
+        await choose(form, 'Customer', 'Harbor');
+        await choose(form, 'Billing Type', 'Fixed Fee');
+        if (other) await choose(form, 'Project Manager', name(other));
+        await save(form);
+      };
+      const mistake = `Made by mistake on ${screen}`;
+      await create(mistake);
+      await expect(page.getByRole('heading', { name: mistake })).toBeVisible();
+      expect(await managedBy(mistake)).toEqual(only(manager));
       const edit = await openEdit(page, phone);
-      await choose(edit, 'Project Manager', name(manager));
+      await choose(edit, 'Project Manager', name(colleague));
       await save(edit, 'Update');
-      await expect.poll(managedBy).toEqual(only(manager));
+      await expect.poll(() => managedBy(mistake)).toEqual(only(colleague));
+      await page.reload();
+      await expect(page.getByText('Record not found')).toBeVisible();
+
+      await page.goto(`${app.origin}/_console/apps/app.objectstack.hotpsa/psa_project`);
+      const forColleague = `For a colleague on ${screen}`;
+      await create(forColleague, colleague);
+      await expect.poll(() => managedBy(forColleague)).toEqual(only(colleague));
     });
 
     test('who starts a project without a manager reads what is missing and where to add it', async ({ page }) => {

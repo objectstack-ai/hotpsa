@@ -86,7 +86,7 @@ export const Project = ObjectSchema.create({
       label: 'Project Manager',
       group: 'identity',
       defaultValue: cel`'psa_project_manager' in current_user.positions ? current_user.id : null`,
-      description: 'Approves the time on the project, which cannot become Active without one. Choosing somebody else takes the one before off the staffing.',
+      description: 'Approves the time on the project, which cannot become Active without one. Choosing somebody else takes the one before off the staffing, and the project is then theirs: who is not on its team no longer sees it.',
     }),
 
     billing_type: Field.select({
