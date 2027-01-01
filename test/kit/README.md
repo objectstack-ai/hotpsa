@@ -13,7 +13,7 @@ pnpm test:browser                       # test/browser
 ```
 
 Each test file starts an app of its own on a new database. Both are removed at the end, also when the run is interrupted. ⛔ No file may count on
-another one.
+another one. Files that are not about races run side by side: `vitest.postgres.config.ts` names them.
 
 ```ts
 const app = await startApp('objectstack.config.ts');       // build, start, register the administrator
