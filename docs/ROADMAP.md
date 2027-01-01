@@ -17,6 +17,8 @@ For small and mid-size IT services and consulting firms that run client projects
 **Known limit of phase 1:** gross margin is the whole planned revenue less the cost so far, so it reads too high while a project is still running. And
 one rate card holds both cost and price, so people of one grade share one cost. Phase 2 is to settle both, before anybody keeps real data here.
 
+Phase 0 has its four checks. Still open there: the rule of `main` and the registration with the fleet.
+
 Phase 1 was built before this way of working was in place. It has business tests, and has had no independent review or acceptance yet: both are owed.
 
 **Out of scope:** general ledger, tax invoices, payroll.

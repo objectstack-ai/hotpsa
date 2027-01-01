@@ -1,72 +1,111 @@
-# Continuous integration for this ObjectStack app.
-#
-# ObjectStack metadata fails SILENTLY at runtime, not at edit time: a mistyped
-# permission grant or a bare field name in an action predicate raises nothing,
-# it just behaves wrongly for whoever hits it first. `objectstack validate` is
-# where that class surfaces — and running it is something a human, or an AI
-# agent authoring metadata in this project, has to remember. This workflow is
-# what makes it unskippable. AGENTS.md carries the authoring conventions it
-# enforces.
-#
-# One job, one file: a starting point, not a CI framework. Grow it with the
-# project — add a step when you add a script, a second job when you deploy.
-
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+    types: [checks_requested]
 
-# Read-only. Nothing here writes to the repository or publishes anything.
 permissions:
   contents: read
 
+concurrency:
+  group: "ci-${{ github.event.pull_request.number || github.sha }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The names of the four jobs are the required checks of `main`: ⛔ a job is not renamed without changing the rule of the branch with it.
 jobs:
   verify:
-    name: Validate
+    name: Verify
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-
-      # pnpm BEFORE setup-node, deliberately. `cache: pnpm` below makes
-      # setup-node shell out to pnpm to locate the store, so pnpm has to be on
-      # PATH by then. Reversed, this does not degrade — the job dies in the
-      # setup step with "Unable to locate executable file: pnpm".
-      #
-      # `version` is explicit because this project declares no `packageManager`
-      # field — pinning one would make the project pnpm-only, and a
-      # corepack-driven npm or yarn then refuses to run in it — so
-      # pnpm/action-setup has nothing to resolve from. Keep this in step with
-      # the `engines.pnpm` floor in package.json.
+      # Before setup-node: `cache: pnpm` needs pnpm on PATH. The version comes from `packageManager` in package.json.
       - uses: pnpm/action-setup@v6
-        with:
-          version: 10
-
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
           cache: pnpm
-
-      # `--frozen-lockfile` installs exactly what the lockfile records and fails
-      # when the two disagree, so `pnpm-lock.yaml` has to be committed.
-      # Scaffolding wrote it for you unless you passed `--skip-install`; in that
-      # case run `pnpm install` once and commit the result.
       - run: pnpm install --frozen-lockfile
+      - run: pnpm verify
 
-      # The gate this file exists for: schema, CEL predicates and widget
-      # bindings. The same checks `pnpm build` runs, without producing an
-      # artifact.
-      - run: pnpm validate
+  postgres:
+    name: On PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services: &postgres
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env: &postgres-url
+      TEST_POSTGRES_URL: postgres://postgres:test@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:postgres
 
-      # Not a second spelling of `validate`. The two share the authoring-rule
-      # engine but not the rule set — the hook-body lowering check, which
-      # catches handlers that silently stop lowering to metadata-only bodies
-      # (a change of deployment shape, from a refactor that looks like
-      # tidying), runs here and nowhere else.
-      - run: pnpm lint
+  browser:
+    name: In a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services: *postgres
+    env: *postgres-url
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The machine has every library Chromium needs, so without `--with-deps`.
+      - run: pnpm exec playwright install --only-shell chromium
+      - run: pnpm test:browser
+      - uses: actions/upload-artifact@v7
+        if: failure() || cancelled()
+        with:
+          name: playwright-report
+          path: playwright-report
+          if-no-files-found: ignore
 
-      - run: pnpm typecheck
-
-      # The app's own tests: business facts the platform cannot derive, pinned
-      # against the real engine with `bootStack` (`app.test.ts` is the shape).
-      # The three gates above check consistency; this checks intent.
-      - run: pnpm test
+  changeset:
+    name: Changeset
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      # HEAD is the merge of the PR into main, and HEAD^1 the main it was merged into. Counts what this PR adds, not what already waits.
+      - name: The PR adds a changeset
+        run: |
+          added=$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- '.changeset/*.md' | grep -vc '/README\.md$' || true)
+          if [ "$added" -eq 0 ]; then
+            echo "::error::Add a changeset with 'pnpm changeset', or 'pnpm changeset --empty' when nothing ships to users."
+            exit 1
+          fi
+          echo "This PR adds $added changeset(s)."
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Fails when a changeset cannot be read or names a package that is not here.
+      - run: pnpm changeset status --since=HEAD^1

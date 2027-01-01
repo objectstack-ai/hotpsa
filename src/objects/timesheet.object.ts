@@ -148,6 +148,7 @@ export const Timesheet = ObjectSchema.create({
     { fields: ['psa_project'] },
     { fields: ['status'] },
     { fields: ['period_start'] },
+    { fields: ['owner_id', 'psa_project', 'period_start'], unique: 'organization' },
   ],
 
   enable: {
