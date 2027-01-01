@@ -24,13 +24,13 @@ export const READERS = {
   keepers: ['lead', 'finance'],
   /** What people cost and what follows from it, and who sees that. */
   finance: ['finance'],
-  /** Who sees cost is known to Finance alone. */
+  /** Who sees cost: of the positions, Finance alone knows. An administrator without a position reads and sets it too. */
   mark: ['finance'],
 } satisfies Record<string, Position[]>;
 export type Group = keyof typeof READERS;
 
-/** What the object itself asks for before it shows a field of the group. So it is closed to whoever holds no position, and to administrators. */
-export const ASKED: Partial<Record<Group, string>> = { price: 'psa.see_price', finance: 'psa.see_cost' };
+/** What the object itself asks for before it shows a field of the group. So it is closed to whoever holds no position that opens it, administrators too. */
+export const ASKED: Partial<Record<Group, string>> = { price: 'psa.see_price', finance: 'psa.see_people_cost' };
 
 /** Who takes what they read out as a file. */
 export const EXPORTERS: Position[] = ['manager', 'lead', 'finance'];

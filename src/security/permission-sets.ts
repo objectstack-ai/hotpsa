@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { FULL, READ } from './_levels.js';
-import { SeeCost, SeePrice } from './capabilities.js';
+import { SeePeopleCost, SeePrice } from './capabilities.js';
 import { CUSTOMER_RIGHTS } from './customers.rights.js';
 import { PEOPLE_RIGHTS } from './people.rights.js';
 import { PROJECT_RIGHTS } from './projects.rights.js';
@@ -37,7 +37,7 @@ const MONEY_FIELDS = {
   ],
 };
 
-/** What is known of a person beside the name. Who sees cost is known to Finance alone. */
+/** What is known of a person beside the name. Of the positions, Finance alone knows who sees cost. */
 const PERSON_FIELDS = {
   kept: ['psa_person.user', 'psa_person.weekly_hours', 'psa_person.active'],
   sees_cost: ['psa_person.sees_cost'],
@@ -111,7 +111,7 @@ export const FinanceSet = {
   name: 'psa_finance',
   label: 'Finance',
   description: 'Reads every project and timesheet with its prices, cost and margin, keeps the people and the rate cards, and decides who sees cost.',
-  systemPermissions: [SeePrice.name, SeeCost.name],
+  systemPermissions: [SeePrice.name, SeePeopleCost.name],
   objects: {
     ...exported({
       ...CUSTOMER_RIGHTS.finance,

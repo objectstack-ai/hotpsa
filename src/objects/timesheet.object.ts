@@ -3,7 +3,7 @@
 import { ObjectSchema, Field } from '@objectstack/spec/data';
 import { P } from '@objectstack/spec';
 import { SUBMISSION_STATUS_OPTIONS } from './_options.js';
-import { SeeCost, SeePrice } from '../security/capabilities.js';
+import { SeePeopleCost, SeePrice } from '../security/capabilities.js';
 
 /**
  * One person's hours on one project for one period, submitted and approved as a unit.
@@ -104,7 +104,7 @@ export const Timesheet = ObjectSchema.create({
     total_cost: Field.summary({
       label: 'Total Cost',
       group: 'totals',
-      requiredPermissions: [SeeCost.name],
+      requiredPermissions: [SeePeopleCost.name],
       scale: 2,
       readonly: true,
       currencyConfig: { currencyMode: 'dynamic' },

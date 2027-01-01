@@ -3,7 +3,7 @@
 import { ObjectSchema, Field } from '@objectstack/spec/data';
 import { F, P, cel } from '@objectstack/spec';
 import { PROJECT_BILLING_TYPE_OPTIONS, PROJECT_KIND_OPTIONS, PROJECT_STATUS_OPTIONS } from './_options.js';
-import { SeeCost, SeePrice } from '../security/capabilities.js';
+import { SeePeopleCost, SeePrice } from '../security/capabilities.js';
 
 /**
  * A piece of work the delivery team runs for a customer, or internally.
@@ -143,7 +143,7 @@ export const Project = ObjectSchema.create({
     actual_labor_cost: Field.summary({
       label: 'Labor Cost',
       group: 'financials',
-      requiredPermissions: [SeeCost.name],
+      requiredPermissions: [SeePeopleCost.name],
       scale: 2,
       readonly: true,
       summaryOperations: {
@@ -173,7 +173,7 @@ export const Project = ObjectSchema.create({
     gross_margin: Field.formula({
       label: 'Gross Margin',
       group: 'financials',
-      requiredPermissions: [SeeCost.name],
+      requiredPermissions: [SeePeopleCost.name],
       returnType: 'currency',
       scale: 2,
       expression: F`coalesce(record.planned_revenue, 0) - coalesce(record.actual_labor_cost, 0)`,
@@ -182,7 +182,7 @@ export const Project = ObjectSchema.create({
     gross_margin_percent: Field.formula({
       label: 'Gross Margin %',
       group: 'financials',
-      requiredPermissions: [SeeCost.name],
+      requiredPermissions: [SeePeopleCost.name],
       returnType: 'percent',
       max: 100,
       scale: 1,

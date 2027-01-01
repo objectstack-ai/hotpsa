@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { ObjectSchema, Field } from '@objectstack/spec/data';
-import { SeeCost, SeePrice } from '../security/capabilities.js';
+import { SeePeopleCost, SeePrice } from '../security/capabilities.js';
 
 /**
  * A day's hours in a timesheet, with the cost and the amount to bill they stand for.
@@ -69,14 +69,14 @@ export const TimeEntry = ObjectSchema.create({
     cost_rate: Field.currency({
       label: 'Cost Rate (per hour)',
       group: 'rates',
-      requiredPermissions: [SeeCost.name],
+      requiredPermissions: [SeePeopleCost.name],
       readonly: true,
     }),
 
     cost_amount: Field.currency({
       label: 'Cost',
       group: 'rates',
-      requiredPermissions: [SeeCost.name],
+      requiredPermissions: [SeePeopleCost.name],
       readonly: true,
     }),
 

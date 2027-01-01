@@ -32,6 +32,12 @@ describe('the table of who may see what', () => {
     }
   });
 
+  it('has a capability of the app, with its name for the administrator, behind each that a field asks for', () => {
+    const declared = (config.capabilities ?? []) as { name: string; label?: string; description?: string }[];
+    expect(declared.map(({ name }) => name).sort(), 'the capabilities in objectstack.config.ts').toEqual(Object.values(ASKED).sort());
+    for (const { name, label, description } of declared) expect(label && description, `label and description of ${name}`).toBeTruthy();
+  });
+
   it('closes prices and cost on the object itself, for whoever holds no permission set', () => {
     for (const { name, fields } of objects) {
       for (const [group, names] of Object.entries(ACCESS[name].fields)) {

@@ -4,7 +4,7 @@ import { people, staffedProject, type Person } from '../kit/people';
 import { ACCESS, allFields, fieldsFor, POSITIONS, type Position } from './access.table';
 
 /**
- * Without a position nobody reads cost, margin or price, wherever a record reaches them, and whoever loses a position loses what it opened on the
+ * Without a position no record shows cost, margin or price, and whoever loses a position loses what it opened on the
  * next read. It is tried on the app that runs by itself, and on the app installed into a server as a customer does from the marketplace.
  */
 type Row = Record<string, any>;

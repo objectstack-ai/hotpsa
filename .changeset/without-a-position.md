@@ -2,6 +2,13 @@
 "hotpsa": patch
 ---
 
-Prices, cost and margin are shown only to people who hold a position that opens them, wherever a record reaches somebody. Whoever loses a position loses what it opened the next time they look.
+The records of HotPSA show prices, cost and margin only to people who hold a position that opens them. Whoever loses a position loses what it opened the next time they open a record.
 
-**This holds for administrators too.** An administrator sees and enters prices with the position Project Manager, Delivery Lead or Finance, and cost and margin with Finance alone. Add and change rate cards as somebody who holds Finance. An integration that reads or writes prices or cost needs the same positions.
+**This holds for administrators too.** An administrator sees and enters prices with the position Project Manager, Delivery Lead or Finance, and cost and margin with Finance alone. Add rate cards as somebody who holds Finance: without it the form shows no rates, and a new card cannot be saved. An integration that reads or writes prices or cost needs the same positions.
+
+**Check these after the update:**
+
+- **Permission sets of your own, and those of HotPSA that you adjusted.** One that opens a price or a cost must now also give the matching capability: *See Prices* (`psa.see_price`), or *See What People Cost* (`psa.see_people_cost`) for cost and margin. Without it those fields stay hidden.
+- **Saved views that filter or sort by a price, a cost or a margin.** They stop working for an administrator who holds no position that opens that field. Finance opens all of them.
+
+*See What People Cost* is not the mark *Sees Cost* on a person: ticking the mark does not give it.
