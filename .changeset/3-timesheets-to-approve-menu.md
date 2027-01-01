@@ -4,4 +4,4 @@
 
 The menu entry *Timesheets to Approve* now shows only to people who hold the position Project Manager or Delivery Lead, and to administrators. Before, every team member had it too.
 
-If somebody is staffed as the project manager of a project but holds only the position Project Team Member, they no longer have the entry. Give them the position Project Manager. Until then they still approve timesheets from their Inbox. Nobody's access to timesheets changes.
+If somebody is staffed as the project manager of a project but holds only the position Project Team Member, they no longer have the entry. They still approve timesheets from their Inbox. To give them the entry, give them the position Project Manager. That position also shows them cost and margin, and lets them open and staff projects. The same applies to somebody who was given a permission set directly and no position. This update itself changes nobody's access.
