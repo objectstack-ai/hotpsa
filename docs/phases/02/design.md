@@ -199,6 +199,9 @@ whose cost its reader sees. No number or mark of cost is copied onto the project
 **The name in the app** is *Projects & Time*, because employees do not know the word PSA. HotPSA is the name of the product and stands on the marketplace. All positions begin with *Project*, so that
 an administrator with several apps can tell them apart: the Delivery Lead of this design is shown as *Project Director*, and Finance as *Project Accountant*. *Project Finance* would be read as the financing of large works.
 
+**Languages:** the interface is in English and, from the first release, in Simplified Chinese. It is translated once, when all screens are there and before the acceptance. Jack chose so on 2027-01-01: 「在最终验收前加一张翻译卡」. The manual, the page on
+the marketplace and the sample data are in English.
+
 **Colours:** each family of objects has one in the menu and on its records: projects teal, people purple, time orange, customers blue, money green. Red is kept for alerts.
 
 **Sample data** shows a company at work: people, staffing and weeks of hours counted back from the day of the installation, with timesheets in each state. No demo job has only one person on it, since its cost would give away what that
