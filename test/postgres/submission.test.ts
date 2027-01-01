@@ -40,7 +40,7 @@ const stored = async (sheet: string) => ({
 
 describe('only the person changes their hours and their timesheet; the approver reads and decides', () => {
   /** Every way to add, change, move or take away hours that stand on `sheet`, or to change it. `own` is an entry of whoever tries. */
-  const ways = (who: Person, sheet: string, project: string, elsewhere: string, entry: string, own?: string): Record<string, () => Promise<Answer>> => {
+  const ways = (who: Person, sheet: string, project: string, elsewhere: string, entry: string, own?: { id: string; psa_timesheet: string }): Record<string, () => Promise<Answer>> => {
     const line = { psa_timesheet: sheet, psa_project: project, entry_date: '2026-03-05', hours: 9 };
     return {
       'add an entry': () => post(who, line),
@@ -52,8 +52,9 @@ describe('only the person changes their hours and their timesheet; the approver 
       'move an entry to another project': () => patchEntry(who, entry, { psa_project: elsewhere }),
       'delete an entry': () => who.user.call('DELETE', `/data/psa_time_entry/${entry}`),
       ...(own && {
-        'move an entry of their own onto it': () => patchEntry(who, own, { psa_timesheet: sheet }),
-        'clone an entry of their own onto it': () => who.user.call('POST', `/data/psa_time_entry/${own}/clone`, { overrides: { psa_timesheet: sheet } }),
+        'move an entry of their own onto it': () => patchEntry(who, own.id, { psa_timesheet: sheet }),
+        'move an entry onto a timesheet of their own': () => patchEntry(who, entry, { psa_timesheet: own.psa_timesheet }),
+        'clone an entry of their own onto it': () => who.user.call('POST', `/data/psa_time_entry/${own.id}/clone`, { overrides: { psa_timesheet: sheet } }),
       }),
       'write its notes': () => patchSheet(who, sheet, { notes: 'changed' }),
       'move it to another project': () => patchSheet(who, sheet, { psa_project: elsewhere }),
@@ -64,7 +65,7 @@ describe('only the person changes their hours and their timesheet; the approver 
       'delete it': () => who.user.call('DELETE', `/data/psa_timesheet/${sheet}`),
     };
   };
-  const nobodyChanges = async (who: [string, Person, string?][], sheet: string, project: string, elsewhere: string, entry: string) => {
+  const nobodyChanges = async (who: [string, Person, { id: string; psa_timesheet: string }?][], sheet: string, project: string, elsewhere: string, entry: string) => {
     const before = await stored(sheet);
     for (const [name, person, own] of who) {
       for (const [way, go] of Object.entries(ways(person, sheet, project, elsewhere, entry, own))) {
@@ -84,9 +85,9 @@ describe('only the person changes their hours and their timesheet; the approver 
     const entry = record(await book(team[0], project.id, '2026-03-04'), 'book');
     const sheet = entry.psa_timesheet;
     const [bossOwn, mateOwn] = [boss, team[1]].map((person) => book(person, project.id, '2026-03-04'));
-    const others: [string, Person, string?][] = [
-      ['approver', boss, record(await bossOwn, 'book').id],
-      ['teammate', team[1], record(await mateOwn, 'book').id],
+    const others: Parameters<typeof nobodyChanges>[0] = [
+      ['approver', boss, record(await bossOwn, 'book')],
+      ['teammate', team[1], record(await mateOwn, 'book')],
       ['other manager', next],
       ['other lead', lead],
     ];
@@ -99,6 +100,8 @@ describe('only the person changes their hours and their timesheet; the approver 
       }
       await nobodyChanges(others, sheet, project.id, elsewhere.id, entry.id);
       if (end !== 'reject') continue;
+      // By the rights alone already, so that the app does not offer them to edit it.
+      expect((await patchSheet(boss, sheet, { notes: 'changed' })).code).toBe('PERMISSION_DENIED');
       // The person corrects what was rejected, and it goes the same way again.
       expectOk(await patchEntry(team[0], entry.id, { hours: 6 }), 'correct');
       expectOk(await book(team[0], project.id, '2026-03-05', 2), 'add');
@@ -114,20 +117,22 @@ describe('only the person changes their hours and their timesheet; the approver 
     expectOk(await submit(team[0], entry.psa_timesheet), 'submit');
     expectOk(await decide(manager, entry.psa_timesheet, 'reject'), 'reject');
     expectOk(await lead.user.call('PATCH', `/data/psa_project/${project.id}`, { project_manager: next.id }), 'hand over');
-    await nobodyChanges([['former manager', manager, own.id], ['new manager', next]], entry.psa_timesheet, project.id, elsewhere.id, entry.id);
+    await nobodyChanges([['former manager', manager, own], ['new manager', next]], entry.psa_timesheet, project.id, elsewhere.id, entry.id);
   });
 
   test('also when the person has shared the timesheet with them', async () => {
     const project = await staffedProject(app, manager, team, 'Shared');
     const elsewhere = await staffedProject(app, manager, team, 'Shared elsewhere');
     const entry = record(await book(team[0], project.id, '2026-03-04'), 'book');
+    const own = [];
     for (const person of [manager, team[1]]) {
+      own.push(record(await book(person, project.id, '2026-03-04'), 'book'));
       const share = { recipientType: 'user', recipientId: person.id, accessLevel: 'edit' };
       expectOk(await team[0].user.call('POST', `/data/psa_timesheet/${entry.psa_timesheet}/shares`, share), 'share');
     }
     const answer = await patchEntry(manager, entry.id, { hours: 12 });
     expect([answer.status, answer.code, answer.message]).toEqual([403, 'FORBIDDEN', 'Hours are entered and changed only by the person who worked them.']);
-    await nobodyChanges([['approver', manager], ['teammate', team[1]]], entry.psa_timesheet, project.id, elsewhere.id, entry.id);
+    await nobodyChanges([['approver', manager, own[0]], ['teammate', team[1], own[1]]], entry.psa_timesheet, project.id, elsewhere.id, entry.id);
   });
 });
 

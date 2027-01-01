@@ -98,7 +98,7 @@ const timeEntryCosting: Hook = {
     }
     const ADMIN_IDENTITIES = ['platform_admin', 'org_owner', 'org_admin'];
     const byAdmin = ((ctx.session?.positions ?? []) as string[]).some((one) => ADMIN_IDENTITIES.includes(one));
-    if (byPerson && !ctx.session?.isSystem && !byAdmin && refId(sheet.owner_id) !== ctx.user?.id) {
+    if (byPerson && !ctx.session?.isSystem && !byAdmin && [sheet, leaving].some((one) => one && refId(one.owner_id) !== ctx.user?.id)) {
       throw Object.assign(new Error(), { code: 'FORBIDDEN', reason: 'not_theirs' });
     }
     if (byPerson && [sheet.status, leaving?.status].some((s) => s === 'submitted' || s === 'approved')) {
