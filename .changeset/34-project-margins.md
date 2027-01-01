@@ -9,7 +9,7 @@ The cost and the margin of a project now stand in a list of their own, **Project
 - Whoever sees the cost of a project can work out what a person costs, at once where one person alone does a job. They do not see it on a rate card, a timesheet or an hour.
 - A project accountant still sees cost and margin of every project.
 
-**A project belongs to its project manager.** Once it is handed over, the one before no longer sees it, unless they are on its team or are a project director. Nor does whoever created it for somebody else. The owner of a project can no longer be set by hand: choose the project manager instead.
+**A project is open to its manager and its team, and to nobody else by having made it.** Once it is handed over, the one before no longer sees it, unless they are on its team or are a project director. Nor does whoever created it for somebody else. A project has no owner any more: who looks after it stands under *Project Manager*.
 
 **A nightly run** goes over the margins at 01:00 UTC and puts right what somebody changed past the app, for example in the database. An administrator can start it at any time with *Run the Nightly Run Now* on the list *Project Margins*. What it did is in Setup, in the run history of *Nightly Run*.
 
