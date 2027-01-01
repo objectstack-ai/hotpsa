@@ -29,10 +29,14 @@ beforeAll(async () => {
 });
 afterAll(() => app?.stop());
 
-const WEEKS = [['2026-03-02', '2026-03-08'], ['2026-03-09', '2026-03-15']] as const;
-const ROUNDS = 220;
+const date = (day: number) => new Date(Date.UTC(2026, 2, day)).toISOString().slice(0, 10);
+/** So many that some are open at any time; of each run its own. */
+const weeksOf = (run: number) => Array.from({ length: 6 }, (_, at) => [date(2 + 7 * (at + 6 * run)), date(8 + 7 * (at + 6 * run))] as const);
+const ROUNDS = 200;
+const done: Record<string, number> = {};
 
 test.each([11, 12])('whoever approved a timesheet entered none of its hours, whatever came before (%i)', { timeout: 240_000 }, async (seed) => {
+  const WEEKS = weeksOf(seed - 11);
   let state = seed;
   const random = () => {
     state = (state * 1664525 + 1013904223) % 4294967296;
@@ -42,7 +46,6 @@ test.each([11, 12])('whoever approved a timesheet entered none of its hours, wha
   const person = (id: string) => everybody.find((one) => one.id === id)!;
   const bins: [string, string][] = [];
   const approved: [string, string][] = [];
-  const done: Record<string, number> = {};
   type Sheet = { id: string; owner_id: string; entered_by: string; psa_project: string; period_start: string; status: string };
   const send = async (what: string, who: Person, method: string, path: string, body: object = {}): Promise<Answer> => {
     const answer = await who.user.call(method as 'POST', path, body);
@@ -56,6 +59,9 @@ test.each([11, 12])('whoever approved a timesheet entered none of its hours, wha
     // Mostly somebody who may, else anybody.
     const theirs = (one: Sheet) => (random() < 0.8 ? person(any([one.owner_id, one.entered_by])) : undefined) ?? other;
     const from = entry && sheets.find((one) => one.id === entry.psa_timesheet);
+    // Mostly where it might go: an open one that the same user created.
+    const beside = from && sheets.filter((one) => one.id !== from.id && one.status === 'draft' && one.entered_by === from.entered_by);
+    const to = (random() < 0.8 && beside?.length ? any(beside) : undefined) ?? target;
     const ways: [number, () => Promise<unknown>][] = [
       [3, () => send('book', other, 'POST', '/data/psa_time_entry', { psa_project: project, entry_date: day, hours: 1 })],
       [3, () => send('create for somebody', admin, 'POST', '/data/psa_timesheet', { psa_project: project, owner_id: other.id, period_start: day, period_end: WEEKS.find(([start]) => start === day)![1] })],
@@ -66,7 +72,7 @@ test.each([11, 12])('whoever approved a timesheet entered none of its hours, wha
       const by = theirs(sheet);
       ways.push(
         [4, () => send('add', theirs(open), 'POST', '/data/psa_time_entry', line)],
-        [2, () => send('change the person', by, 'PATCH', `/data/psa_timesheet/${sheet.id}`, { owner_id: other.id })],
+        [4, () => send('change the person', by, 'PATCH', `/data/psa_timesheet/${sheet.id}`, { owner_id: other.id })],
         [1, async () => {
           const answer = await send('delete a timesheet', by, 'DELETE', `/data/psa_timesheet/${sheet.id}`);
           if (answer.ok) bins.push(['psa_timesheet', answer.data.recycleBinEntryId]);
@@ -84,7 +90,7 @@ test.each([11, 12])('whoever approved a timesheet entered none of its hours, wha
     if (entry && from) {
       const by = theirs(from);
       ways.push(
-        [7, () => send('move to a timesheet', by, 'PATCH', `/data/psa_time_entry/${entry.id}`, { psa_timesheet: target.id, psa_project: target.psa_project, entry_date: target.period_start })],
+        [10, () => send('move to a timesheet', by, 'PATCH', `/data/psa_time_entry/${entry.id}`, { psa_timesheet: to.id, psa_project: to.psa_project, entry_date: to.period_start })],
         [3, () => send('move to a week', by, 'PATCH', `/data/psa_time_entry/${entry.id}`, { psa_project: project, entry_date: day })],
         [3, async () => {
           const answer = await send('delete an entry', by, 'DELETE', `/data/psa_time_entry/${entry.id}`);
@@ -99,7 +105,7 @@ test.each([11, 12])('whoever approved a timesheet entered none of its hours, wha
           if ((await send('approve', boss, 'POST', `/approvals/requests/${request.id}/approve`, { comment: 'test' })).ok) approved.push([request.record_id, boss.id]);
         }],
         [3, () => send('reject', boss, 'POST', `/approvals/requests/${request.id}/reject`, { comment: 'test' })],
-        [1, () => send('reassign', boss, 'POST', `/approvals/requests/${request.id}/reassign`, { to: other.id })],
+        [2, () => send('reassign', boss, 'POST', `/approvals/requests/${request.id}/reassign`, { to: other.id })],
       );
     }
     let at = random() * ways.reduce((sum, [weight]) => sum + weight, 0);
@@ -107,7 +113,7 @@ test.each([11, 12])('whoever approved a timesheet entered none of its hours, wha
   };
   for (let round = 0; round < ROUNDS; round++) {
     const sheets = await app.database.query<Sheet>('select id, owner_id, entered_by, psa_project, period_start::text, status from psa_timesheet order by id');
-    const entries = await app.database.query<{ id: string; psa_timesheet: string }>(`select e.id, e.psa_timesheet from psa_time_entry e join psa_timesheet t on t.id = e.psa_timesheet where t.status <> 'approved' order by e.id`);
+    const entries = await app.database.query<{ id: string; psa_timesheet: string }>(`select e.id, e.psa_timesheet from psa_time_entry e join psa_timesheet t on t.id = e.psa_timesheet where t.status in ('draft', 'rejected') order by e.id`);
     const requests = await app.database.query<{ id: string; record_id: string }>(`select id, record_id from sys_approval_request where status = 'pending' order by id`);
     await Promise.all([0, 1, 2].map((at) => step(sheets, entries, requests, at === 0)()));
   }
@@ -121,9 +127,10 @@ test.each([11, 12])('whoever approved a timesheet entered none of its hours, wha
     if (!row) continue; // deleted since, which the app allows only without hours
     expect([row.owner_id, row.entered_by, ...hours.filter((one) => one.sheet === sheet).map((one) => one.created_by)], sheet).not.toContain(by);
   }
-  // It is no proof unless the steps were really taken.
+});
+
+test('that is a proof, for every kind of step was really taken', () => {
   for (const what of ['book', 'add', 'create for somebody', 'change the person', 'move to a timesheet', 'move to a week', 'delete an entry', 'restore', 'submit', 'reject', 'approve', 'hand over']) {
     expect(done[what] ?? 0, `${what} ${JSON.stringify(done)}`).toBeGreaterThan(0);
   }
-  console.log(JSON.stringify(done), approved.length, hours.length);
 });

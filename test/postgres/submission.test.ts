@@ -315,8 +315,16 @@ describe('what comes back from the recycle bin while something else happens', ()
     for (const end of ['submitted', 'approved']) {
       if (end === 'approved') expectOk(await decide(manager, sheet, 'approve'), 'approve');
       const before = await stored(sheet);
+      if (end === 'submitted') {
+        // While an approval waits, the platform keeps the timesheet closed. Without one, the app does.
+        expect([(await restore()).status, await stored(sheet)]).toEqual([409, before]);
+        await app.database.query(`update sys_approval_request set status = 'recalled' where record_id = '${sheet}'`);
+      }
       const answer = await restore();
-      expect([answer.status, answer.code], end).toEqual([409, 'RECORD_LOCKED']);
+      if (end === 'submitted') await app.database.query(`update sys_approval_request set status = 'pending' where record_id = '${sheet}'`);
+      expect([answer.status, answer.code, answer.message], end).toEqual([409, 'RECORD_LOCKED', end === 'approved'
+        ? 'This timesheet has been approved, so its hours stay as they are.'
+        : 'This timesheet has been submitted, so its hours cannot change. To correct them, recall it from its approval.']);
       expect(await stored(sheet), end).toEqual(before);
     }
   });

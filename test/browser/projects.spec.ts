@@ -51,6 +51,15 @@ test('an administrator creates a timesheet for somebody else and enters hours on
   await expect(other.getByRole('button', { name: 'New Timesheet', exact: true })).toBeVisible();
   await expect(other.getByRole('button', { name: 'New Timesheet for Somebody Else' })).toHaveCount(0);
   await other.close();
+  // Nor does an administrator of the organization alone, whom the platform lets create nothing for others.
+  const [boss] = await people(app, 1, 'psa_project_manager');
+  const [row] = await app.database.query<{ id: string; organization_id: string }>(`select id, organization_id from sys_member where user_id = '${boss.id}'`);
+  expectOk(await app.owner.call('POST', '/auth/organization/update-member-role', { memberId: row.id, organizationId: row.organization_id, role: 'admin' }), 'make them an administrator');
+  const theirs = await browser.newPage();
+  await openAs(theirs, app, boss.user, 'psa_timesheet');
+  await expect(theirs.getByRole('button', { name: 'New Timesheet', exact: true })).toBeVisible();
+  await expect(theirs.getByRole('button', { name: 'New Timesheet for Somebody Else' })).toHaveCount(0);
+  await theirs.close();
   await openAs(page, app, app.owner, 'psa_timesheet');
   await page.getByRole('button', { name: 'New Timesheet for Somebody Else' }).click();
   const dialog = page.getByRole('dialog');
