@@ -19,6 +19,18 @@ Jack agreed to the product design on 2027-01-01: 「同意，下面讨论后续�
 3. No month-end closing and no revenue records before 1.0.
 4. Hours may be booked before the contract is signed, and cost. They can be billed only once the project is confirmed.
 
+## The first release
+
+HotPSA is released for the first time with the core of this phase, as 0.2 and marked as a beta. Jack chose so on 2027-01-01, on a decision card: 「0.2 核心版,标 Beta」. Three parts follow in later releases, and the manual says so:
+
+| Follows later | Rules and examples |
+|---|---|
+| Retainers. Until then *Retainer* cannot be chosen as a billing type, because it would show a wrong margin | rules 18 and 19 for retainers, 27, and what 16 says about them; `psa_project_month`, `psa_month_cost`; examples 3, 4, 15, 23 |
+| Notices about the budget and the target margin. The marks are there | rules 28, 29; example 20 |
+| Import from spreadsheets | *Screens*, Import |
+
+What is built after the release finds customers' data in place: a field that is renamed, removed or given another meaning needs the steps to carry it over.
+
 ## Words
 
 | Word | Meaning |
@@ -195,9 +207,5 @@ and the test kit set it. Where it is off, the page says so, and hours can still 
 
 ## How it is cut into cards
 
-1. **Foundation:** first *sees cost* with its records and its lists of readers, because all else rests on them. Then jobs, people, cost of people, Finance, and the test of the table above; rules 1 to 6 and 12.
-2. **Time:** closing, sending back, corrections, recalculating cost; rules 7 to 11. Then My Week and the reminder (rule 30).
-3. **Money:** estimates, earned and forecast, expenses, retainers, notices; rules 13 to 29 and 31.
-4. **Import,** demo data, the manual, and the acceptance of the phase.
-
-The cards of 1 come first. 2 and 3 can run side by side afterwards.
+The issues whose titles begin with *Step 1* to *Step 10*. A step starts when every card of the step before is merged and `main` is green; the cards of one step can run side by side. The order is Jack's wish of 2027-01-01:
+「并发5 或者 10 都可以，前提是开发不能乱，按阶段按步骤推进」. What follows the first release has titles that begin with *Later*.
