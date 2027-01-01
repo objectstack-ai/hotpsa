@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { cel } from '@objectstack/spec';
-import { defineSeed } from '@objectstack/spec/data';
+import { defineSeed, type Seed } from '@objectstack/spec/data';
 import { Contact } from '../objects/contact.object.js';
 import { Customer } from '../objects/customer.object.js';
 import { Person } from '../objects/person.object.js';
@@ -243,7 +243,15 @@ const timeEntries = defineSeed(TimeEntry, {
   }]))),
 });
 
+/** `pnpm dev` makes this account itself. Like everybody, it sees cost and margin only with a position that opens them. */
+const administrator: Seed = {
+  object: 'sys_user_position',
+  env,
+  externalId: ['user_id', 'position'],
+  records: [{ user_id: 'Dev Admin', position: 'psa_finance' }],
+};
+
 /** In this order: of two that write the same rows, the second one comes later. */
 export const company = [
-  people, customers, contacts, projects, staffing, managers, timesheets, timesheetsApproved, timeEntries,
+  administrator, people, customers, contacts, projects, staffing, managers, timesheets, timesheetsApproved, timeEntries,
 ];

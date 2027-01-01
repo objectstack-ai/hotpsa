@@ -36,10 +36,10 @@ pnpm install
 pnpm dev
 ```
 
-Open `http://localhost:3000/_console/` and sign in as `admin@objectos.ai` / `admin123`, the development administrator.
-The first start loads a company at work, which takes about half a minute: eight made-up people, eight projects and eight weeks of hours, some of them
-waiting for approval. It prints the people to sign in as. They have the password of the administrator, and exist only under `pnpm dev`. An installed HotPSA
-brings sample customers, rate cards and projects, without people.
+Open `http://localhost:3000/_console/` and sign in as `admin@objectos.ai` / `admin123`, the development administrator. That account holds the position
+Finance, so it sees prices, cost and margin. The first start loads a company at work, which takes about half a minute: eight made-up people, eight projects
+and eight weeks of hours, some of them waiting for approval. It prints the people to sign in as. They have the password of the administrator, and exist only
+under `pnpm dev`. An installed HotPSA brings sample customers, rate cards and projects, without people.
 
 ## Check a change
 

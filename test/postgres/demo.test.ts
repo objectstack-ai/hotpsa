@@ -125,6 +125,9 @@ describe('the demo of `pnpm dev`', () => {
   test('has something for the administrator and for each position', async () => {
     const { user: admin } = await signIn('administrator');
     for (const [object, rows] of [['psa_person', 8], ['psa_project_member', 26], ['psa_project', 8]] as const) expect(await list(admin, object), object).toHaveLength(rows);
+    // Also prices, cost and margin, through Finance.
+    expect(await database.query("select position from sys_user_position p join sys_user u on u.id = p.user_id where u.email = 'admin@objectos.ai' and position like 'psa%'")).toEqual([{ position: 'psa_finance' }]);
+    expect((await list(admin, 'psa_project')).find((one) => one.name === 'Route Planning Assessment')).toMatchObject({ actual_labor_cost: 27070, billable_labor_amount: 50400 });
 
     for (const { name } of demoStaff) {
       const { user, id } = await signIn(name);
