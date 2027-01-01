@@ -32,6 +32,9 @@ export type Group = keyof typeof READERS;
 /** What the object itself asks for before it shows a field of the group. So it is closed to whoever holds no position that opens it, administrators too. */
 export const ASKED: Partial<Record<Group, string>> = { price: 'psa.see_price', finance: 'psa.see_people_cost' };
 
+/** What an action asks for, and who holds it. No field asks for one of these. */
+export const ACTS: Record<string, Position[]> = { 'psa.close_time': ['finance'] };
+
 /** Who takes what they read out as a file. */
 export const EXPORTERS: Position[] = ['manager', 'lead', 'finance'];
 
@@ -185,9 +188,23 @@ export const ACCESS: Record<string, ObjectAccess> = {
     change: { effective_to: '2030-12-31' },
   },
 
+  // One row, which comes with the app. Its day is read-only for everybody: who may close time is in `closed-time.test.ts`.
+  psa_settings: {
+    fields: { everyone: ['name', 'closed_through', 'estimate_old_after'] },
+    rights: {
+      member: { read: 'all' },
+      manager: { read: 'all' },
+      lead: { read: 'all' },
+      finance: { read: 'all', edit: 'all' },
+    },
+    record: ({ id }) => id('select id from psa_settings'),
+    values: async () => ({ name: 'Another row' }),
+    change: { estimate_old_after: 21 },
+  },
+
   psa_timesheet: {
     fields: {
-      everyone: ['name', 'psa_project', 'period_start', 'period_end', 'status', 'approver', 'entered_by', 'total_hours', 'billable_hours', 'notes'],
+      everyone: ['name', 'psa_project', 'period_start', 'period_end', 'status', 'approver', 'entered_by', 'sent_back_reason', 'total_hours', 'billable_hours', 'notes'],
       price: ['total_bill_amount'],
       finance: ['total_cost'],
     },

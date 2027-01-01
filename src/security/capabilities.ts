@@ -19,3 +19,10 @@ export const SeePeopleCost = defineCapability({
   description: 'Needed to see cost and margin, beside a permission set that opens those fields. The position Project Accountant gives both. Sees Cost on a person is something else: ticking that does not give this.',
   scope: 'org',
 });
+/** Asked for by the actions that close time and open it again. An administrator holds it with the position too, and not by being one. */
+export const CloseTime = defineCapability({
+  name: 'psa.close_time',
+  label: 'Close Time',
+  description: 'Needed to close time through a day, and to open it again. The position Project Accountant gives it.',
+  scope: 'org',
+});

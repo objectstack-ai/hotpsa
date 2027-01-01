@@ -16,11 +16,12 @@ app is called *Projects & Time*.
 - **People**: who works here, their hours a week, and a mark that only a project accountant sets: who is to see cost and margin. Nothing reads the mark yet.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
 - **Time**: book hours by project and day; the week's timesheet is created for you. The project manager approves it in
-  the Inbox, and only approved time counts toward the project. Nobody approves their own.
+  the Inbox, and only approved time counts toward the project. Nobody approves their own. An approved timesheet can be sent back to its person, with a reason.
+- **Closed time**: a project accountant closes time through a day. Up to it nobody adds, changes, moves or deletes hours, and no timesheet with hours there is sent back. What waits can still be approved.
 
 | Position | Can |
 | --- | --- |
-| Project Accountant | read every project and timesheet with cost and margin, keep the people and the rate cards, decide who sees cost |
+| Project Accountant | read every project and timesheet with cost and margin, keep the people and the rate cards, close time, decide who sees cost |
 | Project Director | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards, without cost or margin |
 | Project Manager | open and staff projects, approve their team's time, see prices, without cost or margin |
 | Project Team Member | read the projects they are staffed on and book their own time, without prices, cost or margin |
