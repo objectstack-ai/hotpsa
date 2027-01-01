@@ -17,9 +17,19 @@ export const people = async (app: RunningApp, count: number, position: string): 
   );
 };
 
+/** Somebody of Finance, who keeps the rate cards of an app: one for each, made when the first card is asked for. */
+const keepers = new WeakMap<RunningApp['database'], Promise<Person[]>>();
+
+/** What an hour costs and is billed at. */
+export const rateCard = async (app: RunningApp, name: string) => {
+  if (!keepers.has(app.database)) keepers.set(app.database, people(app, 1, 'psa_finance'));
+  const [keeper] = await keepers.get(app.database)!;
+  return keeper.user.create('psa_rate_card', { name, seniority: 'senior', unit: 'hour', cost_rate: 50, bill_rate: 100 });
+};
+
 /** A project that is under way, with its manager and the people staffed on it. An hour costs 50 and is billed at 100. */
 export const staffedProject = async (app: RunningApp, manager: Person, team: Person[], name: string) => {
-  const card = await app.owner.create('psa_rate_card', { name: `${name} card`, seniority: 'senior', unit: 'hour', cost_rate: 50, bill_rate: 100 });
+  const card = await rateCard(app, `${name} card`);
   const customer = await manager.user.create('psa_customer', { name: `${name} customer` });
   const project = await manager.user.create('psa_project', {
     name, psa_customer: customer.id, kind: 'delivery', billing_type: 'time_and_materials', project_manager: manager.id, planned_revenue: 10000,
