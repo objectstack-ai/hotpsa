@@ -17,6 +17,7 @@ import * as forms from './src/forms/index.js';
 // Sample rows, knowledge sources and translations are not directories
 // `objectstack generate` writes into; their barrels are read the same way.
 import * as data from './src/data/index.js';
+import { demoStaff, devLogins } from './src/data/demo_staff.js';
 import * as knowledge from './src/knowledge/index.js';
 import * as translations from './src/translations/index.js';
 
@@ -101,6 +102,12 @@ export default defineStack({
   // leaves one that exists as it is. A list written in place, so a seed kept
   // outside src/data/ can be listed beside them.
   data: [...exportsOf(data)],
+
+  // For `pnpm dev` alone, and in no build: accounts of made-up people, so that the sample rows show a company at work, and a plugin that
+  // lets them submit the weeks that wait for approval.
+  demoStaff,
+  devLogins,
+  devPlugins: [new URL('./src/data/demo_weeks.plugin.mjs', import.meta.url).href],
 
   // Knowledge sources (src/knowledge/). One needs no entry in `requires`: the
   // source itself brings the knowledge service, which serves it only once an
