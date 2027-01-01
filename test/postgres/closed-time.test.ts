@@ -303,6 +303,24 @@ describe('an approved timesheet is sent back', () => {
     expectOk(await sendBack(lead.user, id), 'a project director does');
   });
 
+  test('with no manager and no project director left, by an administrator who did not enter it, and by nobody else', async () => {
+    const [user] = await app.users(1, 'admin_full_access');
+    const [member] = await app.database.query<{ id: string; organization_id: string }>(
+      `select m.id, m.organization_id from sys_member m join sys_user u on u.id = m.user_id where u.email = '${user.email}'`,
+    );
+    expectOk(await app.owner.call('POST', '/auth/organization/update-member-role', { memberId: member.id, organizationId: member.organization_id, role: 'admin' }), 'make them an administrator');
+    // The only project director manages this project, and an administrator has entered the week for them.
+    const project = await staffedProject(app, lead, [], 'Nobody left');
+    const { id } = await app.owner.create('psa_timesheet', { psa_project: project.id, owner_id: lead.id, period_start: '2026-03-02', period_end: '2026-03-08' });
+    expectOk(await submit(lead, id), 'submit');
+    expectOk(await decide(user, id, 'approve'), 'approve');
+    for (const who of [lead.user, app.owner]) expect(said(await sendBack(who, id)), who.email).toEqual([403, 'FORBIDDEN', 'Nobody sends back their own hours, or those that they entered for somebody else. Ask a project director.']);
+    for (const who of [manager.user, team[2].user, finance.user]) expect((await sendBack(who, id)).ok, who.email).toBe(false);
+    expect(await sheet(id)).toMatchObject({ status: 'approved', sent_back_reason: null });
+    expectOk(await sendBack(user, id), 'the other administrator does');
+    expect((await sheet(id)).status).toBe('draft');
+  });
+
   test('not a draft, a submitted or a rejected one', async () => {
     const { id } = await week('Not approved', team[2]);
     const refused = async (status: string) => {
@@ -417,6 +435,25 @@ describe('at the same moment', () => {
       const late = stored.filter((row) => row.day.slice(0, 10) <= one && Math.max(Date.parse(row.created), Date.parse(row.updated)) > Date.parse(at));
       expect(late, `later than the closing through ${one}`).toEqual([]);
     }
+  });
+
+  test('closing waits for a timesheet that is being sent back', async () => {
+    await openAll();
+    const project = await staffedProject(app, manager, [team[4]], 'Being sent back');
+    await booked(team[4], project.id, '2026-09-01');
+    const id = await sheetOf(team[4], project.id);
+    await approved(team[4], id);
+    let back!: Promise<Answer>;
+    let closing!: Promise<Answer>;
+    await whileHeld('lock table psa_timesheet in share mode', async () => {
+      back = sendBack(manager.user, id);
+      await wait(1_000);
+      closing = close(finance.user, '2026-09-10');
+      expect(await pending(closing), 'the closing waits').toBe(true);
+    });
+    expectOk(await back, 'send back');
+    expectOk(await closing, 'the closing after it');
+    expect((await sheet(id)).status).toBe('draft');
   });
 
   test('a timesheet that is sent back while time is closed is a draft only if its hours are on open days', async () => {
