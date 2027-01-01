@@ -173,6 +173,7 @@ describe('nobody approves what is their own, or what they entered', () => {
   test('what the project manager entered for somebody else goes to a delivery lead', async () => {
     // Only an administrator can open a timesheet for somebody else. This one manages the project as well.
     const [{ id }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${app.owner.email}'`);
+    expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: id, position: 'psa_project_manager' }), 'assign');
     const project = await staffedProject(app, { user: app.owner, id }, team, 'Entered for them');
     const entered = await app.owner.create('psa_timesheet', { psa_project: project.id, owner_id: team[0].id, period_start: '2026-03-02', period_end: '2026-03-08' });
     expect((await sheet(entered.id)).entered_by).toBe(id);

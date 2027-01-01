@@ -55,12 +55,13 @@ Cost belongs to a person, price to a job on a project.
 | expense | project, amount, rebilled or not (0.2); receipt (0.3) | 0.2 |
 | billing item | day it falls due, amount, milestone or month | 0.3 |
 | billing batch and its lines | customer, state, the other system, its invoice number, when it was sent and with what result | 0.3 |
+| change of a contract | project, day, amount, budget hours, reason | 0.3 |
 
-All hours and rates are by the hour; a price by the day counts as 8 hours.
+All hours and rates are by the hour. How a contract by the day is billed is decided for 0.3.
 
 ### Three rules that are never broken
 
-1. An entry copies price and cost when it is written: those valid on the day worked, not on the day of typing. A later change of a rate does not change the past. If a rate was entered wrongly, Finance takes the values again in bulk:
+1. An entry copies price and cost when it is written: those valid on the day worked, not on the day of typing. A later change of a rate does not change the past. If a rate was entered wrongly, hours that are not submitted are put right by *Correct Rate* (0.2), and Finance takes the values of the others again in bulk:
    a cost (0.2) whether billed or not, but never for a day that is closed; a price (0.3) only for hours that are in no valid batch. Before, after, reason and person are kept.
 2. Hours, an expense or a billing item are in at most one valid billing batch at a time.
 3. What is in a valid batch is not changed. Either the batch is voided first, or a correction or an adjustment is entered.
@@ -91,6 +92,11 @@ The main page lists people with their load in the coming weeks, and can be turne
 - The list to choose a person from can be filtered by job and free time, and shows each person's free hours in the chosen dates, those with time first. A booking shows its total hours and its hours a day, and a period that is overbooked is marked while it is being planned.
 - **Billable utilization** = billable hours ÷ (capacity − leave). Looking back it uses approved hours, looking ahead bookings.
 - **Hours that can be staffed** = (capacity − leave) × the share of the person. With 40 hours and 80 %, 32. The share does not change utilization.
+- An open job in a week that is over counts nothing: nobody did that work.
+- *Tentative* says that the person is not settled yet, not that the work is doubtful. The latter is an unconfirmed project.
+- Hours a week get a day from which they hold, so that looking back does not change when somebody goes part-time.
+- An internal project says whether its hours count as useful, and can be open to everybody, so that not each person has to be put on it.
+- A week that is all leave sets *Nothing to book this week* by itself.
 - Skills are not matched before 1.0.
 
 ## Budget and margin
@@ -119,6 +125,10 @@ A batch is a draft, locked, exported, invoiced or void. All but void are valid. 
 
 - **Who is right:** HotPSA for the batch and its work; the accounting software for number, tax, PDF and payment. Until the two are connected HotPSA does not know what was paid.
 - **Concessions and write-offs** are billing adjustments: an amount and a reason, entered by Finance. They change neither hours nor cost. A concession of 1,500 entered as −10 hours would take 800 of cost away as well.
+- **Hours of the last days of a month** can be in the batch of that month, also when the month ends in the middle of a week. The design of 0.3 decides how: a week that can be submitted through a day, or such days a week later.
+- **Prices that begin on a day** are found by the day worked. Taking prices again also reaches the hours of 0.2, as long as they are in no valid batch.
+- **A change of the contract** is a dated row with amount, budget hours and reason. The value agreed at the start stays (0.2, rule 33).
+- **Contracts by the day:** the design of 0.3 decides between hours divided by the hours of a day in that company (8, 7.5 or 7), and days as a unit, where nine hours are one day. A fixed 8 would bill a day of 7.5 hours about 6 % short.
 - Each project says whether rebilled expenses count toward its cap. They do not unless it says so.
 
 ## Overview (1.0)
@@ -129,7 +139,9 @@ A first version, with hours and projects, comes with 0.2: see [phase 2](phases/0
 - people who are overbooked or free in the next four weeks, and open jobs
 - last week's hours that were not submitted, and hours that wait for approval
 - amounts to bill, and the projects where they have waited longest
-- revenue of the next three months, with and without unconfirmed projects
+- revenue of the next three months, with and without unconfirmed projects, and without weighing them by a probability
+
+**A month-end that stands still (1.0):** when Finance closes a month, *earned* of that month stays as it was. What changes later counts in the open month. Until then *earned* is always worked out afresh, and the manual says why a number of last month can change.
 
 ## Who may see and do what
 

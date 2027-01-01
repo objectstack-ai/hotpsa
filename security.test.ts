@@ -1,14 +1,14 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import config from './objectstack.config.js';
-import { ACCESS, allFields, COLLABORATION, EXPORTERS, fieldsFor, POSITIONS, unknownField, type Position } from './test/postgres/access.table';
+import { ACCESS, allFields, ASKED, COLLABORATION, EXPORTERS, fieldsFor, POSITIONS, READERS, unknownField, type Group, type Position } from './test/postgres/access.table';
 
 /**
  * What `src/security` declares, compared with the table of who may see what. It runs in a second and says what is missing. That the running app
  * keeps to it is tried in `test/postgres/access.test.ts`.
  */
 type Bits = Record<string, any>;
-const objects = config.objects as unknown as { name: string; sharingModel: string; fields: Record<string, { readonly?: boolean }> }[];
+const objects = config.objects as unknown as { name: string; sharingModel: string; fields: Record<string, { requiredPermissions?: string[] }> }[];
 const sets = config.permissions as unknown as { name: string; objects: Record<string, Bits>; fields: Record<string, Bits> }[];
 const handedOut = config.positions as unknown as { name: string; permissionSets: string[] }[];
 const positions = Object.keys(POSITIONS) as Position[];
@@ -29,6 +29,21 @@ describe('the table of who may see what', () => {
     for (const { name, fields } of objects) {
       expect([...new Set(allFields(name))], name).toEqual(allFields(name));
       expect(allFields(name).filter((field) => !(field in fields)), name).toEqual([]);
+    }
+  });
+
+  it('has a capability of the app, with its name for the administrator, behind each that a field asks for', () => {
+    const declared = (config.capabilities ?? []) as { name: string; label?: string; description?: string }[];
+    expect(declared.map(({ name }) => name).sort(), 'the capabilities in objectstack.config.ts').toEqual(Object.values(ASKED).sort());
+    for (const { name, label, description } of declared) expect(label && description, `label and description of ${name}`).toBeTruthy();
+  });
+
+  it('closes prices and cost on the object itself, for whoever holds no permission set', () => {
+    for (const { name, fields } of objects) {
+      for (const [group, names] of Object.entries(ACCESS[name].fields)) {
+        const asked = ASKED[group as Group];
+        for (const field of names) expect(fields[field].requiredPermissions ?? [], `requiredPermissions of ${name}.${field}`).toEqual(asked ? [asked] : []);
+      }
     }
   });
 });
@@ -58,8 +73,10 @@ describe.each(positions)('the permission set of %s', (position) => {
     const more = Object.keys(set.objects).filter((name) => !(name in ACCESS) && !(name in COLLABORATION));
     expect(more, `${set.name} opens objects that test/postgres/access.table.ts does not name; they may hold cost, see COLLABORATION there`).toEqual([]);
     for (const [name, rights] of Object.entries(COLLABORATION)) expect(set.objects[name], `${set.name} on ${name}`).toEqual({ ...NOTHING, ...rights });
-    const { name, label, description, objects, fields, ...rest } = set as Bits;
+    const { name, label, description, objects, fields, systemPermissions = [], ...rest } = set as Bits;
     expect(rest, `what else ${name} gives`).toEqual({ isDefault: false });
+    const sees = Object.entries(ASKED).filter(([group]) => (READERS[group as Group] as Position[]).includes(position)).map(([, asked]) => asked);
+    expect([...systemPermissions].sort(), `systemPermissions of ${name}`).toEqual(sees.sort());
   });
 
   it('says for every field that is not for everybody whether it opens it', () => {

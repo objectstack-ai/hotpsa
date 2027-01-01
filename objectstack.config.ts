@@ -12,6 +12,7 @@ import * as apps from './src/apps/index.js';
 import * as skills from './src/skills/index.js';
 import * as picklists from './src/picklists/index.js';
 import * as permissions from './src/security/index.js';
+import * as capabilities from './src/security/capabilities.js';
 import * as datasets from './src/datasets/index.js';
 import * as forms from './src/forms/index.js';
 // Sample rows, knowledge sources and translations are not directories
@@ -96,6 +97,7 @@ export default defineStack({
   skills: exportsOf(skills),
   picklists: exportsOf(picklists),
   permissions: exportsOf(permissions),
+  capabilities: exportsOf(capabilities),
   datasets: exportsOf(datasets),
   forms: exportsOf(forms),
 
