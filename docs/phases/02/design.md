@@ -5,7 +5,7 @@
 After this phase a project shows what was earned, what it cost, and what will be left when it is done. People fill their week in on one screen. What a person costs is kept apart from
 what a job is billed at, and only those whom Finance chooses see cost and margin.
 
-The product design behind it was agreed by the product owner, Jack, on 2027-01-01 (see *What is agreed already*). This page says how phase 2 does it. The numbers the rules must produce are in
+The [product design](../../product-design.md) behind it was agreed by the product owner, Jack, on 2027-01-01 (see *What is agreed already*). This page says how phase 2 does it. The numbers the rules must produce are in
 [`examples.md`](examples.md), and what was tried on the platform is in [`trials.md`](trials.md).
 
 Nothing of 0.1 was released, so there is no customer data to carry over.
