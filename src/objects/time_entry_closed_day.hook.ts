@@ -83,7 +83,8 @@ const sameHours: Hook = {
     const rows = [ctx.previous, ctx.event === 'afterDelete' ? null : { ...(ctx.previous ?? {}), ...(ctx.input ?? {}), ...((ctx.result as object | null) ?? {}) }] as (Record<string, unknown> | null)[];
     const values = (field: string): string[] => [...new Set(rows.map((row) => row?.[field]).filter((value): value is string => typeof value === 'string' && value !== ''))].sort();
     for (const id of values('psa_timesheet')) await api.object('psa_timesheet').find({ where: { id }, fields: ['id'], lockRows: true });
-    for (const id of values('psa_project')) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+    // The totals follow a restore when it is saved, so it needs no project.
+    if (ctx.event !== 'afterRestore') for (const id of values('psa_project')) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
     const [settings] = await api.object('psa_settings').find({ fields: ['id', 'closed_through'], top: 1, lockRows: true });
     const closed = String(settings?.closed_through ?? '').slice(0, 10);
     const [day] = values('entry_date').map((one) => one.slice(0, 10)).filter((one) => one <= closed);

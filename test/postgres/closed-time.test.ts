@@ -526,7 +526,7 @@ describe('at the same moment', () => {
     }
   });
 
-  test('closing waits for a timesheet that is being sent back, and its project is held', async () => {
+  test('closing waits for a timesheet that is being sent back', async () => {
     await openAll();
     const project = await staffedProject(app, manager, [team[4]], 'Being sent back');
     await booked(team[4], project.id, '2026-09-01');
@@ -539,12 +539,25 @@ describe('at the same moment', () => {
       await wait(1_000);
       closing = close(finance.user, '2026-09-10');
       expect(await pending(closing), 'the closing waits').toBe(true);
-      // And nobody else becomes its manager meanwhile.
-      expect(await app.database.query(`select id from psa_project where id = '${project.id}' for no key update skip locked`), 'the project is held').toEqual([]);
     });
     expectOk(await back, 'send back');
     expectOk(await closing, 'the closing after it');
     expect((await sheet(id)).status).toBe('draft');
+  });
+
+  test('the project gets no other manager while who sends a timesheet back is looked at', async () => {
+    await openAll();
+    const project = await staffedProject(app, manager, [team[4]], 'Who sends it back');
+    await booked(team[4], project.id, '2026-09-01');
+    const id = await sheetOf(team[4], project.id);
+    await approved(team[4], id);
+    let back!: Promise<Answer>;
+    await whileHeld(`select id from psa_settings where id = '${settings}' for update`, async () => {
+      back = sendBack(manager.user, id);
+      expect(await pending(back)).toBe(true);
+      expect(await app.database.query(`select id from psa_project where id = '${project.id}' for no key update skip locked`), 'the project is held').toEqual([]);
+    });
+    expectOk(await back, 'send back');
   });
 
   test('a timesheet that is sent back while time is closed is a draft only if its hours are on open days', async () => {
