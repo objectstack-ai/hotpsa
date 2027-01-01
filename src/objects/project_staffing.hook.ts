@@ -40,6 +40,14 @@ const projectManagerNeeded: Hook = {
     let before: Record<string, unknown> = {};
     if (ctx.event === 'beforeUpdate') {
       if (!('project_manager' in input) && input.status !== 'active') return;
+      // The staffing rows that will change come first, as in a booking, so that the two never wait for each other.
+      if ('project_manager' in input) {
+        await api.object('psa_project_member').find({
+          where: { psa_project: previous.id, person: { $in: [refId(previous.project_manager), refId(input.project_manager)] } },
+          fields: ['id'],
+          lockRows: true,
+        });
+      }
       // Holds the project until this write is saved, so the manager cannot leave while it becomes Active.
       const [held] = await api.object('psa_project').find({
         where: { id: previous.id },

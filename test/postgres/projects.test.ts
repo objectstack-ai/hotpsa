@@ -46,6 +46,7 @@ const staffing = async (id: string) => {
 };
 const roles = async (id: string) => Object.fromEntries(Object.entries(await staffing(id)).map(([person, row]) => [person, row.responsibility]));
 const named = (name: string) => app.database.query(`select id from psa_project where name = '${name}'`);
+const said = (answer: Answer) => `${answer.status} ${answer.code} ${answer.message}`;
 const refused = (answer: Answer, message: RegExp) => {
   expect(answer).toMatchObject({ ok: false, status: 400, code: 'VALIDATION_FAILED' });
   expect(answer.message).toMatch(message);
@@ -205,6 +206,25 @@ describe('in the same moment', () => {
       await Promise.all([change(lead, project.id, { status: 'active' }), lead.user.call('DELETE', `/data/psa_project_member/${row}`)]);
       const { status, project_manager } = await kept(project.id);
       expect([status, project_manager]).not.toEqual(['active', null]);
+    }
+  });
+
+  test('people book while they are staffed anew and the project is handed over: nobody is turned away', async () => {
+    const [manager, next, ...team] = managers;
+    const weeks = Array.from({ length: 8 }, (_, week) => new Date(Date.UTC(2026, 2, 2 + 7 * week)).toISOString().slice(0, 10));
+    for (let round = 0; round < 6; round++) {
+      const project = await manager.user.create('psa_project', delivery(`Busy ${round}`));
+      for (const one of team) expectOk(await staff(manager, project.id, one, 'consultant'), 'staff');
+      const rows = await staffing(project.id);
+      const bookings = team.flatMap((one) =>
+        weeks.map((day) => one.user.call('POST', '/data/psa_time_entry', { psa_project: project.id, entry_date: day, hours: 1 })),
+      );
+      await new Promise((done) => setTimeout(done, 30)); // the bookings are under way
+      const changes = team.map((one) => lead.user.call('PATCH', `/data/psa_project_member/${rows[one.id].id}`, { responsibility: 'architect' }));
+      const handOver = change(manager, project.id, { project_manager: next.id });
+      const answers = await Promise.all([...bookings, ...changes, handOver]);
+      expect(answers.filter((answer) => !answer.ok).map(said)).toEqual([]);
+      expect((await kept(project.id)).team_members).toHaveLength(team.length + 1);
     }
   });
 });

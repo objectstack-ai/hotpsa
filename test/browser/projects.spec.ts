@@ -30,8 +30,8 @@ for (const [screen, use] of [['a computer', {}], ['a phone', iPhone]] as const) 
     test('a team member opens the same project and sees no money', async ({ page }) => {
       await openAs(page, app, member.user, `psa_project/record/${project.id}`);
       await expect(page.getByText('Harbor Rollout').first()).toBeVisible();
-      await expect(page.getByText('Lock Time').first()).toBeVisible(); // the money group is there, without the money
-      await expect(page.getByText(/Gross Margin|Planned Revenue|Labor Cost/)).toHaveCount(0);
+      await expect(page.getByText('Lock Time').first()).toBeVisible(); // the page is there, without the money
+      await expect(page.getByText(/Gross Margin|Contract Value|Planned Revenue|Labor Cost|Billable Labor|Financials/)).toHaveCount(0);
     });
   });
 }

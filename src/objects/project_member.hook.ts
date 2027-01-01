@@ -34,6 +34,8 @@ const projectStaffingTurn: Hook = {
     const previous = (ctx.previous ?? {}) as Record<string, unknown>;
     const ids = [refId(input.psa_project), refId(previous.psa_project)].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
     // Holds the project until this change is saved, and writes nothing to it. The next one waits here.
+    // The staffing row comes first, as in a booking (`time_entry_turn.hook.ts`), so that the two never wait for each other.
+    if (previous.id) await api.object('psa_project_member').find({ where: { id: previous.id }, fields: ['id'], lockRows: true });
     for (const id of ids) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
   },
 };
