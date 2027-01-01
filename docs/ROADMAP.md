@@ -2,7 +2,7 @@
 
 For small and mid-size IT services and consulting firms that run client projects on spreadsheets today.
 
-> **Only phase 1 is built.** The product owner agreed to the product design, and with it to the order below, on 2027-01-01. Each phase still gets a design of its own, and nobody writes its code before the product owner
+> **Only phase 1 is built.** The product owner agreed to the [product design](product-design.md), and with it to the order below, on 2027-01-01. Each phase still gets a design of its own, and nobody writes its code before the product owner
 > has agreed to that one ([`AGENTS.md`](../AGENTS.md), *How HotPSA is developed*).
 
 | Phase | Content | Done when |
