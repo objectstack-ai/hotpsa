@@ -4,7 +4,8 @@
 type Doc = Record<string, unknown>;
 
 export interface HookObjectApi {
-  find: (q: { where?: Doc; fields?: string[]; top?: number }) => Promise<Doc[]>;
+  /** `lockRows` holds the rows it answers until the write that runs the hook is saved: who wants to change or hold one waits. */
+  find: (q: { where?: Doc; fields?: string[]; top?: number; lockRows?: boolean }) => Promise<Doc[]>;
   findOne: (q: { where?: Doc; fields?: string[] }) => Promise<Doc | null>;
   insert: (doc: Doc) => Promise<unknown>;
   update: (doc: Doc & { id: string }, options: { where: Doc }) => Promise<unknown>;
