@@ -1,29 +1,39 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { checkWeekScript } from './src/jobs/check_week.js';
 import { TimesheetReminderJob } from './src/jobs/index.js';
 
 // When the job of Monday does its work. What it does then is tested on the running app (test/postgres/person_week.test.ts).
 type Query = { where: Record<string, unknown> };
-/** `before`: when the job has run before, and did not fail. */
-const run = async (instant: string, timezone: string | undefined, before?: string) => {
+type Before = { run?: [started: string, completed: string]; firstAsked?: string };
+/**
+ * `before`: a run of the job that did not fail, and when the first person was asked. `press`: an administrator starts it by hand, and every person
+ * takes that many seconds.
+ */
+const run = async (instant: string, timezone: string | undefined, before: Before = {}, press?: { people: string[]; seconds: number }) => {
   vi.useFakeTimers({ now: new Date(instant), toFake: ['Date'] });
   const made: string[] = [];
   const find = (object: string, { where }: Query) => {
     if (object === 'psa_project') return [{ id: 'project' }];
-    if (object === 'psa_project_member') return [{ id: 'staffing', person: 'one' }, { id: 'again', person: 'one' }];
-    if (object !== 'sys_job_run' || !before || where.status !== 'success') return [];
-    const { $gte, $lte } = where.started_at as { $gte: string; $lte: string };
-    return before >= $gte && before <= $lte ? [{ id: 'run' }] : [];
+    if (object === 'psa_project_member') return (press?.people ?? ['one', 'one']).map((person, n) => ({ id: `staffing ${n}`, person }));
+    if (object === 'psa_person_week') return before.firstAsked && !('person' in where) ? [{ id: 'week', person: 'somebody else', checked_at: before.firstAsked }] : [];
+    if (object !== 'sys_job_run' || !before.run || where.status !== 'success' || where.job_name !== TimesheetReminderJob.name) return [];
+    const [since, until] = [where.started_at, where.completed_at] as { $gte: string }[];
+    return before.run[0] >= since.$gte && before.run[1] >= until.$gte ? [{ id: 'run' }] : [];
   };
   const api = {
     object: (object: string) => ({
       find: async (query: Query) => find(object, query),
-      insert: async (row: { person: string; week_start: string }) => made.push(`${row.person} ${row.week_start}`),
+      insert: async (row: { person: string; week_start: string }) => {
+        made.push(`${row.person} ${row.week_start}`);
+        if (press) vi.setSystemTime(Date.now() + press.seconds * 1_000);
+      },
     }),
     transaction: (work: (tx: unknown) => unknown) => work(api),
   };
-  const script = new Function('ctx', `return (async () => { ${(TimesheetReminderJob.body as { source: string }).source} })()`);
-  await script({ api, timezone, log: { info: () => undefined, error: () => undefined } });
-  return made;
+  const source = press ? checkWeekScript('"2026-03-09"').source : (TimesheetReminderJob.body as { source: string }).source;
+  const script = new Function('ctx', `return (async () => { ${source} })()`);
+  const answer = await script({ api, timezone, log: { info: () => undefined, error: () => undefined } });
+  return press ? answer : made;
 };
 
 describe('the reminder on Monday', () => {
@@ -45,12 +55,20 @@ describe('the reminder on Monday', () => {
     expect(await run(instant, timezone)).toEqual(expected);
   });
 
+  const NINE: [string, string] = ['2026-03-09T09:00:00.300Z', '2026-03-09T09:00:04.000Z'];
   it.each([
-    ['none before', undefined, ['one 2026-03-02']],
-    ['one at 8:45, which was too early', '2026-03-09T08:45:00.500Z', ['one 2026-03-02']],
-    ['one at 9:00, which asked everybody', '2026-03-09T09:00:00.500Z', []],
-    ['one at 14:45', '2026-03-09T14:45:00.500Z', []],
-  ])('at 15:00 it makes up for a run that did not happen, and does not ask who joined since: %s', async (_, before, expected) => {
-    expect(await run('2026-03-09T15:00:00.400Z', 'UTC', before)).toEqual(expected);
+    ['no run before', {}, ['one 2026-03-02']],
+    ['a run at 9 that asked everybody', { run: NINE, firstAsked: '2026-03-09T09:00:01.000Z' }, []],
+    ['a run that asked some and failed', { firstAsked: '2026-03-09T09:00:01.000Z' }, ['one 2026-03-02']],
+    ['a run that was too early by the time zone that was set then', { run: NINE }, ['one 2026-03-02']],
+    ['the same, and one after it that asked some and failed', { run: NINE, firstAsked: '2026-03-09T14:45:01.000Z' }, ['one 2026-03-02']],
+    ['a run just before 9, after an administrator had asked some', { run: ['2026-03-09T08:59:55.000Z', '2026-03-09T08:59:56.000Z'], firstAsked: '2026-03-09T08:50:00.000Z' }, ['one 2026-03-02']],
+  ] as [string, Before, string[]][])('at 15:00 it makes up for a run that did not ask everybody, and does not ask who joined since: %s', async (_, before, expected) => {
+    expect(await run('2026-03-09T15:00:30.400Z', 'UTC', before)).toEqual(expected);
+  });
+
+  it('by hand it stops after 15 seconds, before the platform breaks it off, and says how many are left', async () => {
+    expect(await run('2026-03-09T15:00:00Z', 'UTC', {}, { people: ['a', 'b', 'c', 'd', 'e'], seconds: 6 })).toEqual({ asked: 3, left: 2 });
+    expect(await run('2026-03-09T15:00:00Z', 'UTC', {}, { people: ['a', 'b'], seconds: 6 })).toEqual({ asked: 2, left: 0 });
   });
 });

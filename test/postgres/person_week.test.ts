@@ -273,13 +273,32 @@ describe('nothing to book', () => {
     expect(await weekOf(person, weekNo(0))).toMatchObject({ owner_id: person.id });
   });
 
-  test('who holds another position beside Project Manager keeps what it opens, and no more', async () => {
+  test('who holds something else beside Project Manager keeps what that opens, and no more', async () => {
     const { id } = (await weekOf(person, weekNo(0)))!;
-    for (const [position, says] of [['psa_delivery_lead', true], ['psa_finance', false]] as const) {
-      const [both] = await people(app, 1, 'psa_project_manager');
-      expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: both.id, position }), 'position');
-      expectOk(await both.user.call('GET', `${WEEKS}/${id}`), `${position} reads`);
-      expect((await set(both, id, true)).ok, position).toBe(says);
+    const give = async (user: User, position: string): Promise<Person> => {
+      const [{ id: user_id }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${user.email}'`);
+      expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id, position }), 'position');
+      return { user, id: user_id } as Person;
+    };
+    const reads = async (one: Person) => (await one.user.call('GET', `${WEEKS}/${id}`)).ok;
+    const [director, accountant, plain, ofTheOrganization] = await people(app, 4, 'psa_project_manager');
+    await give(director.user, 'psa_delivery_lead');
+    await give(accountant.user, 'psa_finance');
+    const [directly, readsDirectly] = [(await app.users(1, 'psa_delivery_lead'))[0], (await app.users(1, 'psa_finance'))[0]];
+    const [admin] = await app.users(1, 'admin_full_access');
+    const [row] = await app.database.query<Row>(`select id, organization_id from sys_member where user_id = '${ofTheOrganization.id}'`);
+    expectOk(await app.owner.call('POST', '/auth/organization/update-member-role', { memberId: row.id, organizationId: row.organization_id, role: 'admin' }), 'administrator of the organization');
+    for (const [who, one, [sees, says]] of [
+      ['a manager', plain, [false, false]],
+      ['and director', director, [true, true]],
+      ['and accountant', accountant, [true, false]],
+      ['and director by the set alone', await give(directly, 'psa_project_manager'), [true, true]],
+      ['and accountant by the set alone', await give(readsDirectly, 'psa_project_manager'), [true, false]],
+      ['and administrator', await give(admin, 'psa_project_manager'), [true, true]],
+      ['and administrator of the organization alone', ofTheOrganization, [false, false]],
+    ] as [string, Person, [boolean, boolean]][]) {
+      expect([await reads(one), (await set(one, id, true)).ok], who).toEqual([sees, says]);
+      if (!says) expect((await nothing(one, person, weekNo(14))).status, who).toBe(403);
     }
   });
 

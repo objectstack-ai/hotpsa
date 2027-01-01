@@ -34,16 +34,15 @@ export const TIME_RIGHTS = {
  * Of the weeks of people a project manager reads and changes their own, and those of whoever is on an active project that they manage
  * (`membershipKeys` of `psa_project`). One of them is enough.
  *
- * ⛔ A policy of one set narrows what the other sets of the same person open. So whoever reads all weeks in another position is named here too.
+ * ⛔ A policy of one set narrows what the other sets of the same person open. So each set that opens all weeks says so here too, and the manager's
+ * says it for the administrators of the platform. An administrator of the organization alone sees no weeks, and so none here.
  */
 export const TIME_POLICIES = {
   manager: [
     { name: 'psa_person_week_own', label: 'Their Own Weeks', object: 'psa_person_week', operation: 'all' as const, using: 'person == current_user.id' },
     { name: 'psa_person_week_team', label: 'Weeks of Their Team', object: 'psa_person_week', operation: 'all' as const, using: 'person in current_user.psa_my_team_ids' },
-    {
-      name: 'psa_person_week_all', label: 'All Weeks, in Another Position', object: 'psa_person_week', operation: 'all' as const, using: 'true',
-      positions: ['psa_delivery_lead', 'platform_admin', 'org_owner', 'org_admin'],
-    },
-    { name: 'psa_person_week_read', label: 'All Weeks to Read, in Another Position', object: 'psa_person_week', operation: 'select' as const, using: 'true', positions: ['psa_finance'] },
+    { name: 'psa_person_week_administrator', label: 'All Weeks, for Administrators', object: 'psa_person_week', operation: 'all' as const, using: 'true', positions: ['platform_admin'] },
   ],
+  lead: [{ name: 'psa_person_week_all', label: 'All Weeks', object: 'psa_person_week', operation: 'all' as const, using: 'true' }],
+  finance: [{ name: 'psa_person_week_read', label: 'All Weeks to Read', object: 'psa_person_week', operation: 'select' as const, using: 'true' }],
 };

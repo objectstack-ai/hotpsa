@@ -31,13 +31,18 @@ async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number; 
   if (!asked) {
     const since9 = (Number(part('hour')) - 9) * 60 + Number(part('minute'));
     if (since9 < 0) return { asked: 0, left: 0 };
-    // One run that asked everybody is enough: who joins a project later this Monday is not asked for last week. A run that failed or broke off is no such run.
-    const [done] = await ctx.api.object('sys_job_run').find({
+    // One run that asked everybody is enough: who joins a project later this Monday is not asked for last week. It began after 9 and ended after
+    // the first person was asked. So neither a run that failed or broke off is one, nor one that was too early by the time zone set until then.
+    const [first] = await ctx.api.object('psa_person_week').find({
+      where: { week_start: week, checked_at: { $ne: null } }, fields: ['id', 'checked_at'], orderBy: [{ field: 'checked_at', order: 'asc' }], top: 1,
+    });
+    const [done] = !first ? [] : await ctx.api.object('sys_job_run').find({
       where: {
-        job_name: 'psa_timesheet_reminder', status: 'success',
-        started_at: { $gte: new Date(started - (since9 + 1) * 60_000 + 1).toISOString(), $lte: new Date(started).toISOString() },
+        job_name: 'psa_timesheet_reminder', status: 'success', completed_at: { $gte: new Date(String(first.checked_at)).toISOString() },
+        started_at: { $gte: new Date(started - since9 * 60_000 - (started % 60_000)).toISOString() },
       },
-      fields: ['id', 'started_at'],
+      fields: ['id'],
+      top: 1,
     });
     if (done) return { asked: 0, left: 0 };
   }

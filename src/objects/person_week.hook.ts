@@ -69,7 +69,7 @@ const personWeekState: Hook = {
 
     const [user] = await api.object('sys_user').find({ where: { id: person }, fields: ['id', 'name'], lockRows: true });
     // First of all: whoever may not, must not learn whether the week is there.
-    const FOR_ALL = ['psa_delivery_lead', 'platform_admin', 'org_owner', 'org_admin'];
+    const FOR_ALL = ['psa_delivery_lead', 'platform_admin'];
     if (byPerson && ctx.user?.id !== person && !((ctx.session?.positions ?? []) as string[]).some((one) => FOR_ALL.includes(one))) {
       const staffed = await api.object('psa_project_member').find({ where: { person }, fields: ['id', 'psa_project'] });
       const [managed] = staffed.length === 0 ? [] : await api.object('psa_project').find({

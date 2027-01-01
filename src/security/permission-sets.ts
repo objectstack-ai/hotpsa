@@ -106,6 +106,7 @@ export const DeliveryLeadSet = {
     ...COLLABORATION,
   },
   fields: { ...open(MONEY_FIELDS.bill, PERSON_FIELDS.kept), ...closed(MONEY_FIELDS.cost, PERSON_FIELDS.sees_cost) },
+  rowLevelSecurity: TIME_POLICIES.lead,
 };
 
 export const FinanceSet = {
@@ -124,4 +125,5 @@ export const FinanceSet = {
     ...COLLABORATION,
   },
   fields: open(MONEY_FIELDS.bill, MONEY_FIELDS.cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost),
+  rowLevelSecurity: TIME_POLICIES.finance,
 };

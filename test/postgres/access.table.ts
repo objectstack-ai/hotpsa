@@ -61,7 +61,10 @@ export interface Rights {
   delete?: true;
   /** What `src/security` says beside that, where the records that the object shares are not enough. */
   also?: { allowTransfer?: true; viewAllRecords?: true; modifyAllRecords?: true; readScope?: string; writeScope?: string };
-  /** Policies of the set that leave fewer records than `also` opens. `positions`: for whom it is. */
+  /**
+   * Policies of the set. They leave fewer records than `also` opens, and those of one set narrow the other sets of the same person. So a set that
+   * opens everything says `true`. `positions`: for whom it is.
+   */
   only?: { operation: string; using: string; positions?: string[] }[];
 }
 
@@ -247,14 +250,12 @@ export const ACCESS: Record<string, ObjectAccess> = {
         only: [
           { operation: 'all', using: 'person == current_user.id' },
           { operation: 'all', using: 'person in current_user.psa_my_team_ids' },
-          // Who holds another position beside this one keeps what that one opens.
-          { operation: 'all', using: 'true', positions: ['psa_delivery_lead', 'platform_admin', 'org_owner', 'org_admin'] },
-          { operation: 'select', using: 'true', positions: ['psa_finance'] },
+          { operation: 'all', using: 'true', positions: ['platform_admin'] },
         ],
       },
-      lead: { read: 'all', create: true, edit: 'all', also: { writeScope: 'org' } },
+      lead: { read: 'all', create: true, edit: 'all', also: { writeScope: 'org' }, only: [{ operation: 'all', using: 'true' }] },
       // Reads those of the others. Their own week is theirs, as it is everybody's.
-      finance: { read: 'all', create: true, edit: 'own' },
+      finance: { read: 'all', create: true, edit: 'own', only: [{ operation: 'select', using: 'true' }] },
     },
     record: async ({ person }) => (await person.user.create('psa_person_week', { person: person.id, week_start: '2026-02-02', nothing_to_book: true })).id,
     // Of whoever saves it: nobody is named.

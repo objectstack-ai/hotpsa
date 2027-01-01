@@ -15,7 +15,7 @@ export const NothingToBookAction: Action = {
   locations: ['record'],
   variant: 'primary',
   visible: P`record.nothing_to_book != true && record.all_submitted != true && (record.owner_id == current_user.id || current_user.positions.exists(p, p in
-    ["psa_project_manager", "psa_delivery_lead", "platform_admin", "org_owner", "org_admin"]))`,
+    ["psa_project_manager", "psa_delivery_lead", "platform_admin"]))`,
   confirmText: 'Was there nothing to book for {{ record.name }} in this week, on any project?',
   successMessage: 'Nothing to book for {{ record.name }} in this week.',
   refreshAfter: true,
@@ -30,7 +30,7 @@ export const SomethingToBookAction: Action = {
   patch: { nothing_to_book: false },
   locations: ['record'],
   visible: P`record.nothing_to_book == true && (record.owner_id == current_user.id || current_user.positions.exists(p, p in
-    ["psa_project_manager", "psa_delivery_lead", "platform_admin", "org_owner", "org_admin"]))`,
+    ["psa_project_manager", "psa_delivery_lead", "platform_admin"]))`,
   successMessage: 'Hours of {{ record.name }} are asked for again.',
   refreshAfter: true,
 };
