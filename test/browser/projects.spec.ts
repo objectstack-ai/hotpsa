@@ -36,10 +36,16 @@ for (const [screen, use] of [['a computer', {}], ['a phone', iPhone]] as const) 
   });
 }
 
-test('a team member submits their week with the button', async ({ page }) => {
+test('a team member submits their week with the button', async ({ page, browser }) => {
   const entry = { psa_project: project.id, entry_date: '2026-03-04', hours: 8 };
   expectOk(await member.user.call('POST', '/data/psa_time_entry', entry), 'book');
   const [sheet] = await app.database.query<{ id: string }>(`select id from psa_timesheet where psa_project = '${project.id}'`);
+  // An administrator opens the same draft and has no button: only the person submits their hours.
+  const other = await browser.newPage();
+  await openAs(other, app, app.owner, `psa_timesheet/record/${sheet.id}`);
+  await expect(other.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+  await expect(other.getByRole('button', { name: 'Submit', exact: true })).toHaveCount(0);
+  await other.close();
   await openAs(page, app, member.user, `psa_timesheet/record/${sheet.id}`);
   await page.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(page.getByText(/submitted for approval/)).toBeVisible();

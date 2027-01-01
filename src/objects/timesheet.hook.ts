@@ -4,8 +4,8 @@ import type { Hook, HookContext } from '@objectstack/spec/data';
 import type { HookApi } from './_hook-api.js';
 
 /**
- * A timesheet's name and approver, one per person, project and period, no time on a closed,
- * cancelled or locked project, and the decision left to the approver. Runs as the caller.
+ * A timesheet's name, one per person, project and period, no time on a closed, cancelled or
+ * locked project, and the decision left to the approver. Runs as the caller.
  */
 const timesheetStamps: Hook = {
   name: 'timesheet_stamps',
@@ -35,7 +35,7 @@ const timesheetStamps: Hook = {
       },
     },
   },
-  description: 'Fill an empty name and the approver, keep one timesheet per person, project and period, leave the decision to the approval, refuse a submission on a locked project, and take no timesheet onto a Closed or Cancelled project.',
+  description: 'Fill an empty name, keep one timesheet per person, project and period, leave the decision to the approval, refuse a submission on a locked project, and take no timesheet onto a Closed or Cancelled project.',
   handler: async (ctx: HookContext) => {
     function refuse(
       message: string,
@@ -76,7 +76,7 @@ const timesheetStamps: Hook = {
     const cleared = 'name' in input && (typeof input.name !== 'string' || input.name.trim() === '');
     const needsProject = ctx.event === 'beforeInsert' || 'psa_project' in input || 'period_start' in input || 'period_end' in input || cleared || submitting;
     const project = projectId && needsProject
-      ? await api.object('psa_project').findOne({ where: { id: projectId }, fields: ['id', 'name', 'status', 'project_manager', 'time_entry_locked'] })
+      ? await api.object('psa_project').findOne({ where: { id: projectId }, fields: ['id', 'name', 'status', 'time_entry_locked'] })
       : null;
 
     const PROJECT_OVER: Record<string, string> = { closed: 'Closed', cancelled: 'Cancelled' };
@@ -115,11 +115,6 @@ const timesheetStamps: Hook = {
         fill = before != null && previous.name === stamp(before.name, day(previous.period_start), day(previous.period_end));
       }
       if (fill) input.name = stamp(project.name, periodStart, periodEnd);
-    }
-
-    if (ctx.event === 'beforeInsert' && project) {
-      const manager = refId(project.project_manager);
-      if (manager) input.approver = manager;
     }
 
     const status = input.status;
