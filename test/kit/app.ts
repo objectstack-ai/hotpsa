@@ -138,9 +138,10 @@ export const spawnServer = (directory: string, artifact: string, origin: string,
 
 /**
  * Builds the app a config file describes and starts it the way a customer runs it: the built
- * artifact alone, in production mode, on an empty PostgreSQL database of its own.
+ * artifact alone, in production mode, on an empty PostgreSQL database of its own. `into`: the config file of
+ * a server that runs already, into which an administrator installs the app, as from the marketplace.
  */
-export const startApp = async (configFile: string): Promise<RunningApp> => {
+export const startApp = async (configFile: string, { into }: { into?: string } = {}): Promise<RunningApp> => {
   // Outside the repository: the server reads an objectstack.config.ts it finds where it is started.
   const home = await mkdtemp(join(tmpdir(), 'hotpsa-test-'));
   const artifact = join(home, 'objectstack.json');
@@ -164,7 +165,9 @@ export const startApp = async (configFile: string): Promise<RunningApp> => {
       await healthy(origin, server, () => log);
       return origin;
     };
-    const origin = await serve(home, artifact);
+    const host = join(home, 'host.json');
+    if (into) await build(into, host);
+    const origin = await serve(home, into ? host : artifact);
 
     const enter = async (path: '/auth/sign-up/email' | '/auth/sign-in/email', name: string) => {
       const email = `${name}@example.com`;
@@ -172,6 +175,11 @@ export const startApp = async (configFile: string): Promise<RunningApp> => {
       return new User(origin, email, PASSWORD, expectOk(answer, `${path} ${email}`).data.token);
     };
     const owner = await enter('/auth/sign-up/email', 'owner');
+    if (into) {
+      await promisify(execFile)(CLI, ['package', 'install', artifact, '--url', origin, '--email', owner.email, '--password', PASSWORD], { cwd: home, env: ownSettings() }).catch((error) => {
+        throw new Error(`The installation failed:\n${error.stdout}${error.stderr}`);
+      });
+    }
 
     let created = 0;
     const newUser = async (permissionSet?: string) => {

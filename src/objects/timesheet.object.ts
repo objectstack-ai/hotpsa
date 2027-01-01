@@ -3,6 +3,7 @@
 import { ObjectSchema, Field } from '@objectstack/spec/data';
 import { P } from '@objectstack/spec';
 import { SUBMISSION_STATUS_OPTIONS } from './_options.js';
+import { SeePeopleCost, SeePrice } from '../security/capabilities.js';
 
 /**
  * One person's hours on one project for one period, submitted and approved as a unit.
@@ -13,7 +14,7 @@ export const Timesheet = ObjectSchema.create({
   label: 'Timesheet',
   pluralLabel: 'Timesheets',
   icon: 'clock',
-  color: 'teal',
+  color: 'orange',
   actionLayout: { record: { pinned: ['submit_timesheet'] } },
   description: 'One person\'s hours on one project for one period, approved as a unit',
 
@@ -103,6 +104,7 @@ export const Timesheet = ObjectSchema.create({
     total_cost: Field.summary({
       label: 'Total Cost',
       group: 'totals',
+      requiredPermissions: [SeePeopleCost.name],
       scale: 2,
       readonly: true,
       currencyConfig: { currencyMode: 'dynamic' },
@@ -112,6 +114,7 @@ export const Timesheet = ObjectSchema.create({
     total_bill_amount: Field.summary({
       label: 'Amount to Bill',
       group: 'totals',
+      requiredPermissions: [SeePrice.name],
       scale: 2,
       readonly: true,
       currencyConfig: { currencyMode: 'dynamic' },

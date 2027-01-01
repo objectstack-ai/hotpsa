@@ -39,7 +39,7 @@ pnpm dev
 
 Open `http://localhost:3000/_console/` and sign in as `admin@objectos.ai` / `admin123`, the development administrator.
 Sample customers, rate cards and projects are loaded on first start. To try staffing and time, add people in Setup, give them one of the
-positions above, and choose a project manager on a project.
+positions above, and choose a project manager on a project. The administrator needs the position Project Accountant too, to see prices and cost.
 
 ## Check a change
 

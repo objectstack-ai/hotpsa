@@ -4,7 +4,7 @@
 
 There is a new position, **Project Accountant**. It reads every project and timesheet with cost and margin, and keeps the rate cards. Give it to those who may know what people cost.
 
-**Everybody else loses sight of cost and margin with this update**, project managers and project directors too. Give somebody the position Project Accountant right after the update: until then only administrators see cost and margin. An administrator who also holds Project Manager, Project Director or Project Team Member needs Project Accountant too before they can enter cost or set *Sees Cost*. In a later version a project accountant can let single people see the cost and the margin of their projects.
+**Everybody else loses sight of cost and margin with this update**, project managers and project directors too. Give somebody the position Project Accountant right after the update: until then no record shows cost or margin to anybody. An administrator can give it to themselves, and needs it to see or enter cost. An administrator who also holds Project Manager, Project Director or Project Team Member needs it to set *Sees Cost* too. In a later version a project accountant can let single people see the cost and the margin of their projects.
 
 - A team member no longer sees prices: no bill rate, no amount to bill and no contract value (*Planned Revenue* until now).
 - A project director changes the prices on a rate card, and no longer adds or deletes one: that is for a project accountant, because a card needs a cost. HotPSA no longer refuses a price below the cost, because the message would give the cost away.

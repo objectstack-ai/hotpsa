@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import * as objects from '../../src/objects/index';
 import { expectOk, startApp, type Answer, type RunningApp, type User } from '../kit/app';
 import { people, staffedProject, type Person } from '../kit/people';
-import { ACCESS, allFields, EXPORTERS, fieldsFor, PLATFORM_FIELDS, POSITIONS, unknownField, type Place, type Position, type Reach } from './access.table';
+import { ACCESS, allFields, EXPORTERS, fieldsFor, fieldsForAdministrator, PLATFORM_FIELDS, POSITIONS, unknownField, type Place, type Position, type Reach } from './access.table';
 
 /**
  * Who may see and do what, tried over HTTP on the built app as every position, against the table in `access.table.ts`.
@@ -274,18 +274,24 @@ describe('somebody with several rights reads what any of them opens', () => {
     await readsAs(person.user, [first, second]);
   });
 
-  test('an administrator reads everything, also one who books hours', async () => {
-    await readsAs(app.owner, ['finance']);
+  test('an administrator reads everything but prices and cost, and with the position Finance those too', async () => {
+    const readsWithoutMoney = async (user: User) => {
+      for (const object of NAMES) {
+        const read = record(expectOk(await user.call('GET', `/data/${object}/${records[object].member}`), object));
+        expect(Object.keys(read).filter((field) => !PLATFORM_FIELDS.includes(field)).sort(), object).toEqual(fieldsForAdministrator(object).sort());
+      }
+    };
+    await readsWithoutMoney(app.owner);
     const [user] = await app.users(1, 'admin_full_access');
-    await readsAs(user, ['finance']);
+    await readsWithoutMoney(user);
     const [{ id }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${user.email}'`);
-    // The platform's own set gives an administrator no vote on editing a field that a position closes. The listing says what to do about it.
     const setsCost = async () => (await user.call('PATCH', `/data/psa_rate_card/${records.psa_rate_card.member}`, { cost_rate: 51 })).status;
-    expect(await setsCost()).toBe(200);
+    expect(await setsCost()).toBe(403);
     await alsoHolds({ user, id }, 'member');
-    await readsAs(user, ['finance']);
+    await readsWithoutMoney(user);
     expect(await setsCost()).toBe(403);
     await alsoHolds({ user, id }, 'finance');
+    await readsAs(user, ['finance']);
     expect(await setsCost()).toBe(200);
   });
 });
@@ -394,6 +400,14 @@ describe('people', () => {
     expect((await kept(id)).sees_cost).toBe(false);
     expect((await imported(who.finance.user, { rows: [{ user: two.id, sees_cost: true }] })).ok).toBe(1);
     expect((await peopleOf(two.id))[0].sees_cost).toBe(true);
+  });
+
+  test('after a user is renamed, the person has the new name from the next time it is saved', async () => {
+    const somebody = await quartz.newcomer();
+    const { id } = await who.lead.user.create('psa_person', { user: somebody.id });
+    expectOk(await somebody.user.call('POST', '/auth/update-user', { name: 'Renamed' }), 'rename');
+    expectOk(await who.lead.user.call('PATCH', `${PEOPLE}/${id}`, { weekly_hours: 30 }), 'save');
+    expect(await app.database.query(`select name from psa_person where id = '${id}'`)).toEqual([{ name: 'Renamed' }]);
   });
 
   test('one user becomes one person, also when two people add them at the same moment', async () => {

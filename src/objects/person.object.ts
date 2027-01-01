@@ -14,7 +14,7 @@ export const Person = ObjectSchema.create({
   label: 'Person',
   pluralLabel: 'People',
   icon: 'user',
-  color: 'teal',
+  color: 'purple',
   description: 'Somebody who works in the company, with their hours a week',
 
   ownership: 'org',
