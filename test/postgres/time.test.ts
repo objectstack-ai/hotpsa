@@ -55,6 +55,26 @@ test('bookings do not undo what the manager changes on the staffing in the same 
   expect(kept.map((row) => row.is_billable)).toEqual(Array(6).fill(false));
 });
 
+test('who starts a week is not named as the one who last changed the staffing', async () => {
+  const project = await staffedProject(app, manager, team, 'Last modified');
+  const staffing = () =>
+    app.database.query<{ id: string; person: string; updated_at: string; updated_by: string }>(
+      `select id, person, updated_at::text, updated_by from psa_project_member where psa_project = '${project.id}' order by id`,
+    );
+  for (const { id } of await staffing()) {
+    expectOk(await manager.user.call('PATCH', `/data/psa_project_member/${id}`, { allocation_percent: 50 }), 'change the staffing');
+  }
+  const left = await staffing();
+  expect(left.map((row) => row.updated_by)).toEqual(Array(7).fill(manager.id));
+  // A first week, and a second one that begins when a line is moved into it: both take the turn.
+  for (const person of team) {
+    const { data } = expectOk(await book(person, project.id, '2026-03-04', 5), 'book');
+    expectOk(await person.user.call('PATCH', `/data/psa_time_entry/${(data.record ?? data).id}`, { entry_date: '2026-03-11' }), 'move');
+  }
+  expect(await sheetsOf(project.id)).toHaveLength(12);
+  expect(await staffing()).toEqual(left);
+});
+
 test('timesheets that are approved in the same moment all count toward the project, once', async () => {
   const project = await staffedProject(app, manager, team, 'One moment');
   for (const person of team) expectOk(await book(person, project.id, '2026-03-04', 5), 'book');
