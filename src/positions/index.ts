@@ -22,6 +22,6 @@ export const ProjectTeamMember = {
 export const Finance = {
   name: 'psa_finance',
   label: 'Project Accountant',
-  description: 'Reads every project with its cost and margin, keeps the rate cards and the people, and decides who sees cost.',
+  description: 'Reads every project with its cost and margin, keeps the rate cards and the people, closes time, and decides who sees cost.',
   permissionSets: ['psa_finance'],
 };

@@ -11,7 +11,7 @@ const timeEntryWeek: Hook = {
   name: 'time_entry_week',
   object: 'psa_time_entry',
   events: ['afterInsert', 'afterUpdate', 'afterDelete', 'afterRestore'],
-  priority: 200,
+  priority: 210, // after `time_entry_closed_day.hook.ts`, which holds the settings
   runAs: 'system',
   description: 'Keep the week of a person in step with their hours, and take Nothing to Book away when hours are booked after all.',
   handler: async (ctx: HookContext) => {

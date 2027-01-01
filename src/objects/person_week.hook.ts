@@ -8,8 +8,8 @@ import type { HookApi } from './_hook-api.js';
  * depends on saves the row again: `time_entry_week.hook.ts`, `timesheet_week.hook.ts`, `person_people_week.hook.ts` and
  * `check_week.ts`. As the system, since a project manager may not read the drafts of others, which decide it.
  *
- * ⛔ The user row of the person is the turn of all these, and it comes last: after staffing rows, timesheets and projects, in the
- * order that a booking takes them. Of several people all are held in one call. So hours booked in the same moment as
+ * ⛔ The user row of the person is the turn of all these, and it comes last: after staffing rows, timesheets, projects
+ * and the settings, in the order that a booking takes them. Of several people all are held in one call. So hours booked in the same moment as
  * *Nothing to Book* come before it or after it, also while the week has no row yet.
  */
 const personWeekState: Hook = {

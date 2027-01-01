@@ -292,7 +292,8 @@ describe('nothing to book', () => {
       ['a manager', plain, [false, false]],
       ['and director', director, [true, true]],
       ['and accountant', accountant, [true, false]],
-      ['and director by the set alone', await give(directly, 'psa_project_manager'), [true, true]],
+      // Who changes what goes by the position, here as for the other buttons of the app.
+      ['and director by the set alone', await give(directly, 'psa_project_manager'), [true, false]],
       ['and accountant by the set alone', await give(readsDirectly, 'psa_project_manager'), [true, false]],
       ['and administrator', await give(admin, 'psa_project_manager'), [true, true]],
       ['and administrator of the organization alone', ofTheOrganization, [false, false]],

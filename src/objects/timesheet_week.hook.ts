@@ -11,7 +11,7 @@ const timesheetWeek: Hook = {
   name: 'timesheet_week',
   object: 'psa_timesheet',
   events: ['afterUpdate', 'afterDelete', 'afterRestore'],
-  priority: 200,
+  priority: 210, // after `time_entry_closed_day.hook.ts`, which holds the settings
   runAs: 'system',
   description: 'Keep the weeks of a person in step with the state of their timesheets.',
   handler: async (ctx: HookContext) => {
