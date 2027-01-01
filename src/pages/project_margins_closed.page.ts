@@ -23,7 +23,7 @@ export const ProjectMarginsClosedPage = definePage({
           properties: {
             severity: 'info',
             title: 'Cost and margin are closed to you',
-            description: 'An administrator sees no money without a position. Give yourself the position Project Accountant in Setup, and you see prices, cost and margins.',
+            description: 'An administrator sees no money without a position that opens it. Give yourself the position Project Accountant in Setup, and you see prices, cost and margins.',
           },
         },
         { type: 'list-view', dataSource: { object: 'psa_project_cost', view: 'project_margins' }, properties: {} },
