@@ -148,20 +148,16 @@ for (const position of positions) {
 
     test('reads the history', async () => {
       const closed = closedTo(object, [position]);
-      let read = 0;
-      for (const id of all(object)) {
-        const { data } = expectOk(await user().call('GET', `/data/sys_activity?record_id=${id}&limit=200`), 'history');
-        if (!mine().includes(id)) expect(data.records, 'the history of a record out of reach').toEqual([]);
-        for (const row of data.records as Row[]) {
-          const { old, new: after, summary_message } = JSON.parse(row.metadata ?? '{}');
-          for (const values of [old, after]) if (values) checkFields(object, values, [position], 'the history', false);
-          const changed = [...(row.changed_fields ?? []), ...(summary_message?.changes ?? []).map((change: Row) => change.field)];
-          expect(changed.filter((field) => closed.includes(field)), 'changes in the history').toEqual([]);
-          for (const field of closed) expect(row.summary, `${object}.${field} in the history`).not.toContain(OF_OBJECT[object].fields[field].label);
-          read += 1;
-        }
+      const { data } = expectOk(await query(user(), 'sys_activity', { where: { record_id: { $in: all(object) } }, limit: 200 }), 'history');
+      // Every record has at least the line that says it was created.
+      expect([...new Set(data.records.map((row: Row) => row.record_id))].sort(), 'whose history').toEqual(mine());
+      for (const row of data.records as Row[]) {
+        const { old, new: after, summary_message } = JSON.parse(row.metadata ?? '{}');
+        for (const values of [old, after]) if (values) checkFields(object, values, [position], 'the history', false);
+        const changed = [...(row.changed_fields ?? []), ...(summary_message?.changes ?? []).map((change: Row) => change.field)];
+        expect(changed.filter((field) => closed.includes(field)), 'changes in the history').toEqual([]);
+        for (const field of closed) expect(row.summary, `${object}.${field} in the history`).not.toContain(OF_OBJECT[object].fields[field].label);
       }
-      expect(read).toBeGreaterThan(0);
       expect((await user().call('GET', `/data/sys_audit_log?object_name=${object}`)).status, 'the log of the administrators').toBe(403);
     });
 
