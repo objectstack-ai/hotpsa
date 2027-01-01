@@ -1,6 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { FULL, READ } from './_levels.js';
+import { SeeCost, SeePrice } from './capabilities.js';
 import { CUSTOMER_RIGHTS } from './customers.rights.js';
 import { PEOPLE_RIGHTS } from './people.rights.js';
 import { PROJECT_RIGHTS } from './projects.rights.js';
@@ -15,6 +16,9 @@ import { TIME_RIGHTS } from './time.rights.js';
  *
  * The platform shows a field that no set names, and where somebody holds several sets, one that opens a field is enough. So each
  * set says for every field below whether it opens it. `test/postgres/access.test.ts` reads every object as every position.
+ *
+ * Money is open only to who holds a set that opens it: each money field asks for a capability on the object as well
+ * (`capabilities.ts`), and the set hands that out.
  */
 
 /** Money. `bill`: what the customer pays. `cost`: what people cost, and what follows from it. */
@@ -71,6 +75,7 @@ export const ProjectManagerSet = {
   name: 'psa_project_manager',
   label: 'Project Manager',
   description: 'Opens and runs projects, staffs them at a rate card, and approves the team\'s timesheets. Reaches the projects they own, manage or are staffed on, with their prices and without cost.',
+  systemPermissions: [SeePrice.name],
   objects: {
     ...exported({
       ...CUSTOMER_RIGHTS.manager,
@@ -88,6 +93,7 @@ export const DeliveryLeadSet = {
   name: 'psa_delivery_lead',
   label: 'Delivery Lead',
   description: 'Reads every project and timesheet with its prices and without cost, edits every project, approves the project managers\' own time, and keeps the people and the prices on the rate cards.',
+  systemPermissions: [SeePrice.name],
   objects: {
     ...exported({
       ...CUSTOMER_RIGHTS.lead,
@@ -105,6 +111,7 @@ export const FinanceSet = {
   name: 'psa_finance',
   label: 'Finance',
   description: 'Reads every project and timesheet with its prices, cost and margin, keeps the people and the rate cards, and decides who sees cost.',
+  systemPermissions: [SeePrice.name, SeeCost.name],
   objects: {
     ...exported({
       ...CUSTOMER_RIGHTS.finance,

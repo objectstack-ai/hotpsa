@@ -29,8 +29,8 @@ Give each person one of these positions after you install HotPSA:
 
 1. Install HotPSA, with its sample data if you want to look around first: three customers with contacts, a set of rate cards and a few projects.
    No sample people or hours are added, and without sample data every list starts empty.
-2. Invite your people, and give each one a position from the table above. An administrator who also holds one of the other positions needs Finance too before they
-   can enter cost or set *Sees Cost*.
+2. Invite your people, and give each one a position from the table above. An administrator without one sees no prices, cost or margin. With Finance
+   they see all three, enter cost, and set *Sees Cost*.
 3. Open a project, choose its project manager, and add the people who work on it, each with a rate card.
 4. Ask one of them to book a day and submit the week, and approve it in the Inbox.
 

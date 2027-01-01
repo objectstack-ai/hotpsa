@@ -23,6 +23,7 @@ await app.stop();
 ```
 
 - `app.owner` is the administrator: prepare data as the owner, ⛔ never do the work under test as the owner.
+- `startApp(config, { into: 'test/postgres/host.config.ts' })` installs the app into a server that runs already, as a customer does from the marketplace.
 - To show what happens when several do the same at once, send the calls of many people in one `Promise.all`. Two callers miss most races.
 - `await app.startAnother()` starts a second server on the same build and database.
 - `app.serverLog()` is what the servers printed: look there when a call fails and its answer does not say why.

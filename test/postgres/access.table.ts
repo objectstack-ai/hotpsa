@@ -24,8 +24,13 @@ export const READERS = {
   keepers: ['lead', 'finance'],
   /** What people cost and what follows from it, and who sees that. */
   finance: ['finance'],
+  /** Who sees cost is known to Finance alone. */
+  mark: ['finance'],
 } satisfies Record<string, Position[]>;
 export type Group = keyof typeof READERS;
+
+/** What the object itself asks for before it shows a field of the group. So it is closed to whoever holds no position, and to administrators. */
+export const ASKED: Partial<Record<Group, string>> = { price: 'psa.see_price', finance: 'psa.see_cost' };
 
 /** Who takes what they read out as a file. */
 export const EXPORTERS: Position[] = ['manager', 'lead', 'finance'];
@@ -116,7 +121,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
   },
 
   psa_person: {
-    fields: { everyone: ['name'], keepers: ['user', 'weekly_hours', 'active'], finance: ['sees_cost'] },
+    fields: { everyone: ['name'], keepers: ['user', 'weekly_hours', 'active'], mark: ['sees_cost'] },
     rights: {
       member: { read: 'all' },
       manager: { read: 'all' },
@@ -224,9 +229,15 @@ export const ACCESS: Record<string, ObjectAccess> = {
   },
 };
 
-/** The fields of an object that a position reads, without those of the platform. */
+const fieldsOf = (object: string, reads: (group: Group) => boolean) =>
+  Object.entries(ACCESS[object].fields).flatMap(([group, names]) => (reads(group as Group) ? names : []));
+
+/** The fields of an object that a position reads, without those of the platform. Without a position: of a record that reaches somebody all the same. */
 export const fieldsFor = (object: string, positions: Position[]) =>
-  Object.entries(ACCESS[object].fields).flatMap(([group, names]) => (READERS[group as Group].some((one) => positions.includes(one)) ? names : []));
+  fieldsOf(object, (group) => group === 'everyone' || READERS[group].some((one) => positions.includes(one)));
+
+/** The fields of an object that an administrator reads who does not hold Finance. */
+export const fieldsForAdministrator = (object: string) => fieldsOf(object, (group) => !(group in ASKED));
 
 /** Every field that the table names for an object. */
 export const allFields = (object: string) => Object.values(ACCESS[object].fields).flat();
@@ -234,4 +245,4 @@ export const allFields = (object: string) => Object.values(ACCESS[object].fields
 /** What to do about a field that nobody thought of. It is the message of every test that meets one. */
 export const unknownField = (object: string, field: string) =>
   `${object}.${field} is not in the table of who may see what. Look up who may see it in docs/phases/02/design.md, and put it into one group of ` +
-  `\`fields\` of ${object} in test/postgres/access.table.ts. When that is not \`everyone\`, close it by name in src/security/permission-sets.ts too.`;
+  `\`fields\` of ${object} in test/postgres/access.table.ts. When that is not \`everyone\`, close it by name in src/security/permission-sets.ts too, and a price or a cost also on the object, with \`requiredPermissions\`.`;
