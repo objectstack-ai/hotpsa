@@ -10,3 +10,12 @@ onlyBuiltDependencies:
 allowBuilds:
   better-sqlite3: true
   esbuild: true
+
+# Patched versions of packages that the platform brings along, the same as the platform pins for itself.
+# pnpm reads `overrides` only here, not in package.json. Delete a line once `@objectstack/*` asks for the patched version.
+overrides:
+  vitest: ~4.1.12
+  uuid@<11.1.1: ^11.1.1
+  exceljs>unzipper: ^0.12.5
+  archiver-utils>glob: ^15.0.14
+  "@objectstack/metadata>glob": ^15.0.14
