@@ -9,7 +9,8 @@ import { RateCard } from '../objects/rate_card.object.js';
 
 /**
  * Sample rows with made-up companies. Staffing and time are not seeded: both name
- * users, and a new install has none but its administrator.
+ * users, and a new install has none but its administrator. So no project has a manager
+ * yet, and none is Active.
  */
 export const customers = defineSeed(Customer, {
   mode: 'ignore',
@@ -48,14 +49,14 @@ export const projects = defineSeed(Project, {
   externalId: 'name',
   records: [
     {
-      name: 'Clinic Operations Pilot', kind: 'delivery', billing_type: 'fixed_fee', status: 'active', psa_customer: 'Northwind Health',
+      name: 'Clinic Operations Pilot', kind: 'delivery', billing_type: 'fixed_fee', status: 'draft', psa_customer: 'Northwind Health',
       description: 'Three sites in eight weeks, with a go-live review at the end.',
-      planned_start: cel`daysAgo(21)`, planned_end: cel`daysFromNow(35)`, actual_start: cel`daysAgo(19)`, planned_revenue: 120000,
+      planned_start: cel`daysFromNow(7)`, planned_end: cel`daysFromNow(63)`, planned_revenue: 120000,
     },
     {
-      name: 'Regional Hub Rollout', kind: 'delivery', billing_type: 'time_and_materials', status: 'active', psa_customer: 'Alder Logistics',
+      name: 'Regional Hub Rollout', kind: 'delivery', billing_type: 'time_and_materials', status: 'draft', psa_customer: 'Alder Logistics',
       description: 'Four regional hubs, billed monthly on approved hours.',
-      planned_start: cel`daysAgo(45)`, planned_end: cel`daysFromNow(60)`, actual_start: cel`daysAgo(44)`, planned_revenue: 260000,
+      planned_start: cel`daysFromNow(14)`, planned_end: cel`daysFromNow(119)`, planned_revenue: 260000,
     },
     {
       name: 'Metering Platform Scoping', kind: 'presales', billing_type: 'non_billable', status: 'draft', psa_customer: 'Brightwater Energy',

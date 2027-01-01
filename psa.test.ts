@@ -49,8 +49,9 @@ beforeAll(async () => {
   outsider = await person('outsider@psa.test', 'Omar Outsider', 'psa_team_member');
   customer = await insert('psa_customer', { name: 'Test Customer' }, manager.token);
   card = await insert('psa_rate_card', { name: 'Test Day Card', seniority: 'senior', unit: 'day', cost_rate: 400, bill_rate: 800 }, lead.token);
-  project = await insert('psa_project', { name: 'Test Rollout', psa_customer: customer.id, kind: 'delivery', planned_revenue: 10000 }, manager.token);
-  await insert('psa_project_member', { psa_project: project.id, person: manager.id, responsibility: 'project_manager', rate_card: card.id }, manager.token);
+  project = await insert('psa_project', { name: 'Test Rollout', psa_customer: customer.id, kind: 'delivery', billing_type: 'time_and_materials', planned_revenue: 10000 }, manager.token);
+  const [managing] = await stack.rows('psa_project_member', { psa_project: project.id });
+  await update('psa_project_member', { id: managing!.id, rate_card: card.id }, manager.token);
   await insert('psa_project_member', { psa_project: project.id, person: consultant.id, responsibility: 'consultant', rate_card: card.id }, manager.token);
   await update('psa_project', { id: project.id, status: 'active' }, manager.token);
 }, 120_000);
@@ -59,7 +60,7 @@ afterAll(async () => { await stack?.stop(); });
 
 describe('projects', () => {
   it('need a customer, unless they are internal', async () => {
-    await expect(insert('psa_project', { name: 'No customer', kind: 'delivery' }, manager.token)).rejects.toThrow();
+    await expect(insert('psa_project', { name: 'No customer', kind: 'delivery', billing_type: 'fixed_fee' }, manager.token)).rejects.toThrow(/Customer/);
     expect((await insert('psa_project', { name: 'Internal', kind: 'internal' }, manager.token)).id).toBeTruthy();
   });
 

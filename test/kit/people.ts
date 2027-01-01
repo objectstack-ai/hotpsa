@@ -21,8 +21,12 @@ export const people = async (app: RunningApp, count: number, position: string): 
 export const staffedProject = async (app: RunningApp, manager: Person, team: Person[], name: string) => {
   const card = await app.owner.create('psa_rate_card', { name: `${name} card`, seniority: 'senior', unit: 'hour', cost_rate: 50, bill_rate: 100 });
   const customer = await manager.user.create('psa_customer', { name: `${name} customer` });
-  const project = await manager.user.create('psa_project', { name, psa_customer: customer.id, kind: 'delivery', planned_revenue: 10000 });
-  await manager.user.create('psa_project_member', { psa_project: project.id, person: manager.id, responsibility: 'project_manager', rate_card: card.id });
+  const project = await manager.user.create('psa_project', {
+    name, psa_customer: customer.id, kind: 'delivery', billing_type: 'time_and_materials', project_manager: manager.id, planned_revenue: 10000,
+  });
+  // The manager is on the staffing from the start; only their rate card is missing.
+  const [{ id }] = await app.database.query<{ id: string }>(`select id from psa_project_member where psa_project = '${project.id}'`);
+  expectOk(await manager.user.call('PATCH', `/data/psa_project_member/${id}`, { rate_card: card.id }), 'give the manager a rate card');
   for (const person of team) {
     await manager.user.create('psa_project_member', { psa_project: project.id, person: person.id, responsibility: 'consultant', rate_card: card.id });
   }

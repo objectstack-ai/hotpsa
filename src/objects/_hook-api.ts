@@ -9,6 +9,7 @@ export interface HookObjectApi {
   findOne: (q: { where?: Doc; fields?: string[] }) => Promise<Doc | null>;
   insert: (doc: Doc) => Promise<unknown>;
   update: (doc: Doc & { id: string }, options: { where: Doc }) => Promise<unknown>;
+  delete: (options: { where: Doc }) => Promise<unknown>;
 }
 
 export interface HookApi {
