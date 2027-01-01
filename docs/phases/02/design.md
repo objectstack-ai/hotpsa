@@ -159,6 +159,8 @@ Finance is a new position. Cost is opened person by person: Finance ticks **sees
 30. On Monday at 9, in the company's time zone, the people who are active, on a project under way, and have not submitted everything of last week are reminded. A list *Not Submitted* shows a project manager who it is.
 31. The marks of rules 15 and 24, and on which side of 80 %, 100 % and the target a project stands, are stored, because the platform does not filter on a formula. They are worked out again when hours, estimates, expenses, cost or the contract
     change, and every night. What follows from the target stands in `psa_project_cost`.
+32. The hours of one person on one day are at most 24 over all projects, also when two windows save at once. A day after the Sunday of the current week is refused. How far back hours may go is decided by closing days (rule 7). Corrections are not limited.
+    Somebody inactive is put on no job and books no hours.
 
 ## Screens
 
@@ -177,21 +179,30 @@ project that was refused why. A row that is submitted or approved cannot be type
 **Projects** gets the column *budget used* and the marks of rule 15. **Project Margins** is a list beside it: project, manager, earned, cost so far, forecast margin, budget margin, and the marks of rule 24 and of the target. It holds the projects
 whose cost its reader sees. No number or mark of cost is copied onto the project.
 
-**Overview** is a dashboard, the first entry of the menu for project managers, delivery leads, Finance and administrators. A team member starts on My Week instead. Jack asked for it on 2027-01-01, after trying the app.
+**Two dashboards**, both called *Overview* in the menu. Each position has one of them and lands on it. A team member has none and lands on My Week.
 
-- at the top: active projects, hours booked this week, timesheets that wait for approval, and those of last week that were not submitted
-- hours of the last 12 weeks, billable and not billable; approved hours of the last 30 days by project; projects by status; projects by share of the budget used
-- the timesheets that have waited longest, and active projects that end within 30 days or are past their end
-- only for whoever sees cost: how many projects have a forecast margin below the target, and forecast margin beside budget margin by project
+| | Project Manager: the projects they manage | Delivery Lead, Finance, administrator: all projects |
+|---|---|---|
+| 1 | timesheets that wait for them, the oldest first | timesheets that wait, by approver, the oldest first. Not for Finance, who approves nothing |
+| 2 | active projects that are past their end or end within 30 days | the same |
+| 3 | people of their projects who did not submit last week | the same for everybody |
+| 4 | share of the budget hours used, by project, the highest first | the same |
+| 5 | | hours submitted and approved in each of the last 12 weeks, billable and not billable |
 
-Everybody sees their own share: a project manager the projects they manage. What a reader may not see is not there at all, neither empty nor zero. The dashboard works out no amount of its own.
+- Lists come first, also on a phone. Every item leads to something to do and opens the rows behind it. There are no charts to look at only, so no projects by status and no largest projects.
+- **Draft hours count nowhere here**, and a manager does not read the drafts of others. Weeks run from Monday to Sunday.
+- **Not submitted** is the list of rule 30: somebody who booked nothing has no timesheet and still counts. The number comes from that list and is not worked out a second time.
+- **Billable** is an hour when the project's billing type, the job and the entry all say so.
+- **Budget** means budget hours, never money: a share of money beside the contract value would give the cost away. A project without budget hours shows nothing, not 0 %.
+- **No cost and no margin**, for nobody. To somebody without *sees cost* the platform would show *0 projects below the target*, which is wrong and sounds good. Margin stands in *Project Margins*.
 
 **The name in the app** is *Projects & Time*, because employees do not know the word PSA. HotPSA is the name of the product and stands on the marketplace. All positions begin with *Project*, so that
-an administrator with several apps can tell them apart: the Delivery Lead of this design is shown as *Project Director*, and Finance as *Project Finance*.
+an administrator with several apps can tell them apart: the Delivery Lead of this design is shown as *Project Director*, and Finance as *Project Accountant*. *Project Finance* would be read as the financing of large works.
 
 **Colours:** each family of objects has one in the menu and on its records: projects teal, people purple, time orange, customers blue, money green. Red is kept for alerts.
 
-**Sample data** shows a company at work: people, staffing and weeks of hours counted back from the day of the installation, with timesheets in each state.
+**Sample data** shows a company at work: people, staffing and weeks of hours counted back from the day of the installation, with timesheets in each state. No demo job has only one person on it, since its cost would give away what that
+person costs.
 
 **Import** from spreadsheets: customers, people, cost of people (Finance), rate cards, projects, jobs on projects, people on projects. A second import of the same file changes nothing.
 
