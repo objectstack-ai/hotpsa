@@ -59,6 +59,6 @@ export const RemindForWeekAction: Action = {
       ${checkWeekScript('monday').source}`,
     timeoutMs: 30_000,
   },
-  successMessage: '{{ result.asked }} people were asked.',
+  successMessage: 'People asked: {{ result.asked }}.',
   refreshAfter: true,
 };

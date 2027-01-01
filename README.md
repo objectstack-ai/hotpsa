@@ -17,6 +17,8 @@ app is called *Projects & Time*.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
 - **Time**: book hours by project and day; the week's timesheet is created for you. The project manager approves it in
   the Inbox, and only approved time counts toward the project. Nobody approves their own.
+- **Reminder**: on Monday at 9 in the company's time zone, whoever has not submitted the hours of last week gets a message, once. *Not Submitted*
+  shows them to their project manager. Who did not work that week says so with *Nothing to Book*.
 
 | Position | Can |
 | --- | --- |

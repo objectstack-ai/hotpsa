@@ -88,6 +88,8 @@ export interface ObjectAccess {
 }
 
 const MONDAYS = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2027, 0, 4 + 7 * week)).toISOString().slice(0, 10));
+/** Weeks that are over, for what can only be said of those. */
+const PAST_MONDAYS = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2025, 0, 6 + 7 * week)).toISOString().slice(0, 10));
 const sunday = (monday: string) => new Date(Date.parse(monday) + 6 * 86_400_000).toISOString().slice(0, 10);
 
 export const ACCESS: Record<string, ObjectAccess> = {
@@ -226,6 +228,26 @@ export const ACCESS: Record<string, ObjectAccess> = {
     record: ({ id, project, person }) => id(`select id from psa_time_entry where psa_project = '${project}' and owner_id = '${person.id}'`),
     values: async ({ project }) => ({ psa_project: project, entry_date: MONDAYS.shift(), hours: 1 }),
     change: { notes: 'Changed' },
+  },
+
+  psa_person_week: {
+    fields: {
+      everyone: [
+        'name', 'person', 'week_start', 'not_submitted', 'all_submitted', 'nothing_to_book', 'nothing_set_by', 'missing_in_people', 'checked_at',
+        'reminded_at', 'managers',
+      ],
+    },
+    rights: {
+      member: { read: 'own', create: true, edit: 'own' },
+      manager: { read: 'project', create: true, edit: 'project' },
+      lead: { read: 'all', create: true, edit: 'all' },
+      // Reads those of the others. Their own week is theirs, as it is everybody's.
+      finance: { read: 'all', create: true, edit: 'own' },
+    },
+    record: async ({ person }) => (await person.user.create('psa_person_week', { person: person.id, week_start: '2026-02-02', nothing_to_book: true })).id,
+    // Of whoever saves it: nobody is named.
+    values: async () => ({ week_start: PAST_MONDAYS.shift(), nothing_to_book: true }),
+    change: { nothing_to_book: false },
   },
 };
 

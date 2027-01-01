@@ -230,10 +230,29 @@ describe('nothing to book', () => {
   });
 });
 
+describe('the schedule', () => {
+  test('is armed for every quarter of an hour in which it can be Monday somewhere', async () => {
+    const jobs = await app.database.query<Row>(`select * from sys_job where name = 'psa_timesheet_reminder'`);
+    expect(jobs).toEqual([expect.objectContaining({ active: true, schedule_type: 'cron', schedule_expression: '*/15 * * * 0-2', timezone: 'UTC' })]);
+  });
+});
+
 describe('several things at once', () => {
+  test('two servers that ask in the same moment remind everybody once', async () => {
+    const team = await Promise.all(Array.from({ length: 4 }, () => member()));
+    await staffedProject(app, manager, team, 'Two servers');
+    const second = await app.startAnother();
+    const answers = await Promise.all([ask(app.owner), ask(app.owner.at(second)), ask(app.owner), ask(app.owner.at(second))]);
+    for (const answer of answers) expectOk(answer, 'ask');
+    await expect.poll(async () => (await Promise.all(team.map(noticesOf))).map((one) => one.length), { timeout: 30_000 }).toEqual([1, 1, 1, 1]);
+    await new Promise((done) => setTimeout(done, 3_000));
+    expect((await Promise.all(team.map(noticesOf))).map((one) => one.length)).toEqual([1, 1, 1, 1]);
+    await app.kill(second);
+  });
+
   test('timesheets of one week that are submitted in the same moment leave nobody on the list', async () => {
     const team = await Promise.all(Array.from({ length: 5 }, () => member()));
-    const projects = [];
+    const projects: string[] = [];
     for (const name of ['One', 'Two', 'Three']) projects.push((await staffedProject(app, manager, team, name)).id);
     for (const person of team) for (const project of projects) expectOk(await book(person, project), 'book');
     expectOk(await ask(app.owner), 'ask');
