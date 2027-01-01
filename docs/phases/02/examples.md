@@ -2,7 +2,7 @@
 
 Expected numbers, worked out by hand from the rules in [`design.md`](design.md). A session that did not write them works them out again **from the questions alone** before any code is written.
 
-Unless an example says otherwise: an hour of everybody costs 80.00, every job is billable at 150.00 an hour, a fixed fee is 60,000.00 with a budget of 400 hours, there are no expenses, and the project is Active. The first eight are those of the
+Unless an example says otherwise: an hour of everybody costs 80.00, every job is billable at 150.00 an hour, a fixed fee is 60,000.00 with a budget of 400 hours, there are no expenses, and the project is Active. Every job has budget hours or an estimate that was entered; what is *left* in a question is such an estimate. The first eight are those of the
 product design.
 
 ## Questions
@@ -37,6 +37,10 @@ product design.
     now? And when it is made billable again?
 26. Ana's week from Monday 29 March to Sunday 4 April 2027 is a draft with 8 hours on Tuesday and 8 on Thursday. Finance closes time through 31 March. May she change Tuesday? Thursday? Submit the week? May it be approved? And sent back after that?
 27. Pat has *sees cost*, manages project A and is a consultant on project B. Lea is a delivery lead without it. What do they see of the contract, and of the cost, of A and of B? Pat hands A over to Ben, who does not have it, and is not on its team. And now?
+28. Fixed fee with one job that has no budget hours and no estimate. 10 hours are approved. Earned, cost so far, forecast, budget margin? Then the project manager enters 390 hours left. And now? What does the same job show before the estimate on time and
+    materials?
+29. Time and materials. The rate of the consultant was typed as 15.00. Of their hours 10 are approved, 10 submitted and 10 a draft. The project manager runs *Correct Rate* from 15.00 to 150.00. What is the price of each? The submitted week is rejected, and
+    *Correct Rate* run again in the same way: and now? Later the rate is raised to 160.00 while 5 more hours, booked before, are still a draft. What is their price?
 
 ## Answers
 
@@ -60,6 +64,9 @@ product design.
 | 23 | 72,000.00 | 38,400.00 | 33,600.00 (46.7 %) | 72,000.00 | 38,400.00 | 33,600.00 (46.7 %) |
 | 24, before | 60,000.00 | 26,000.00 | not shown | 60,000.00 | 29,000.00 | 31,000.00 (51.7 %) |
 | 24, completed | 60,000.00 | 26,000.00 | not shown | 60,000.00 | 26,000.00 | 34,000.00 (56.7 %) |
+| 28, no estimate | empty | 800.00 | not shown | empty | empty | empty |
+| 28, 390 left | 1,500.00 | 800.00 | not shown | 60,000.00 | 32,000.00 | 28,000.00 (46.7 %) |
+| 28, time and materials | 1,500.00 | 800.00 | 700.00 (46.7 %) | empty | empty | empty |
 
 4\. 24 hours are over; they cost 1,920.00.
 
@@ -88,3 +95,7 @@ product design.
 26\. Tuesday no, Thursday yes. She may submit it and it may be approved. It may not be sent back, because Tuesday is closed.
 
 27\. Pat: contract and cost of A; the contract of B and not its cost. Lea: the contract of both, the cost of neither. Afterwards Pat sees nothing of A, and Ben sees its contract and not its cost.
+
+28\. *Estimate missing* stands on the job and on the project until the 390 hours are entered. The budget margin is empty before and after, because the job has no budget hours.
+
+29\. 15.00 for the approved and the submitted hours, 150.00 for the draft. After the rejection and the second correction the 10 rejected hours have 150.00 as well; the approved ones stay at 15.00 until they are sent back. The 5 hours keep 150.00.
