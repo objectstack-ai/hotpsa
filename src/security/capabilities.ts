@@ -26,3 +26,10 @@ export const SeeProjectCost = defineCapability({
   description: 'Needed to see the cost and the margin of a project, beside a permission set that opens those fields. The positions Project Manager, Project Director and Project Accountant give both. Except for a project accountant, a person also needs Sees Cost, and a project manager sees only the projects that they manage.',
   scope: 'org',
 });
+/** Asked for by the actions that close time and open it again. An administrator holds it with the position too, and not by being one. */
+export const CloseTime = defineCapability({
+  name: 'psa.close_time',
+  label: 'Close Time',
+  description: 'Needed to close time through a day, and to open it again. The position Project Accountant gives it.',
+  scope: 'org',
+});

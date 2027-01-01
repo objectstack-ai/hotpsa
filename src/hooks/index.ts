@@ -7,9 +7,18 @@ import projectStaffingHooks from '../objects/project_staffing.hook.js';
 import timeEntryTurns from '../objects/time_entry_turn.hook.js';
 import timeEntryTimesheet from '../objects/time_entry_timesheet.hook.js';
 import timeEntryCosting from '../objects/time_entry_costing.hook.js';
+import settingsKeep from '../objects/settings_keep.hook.js';
+import closedDayHooks from '../objects/time_entry_closed_day.hook.js';
 import timesheetHooks from '../objects/timesheet.hook.js';
 import timesheetApprover from '../objects/timesheet_approver.hook.js';
+import timesheetSendBack from '../objects/timesheet_send_back.hook.js';
 import timesheetTurn from '../objects/timesheet_turn.hook.js';
 import timesheetSubmit from '../objects/timesheet_submit.hook.js';
+import personWeekState from '../objects/person_week.hook.js';
+import personPeopleWeek from '../objects/person_people_week.hook.js';
+import timeEntryWeek from '../objects/time_entry_week.hook.js';
+import timesheetWeek from '../objects/timesheet_week.hook.js';
 
-export const allHooks = [...personHooks, ...projectMemberHooks, ...projectStaffingHooks, projectOwner, ...projectCostHooks, ...timeEntryTurns, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover];
+const weekHooks = [personWeekState, personPeopleWeek, timeEntryWeek, timesheetWeek];
+
+export const allHooks = [...personHooks, ...projectMemberHooks, ...projectStaffingHooks, projectOwner, ...projectCostHooks, ...timeEntryTurns, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover, timesheetSendBack, ...closedDayHooks, settingsKeep, ...weekHooks];

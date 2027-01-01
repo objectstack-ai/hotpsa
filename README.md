@@ -18,11 +18,14 @@ app is called *Projects & Time*.
   the margin of the projects they manage, and a project director those of every project.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
 - **Time**: book hours by project and day; the week's timesheet is created for you. The project manager approves it in
-  the Inbox, and only approved time counts toward the project. Nobody approves their own.
+  the Inbox, and only approved time counts toward the project. Nobody approves their own. An approved timesheet can be sent back to its person, with a reason.
+- **Closed time**: a project accountant closes time through a day. Up to it nobody adds, changes, moves or deletes hours, and no timesheet with hours there is sent back. What waits can still be approved.
+- **Reminder**: on Monday at 9 in the company's time zone, whoever has not submitted the hours of last week gets a message, once. *Not Submitted*
+  shows them to their project manager. Who did not work that week says so with *Nothing to Book*.
 
 | Position | Can |
 | --- | --- |
-| Project Accountant | read every project and timesheet with cost and margin, keep the people and the rate cards, decide who sees cost |
+| Project Accountant | read every project and timesheet with cost and margin, keep the people and the rate cards, close time, decide who sees cost |
 | Project Director | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards; cost and margin only with *Sees Cost* |
 | Project Manager | open and staff projects, approve their team's time, see prices; cost and margin only of the projects they manage, and only with *Sees Cost* |
 | Project Team Member | read the projects they are staffed on and book their own time, without prices, cost or margin |
@@ -30,7 +33,7 @@ app is called *Projects & Time*.
 ## Not here yet
 
 Budgets, tasks and project plans, project expenses, a to-bill list, dashboards, languages other than English, and a
-connection to HotCRM. Gross margin is the contract value less the cost so far, so it reads too high until a project ends. When a user is renamed, their staffing rows show the old name until each row is saved again.
+connection to HotCRM. Gross margin is the contract value less the cost so far, so it reads too high until a project ends. When a user is renamed, their staffing rows and their weeks show the old name until each is saved again.
 
 ## Run it
 

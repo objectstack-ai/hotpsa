@@ -15,6 +15,8 @@ After you install it, HotPSA appears in the list of apps as *Projects & Time*.
 - **People**: who works for you, and their hours a week.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
 - **Time**: people book hours by project and day, and submit their week. The project manager approves it. Only approved time counts, and nobody approves their own.
+  Who may approve a timesheet can also send it back after that, with a reason.
+- **Closed time**: once a month is reported, close time through its last day. Nobody adds, changes or deletes hours up to it any more.
 
 ## Who sees what
 
@@ -22,7 +24,7 @@ Give each person one of these positions after you install HotPSA:
 
 | Position | Can |
 | --- | --- |
-| Project Accountant | read every project and timesheet, see cost and margin, keep the people and the rate cards, and decide who else sees cost |
+| Project Accountant | read every project and timesheet, see cost and margin, keep the people and the rate cards, close time, and decide who else sees cost |
 | Project Director | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards; cost and margin only with *Sees Cost* |
 | Project Manager | open and staff projects, approve their team's time, see prices; cost and margin only of the projects they manage, and only with *Sees Cost* |
 | Project Team Member | read the projects they are staffed on and book their own time; prices, cost and margin stay hidden |

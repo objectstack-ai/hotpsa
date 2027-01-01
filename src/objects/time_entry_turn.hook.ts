@@ -9,7 +9,7 @@ import type { HookApi } from './_hook-api.js';
  *
  * ⛔ Everybody holds staffing rows first, then timesheets, then projects, and of several the smaller id first,
  * so that no two wait for each other: these, `time_entry_costing.hook.ts`, `timesheet_turn.hook.ts` and
- * `timesheet_approver.hook.ts`. The totals of a timesheet write in the same order. Only the platform holds a
+ * `timesheet_approver.hook.ts`. The user row of a person comes last of all (`person_week.hook.ts`). The totals of a timesheet write in the same order. Only the platform holds a
  * project first, while it deletes it: a booking in that moment can be refused, with the request to send it again.
  */
 

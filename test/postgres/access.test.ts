@@ -63,6 +63,8 @@ beforeAll(async () => {
   expectOk(await manager.user.call('PATCH', `/data/psa_project/${quartz.project}`, { planned_revenue: 12000 }), 'another price');
   expectOk(await finance.user.call('PATCH', `/data/psa_rate_card/${records.psa_rate_card.member}`, { cost_rate: 51, bill_rate: 101 }), 'another rate');
   expectOk(await finance.user.call('PATCH', `/data/psa_person/${records.psa_person.member}`, { sees_cost: false }), 'no longer sees cost');
+  // The settings come with the app, which writes no history.
+  expectOk(await finance.user.call('PATCH', `/data/psa_settings/${records.psa_settings.member}`, { estimate_old_after: 20 }), 'another setting');
 });
 afterAll(() => app?.stop());
 
@@ -303,6 +305,8 @@ describe('somebody with several rights reads what any of them opens', () => {
     await alsoHolds({ user, id }, 'member');
     await readsWithoutMoney(user);
     expect(await setsCost()).toBe(403);
+    await alsoHolds({ user, id }, 'manager');
+    for (const object of NAMES) expectOk(await user.call('GET', `/data/${object}/${records[object].member}`), `${object} as a manager too`);
     await alsoHolds({ user, id }, 'finance');
     await readsAs(user, ['finance']);
     expect(await setsCost()).toBe(200);

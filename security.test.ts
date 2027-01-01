@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import config from './objectstack.config.js';
-import { ACCESS, allFields, ASKED, COLLABORATION, CONDITIONS, EXPORTERS, fieldsFor, POSITIONS, READERS, TOTALS_ALONE, unknownField, type Group, type Position } from './test/postgres/access.table';
+import { ACCESS, ACTS, allFields, ASKED, COLLABORATION, EXPORTERS, fieldsFor, POSITIONS, READERS, TOTALS_ALONE, unknownField, type Group, type Position } from './test/postgres/access.table';
 
 /**
  * What `src/security` declares, compared with the table of who may see what. It runs in a second and says what is missing. That the running app
@@ -32,9 +32,9 @@ describe('the table of who may see what', () => {
     }
   });
 
-  it('has a capability of the app, with its name for the administrator, behind each that a field asks for', () => {
+  it('has a capability of the app, with its name for the administrator, behind each that a field or an action asks for', () => {
     const declared = (config.capabilities ?? []) as { name: string; label?: string; description?: string }[];
-    expect(declared.map(({ name }) => name).sort(), 'the capabilities in objectstack.config.ts').toEqual(Object.values(ASKED).sort());
+    expect(declared.map(({ name }) => name).sort(), 'the capabilities in objectstack.config.ts').toEqual([...Object.values(ASKED), ...Object.keys(ACTS)].sort());
     for (const { name, label, description } of declared) expect(label && description, `label and description of ${name}`).toBeTruthy();
   });
 
@@ -78,10 +78,12 @@ describe.each(positions)('the permission set of %s', (position) => {
     expect(more, `${set.name} opens objects that test/postgres/access.table.ts does not name; they may hold cost, see COLLABORATION there`).toEqual([]);
     for (const [name, rights] of Object.entries(COLLABORATION)) expect(set.objects[name], `${set.name} on ${name}`).toEqual({ ...NOTHING, ...rights });
     const { name, label, description, objects, fields, systemPermissions = [], rowLevelSecurity = [], ...rest } = set as Bits;
+    const only = Object.entries(ACCESS).flatMap(([object, { rights }]) => (rights[position].only ?? []).map((one) => ({ object, enabled: true, ...one })));
+    expect(rowLevelSecurity.map(({ name: _, label: __, ...policy }: Bits) => policy), `rowLevelSecurity of ${name}`).toEqual(only);
     expect(rest, `what else ${name} gives`).toEqual({ isDefault: false });
-    expect(rowLevelSecurity.map((rule: Bits) => `${rule.object} ${rule.operation} ${rule.using}`), `rowLevelSecurity of ${name}`).toEqual(CONDITIONS[position]);
     const sees = Object.entries(ASKED).filter(([group]) => (READERS[group as Group] as Position[]).includes(position)).map(([, asked]) => asked);
-    expect([...systemPermissions].sort(), `systemPermissions of ${name}`).toEqual(sees.sort());
+    const does = Object.keys(ACTS).filter((asked) => ACTS[asked].includes(position));
+    expect([...systemPermissions].sort(), `systemPermissions of ${name}`).toEqual([...sees, ...does].sort());
   });
 
   it('says for every field that is not for everybody whether it opens it', () => {

@@ -31,6 +31,26 @@ test('a week that is filled in all at once lands on one timesheet', async () => 
   expect(sheets.map((sheet) => [sheet.owner_id, Number(sheet.total_hours)]).sort()).toEqual(team.map((person) => [person.id, 40]).sort());
 });
 
+test('hours that are moved into a new week all at once land on one timesheet there', async () => {
+  const project = await staffedProject(app, manager, team, 'Into a new week');
+  const [from, to] = [['2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05'], ['2026-03-09', '2026-03-10', '2026-03-11', '2026-03-12']];
+  // Each person moves the lines of their week in the same moment, one right after the other, and nobody has a timesheet for the next week yet.
+  const lines: { person: Person; id: string; day: string }[] = [];
+  for (const person of team) {
+    for (const [at, day] of from.entries()) {
+      const { data } = expectOk(await book(person, project.id, day, 2), 'book');
+      lines.push({ person, id: (data.record ?? data).id, day: to[at] });
+    }
+  }
+  const answers = await Promise.all(lines.map(({ person, id, day }) => person.user.call('PATCH', `/data/psa_time_entry/${id}`, { entry_date: day })));
+  expect(answers.filter((answer) => !answer.ok).map((answer) => `${answer.status} ${answer.code} ${answer.message}`)).toEqual([]);
+  const sheets = await app.database.query<{ owner_id: string; week: string; total_hours: string }>(
+    `select owner_id, period_start::text as week, total_hours from psa_timesheet where psa_project = '${project.id}'`,
+  );
+  const expected = team.flatMap(({ id }) => [[id, '2026-03-02', 0], [id, '2026-03-09', 8]]);
+  expect(sheets.map((sheet) => [sheet.owner_id, sheet.week, Number(sheet.total_hours)]).sort()).toEqual(expected.sort());
+});
+
 test('a timesheet made by hand in the same moment as a booking is not a second one', async () => {
   const project = await staffedProject(app, manager, team, 'By hand');
   const week = { psa_project: project.id, period_start: '2026-03-02', period_end: '2026-03-08' };

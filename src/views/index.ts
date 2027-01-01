@@ -7,3 +7,5 @@ export { ProjectMemberViews } from './project_member.view.js';
 export { RateCardViews } from './rate_card.view.js';
 export { TimesheetViews } from './timesheet.view.js';
 export { TimeEntryViews } from './time_entry.view.js';
+export { PersonWeekViews } from './person_week.view.js';
+export { SettingsViews } from './settings.view.js';

@@ -1,14 +1,15 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { FULL, READ } from './_levels.js';
-import { SeePeopleCost, SeePrice, SeeProjectCost } from './capabilities.js';
+import { CloseTime, SeePeopleCost, SeePrice, SeeProjectCost } from './capabilities.js';
 import { CUSTOMER_RIGHTS } from './customers.rights.js';
 import { PEOPLE_RIGHTS } from './people.rights.js';
 import { PROJECT_COST_ACCESS } from './project_cost.access.js';
 import { PROJECT_COST_RIGHTS } from './project_cost.rights.js';
 import { PROJECT_RIGHTS } from './projects.rights.js';
 import { RATE_RIGHTS } from './rates.rights.js';
-import { TIME_RIGHTS } from './time.rights.js';
+import { SETTINGS_RIGHTS } from './settings.rights.js';
+import { TIME_POLICIES, TIME_RIGHTS } from './time.rights.js';
 
 /**
  * Who may do what. Four sets, each handed out by the position of the same area in `src/positions`.
@@ -75,6 +76,7 @@ export const ProjectMemberSet = {
     ...PROJECT_RIGHTS.member,
     ...PROJECT_COST_RIGHTS.member,
     ...RATE_RIGHTS.member,
+    ...SETTINGS_RIGHTS.member,
     ...TIME_RIGHTS.member,
     ...COLLABORATION,
   },
@@ -93,11 +95,12 @@ export const ProjectManagerSet = {
       ...PROJECT_RIGHTS.manager,
       ...PROJECT_COST_RIGHTS.manager,
       ...RATE_RIGHTS.manager,
+      ...SETTINGS_RIGHTS.manager,
       ...TIME_RIGHTS.manager,
     }),
     ...COLLABORATION,
   },
-  rowLevelSecurity: PROJECT_COST_ACCESS.manager,
+  rowLevelSecurity: [...PROJECT_COST_ACCESS.manager, ...TIME_POLICIES.manager],
   fields: { ...open(MONEY_FIELDS.bill, MONEY_FIELDS.project_cost), ...TOTAL_ALONE, ...closed(MONEY_FIELDS.cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost) },
 };
 
@@ -113,19 +116,20 @@ export const DeliveryLeadSet = {
       ...PROJECT_RIGHTS.lead,
       ...PROJECT_COST_RIGHTS.lead,
       ...RATE_RIGHTS.lead,
+      ...SETTINGS_RIGHTS.lead,
       ...TIME_RIGHTS.lead,
     }),
     ...COLLABORATION,
   },
-  rowLevelSecurity: PROJECT_COST_ACCESS.lead,
+  rowLevelSecurity: [...PROJECT_COST_ACCESS.lead, ...TIME_POLICIES.lead],
   fields: { ...open(MONEY_FIELDS.bill, MONEY_FIELDS.project_cost, PERSON_FIELDS.kept), ...TOTAL_ALONE, ...closed(MONEY_FIELDS.cost, PERSON_FIELDS.sees_cost) },
 };
 
 export const FinanceSet = {
   name: 'psa_finance',
   label: 'Project Accountant',
-  description: 'Reads every project and timesheet with its prices, cost and margin, keeps the people and the rate cards, and decides who sees cost.',
-  systemPermissions: [SeePrice.name, SeePeopleCost.name, SeeProjectCost.name],
+  description: 'Reads every project and timesheet with its prices, cost and margin, keeps the people and the rate cards, closes time, and decides who sees cost.',
+  systemPermissions: [SeePrice.name, SeePeopleCost.name, SeeProjectCost.name, CloseTime.name],
   objects: {
     ...exported({
       ...CUSTOMER_RIGHTS.finance,
@@ -133,10 +137,11 @@ export const FinanceSet = {
       ...PROJECT_RIGHTS.finance,
       ...PROJECT_COST_RIGHTS.finance,
       ...RATE_RIGHTS.finance,
+      ...SETTINGS_RIGHTS.finance,
       ...TIME_RIGHTS.finance,
     }),
     ...COLLABORATION,
   },
-  rowLevelSecurity: PROJECT_COST_ACCESS.finance,
+  rowLevelSecurity: [...PROJECT_COST_ACCESS.finance, ...TIME_POLICIES.finance],
   fields: open(MONEY_FIELDS.bill, MONEY_FIELDS.cost, MONEY_FIELDS.project_cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost),
 };

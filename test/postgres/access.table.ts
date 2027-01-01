@@ -34,19 +34,11 @@ export type Group = keyof typeof READERS;
 /** What the object itself asks for before it shows a field of the group. So it is closed to whoever holds no position that opens it, administrators too. */
 export const ASKED: Partial<Record<Group, string>> = { price: 'psa.see_price', finance: 'psa.see_people_cost', project_cost: 'psa.see_project_cost' };
 
-/**
- * What else has to be true of a record that is shared with a position, asked anew on each read: that the person is among the people, active and
- * marked with *Sees Cost*, and for a project manager that they manage the project now.
- */
-export const CONDITIONS: Record<Position, string[]> = {
-  member: [],
-  manager: ['psa_project_cost select project_manager == current_user.id && organization_id in current_user.psa_cost_readers'],
-  lead: ['psa_project_cost select organization_id in current_user.psa_cost_readers'],
-  finance: ['psa_project_cost select 1 == 1'],
-};
-
 /** Sums over fields that are closed to whoever reads the sum, and for whom that is meant so. */
 export const TOTALS_ALONE: Record<string, Position[]> = { 'psa_project_cost.actual_labor_cost': ['manager', 'lead'] };
+
+/** What an action asks for, and who holds it. No field asks for one of these. */
+export const ACTS: Record<string, Position[]> = { 'psa.close_time': ['finance'] };
 
 /** Who takes what they read out as a file. */
 export const EXPORTERS: Position[] = ['manager', 'lead', 'finance'];
@@ -78,6 +70,11 @@ export interface Rights {
   delete?: true;
   /** What `src/security` says beside that, where the records that the object shares are not enough. */
   also?: { allowTransfer?: true; viewAllRecords?: boolean; modifyAllRecords?: true; readScope?: string; writeScope?: string };
+  /**
+   * Policies of the set. They leave fewer records than `also` opens, and those of one set narrow the other sets of the same person. So a set that
+   * opens everything says `true`. `positions`: for whom it is.
+   */
+  only?: { operation: string; using: string; positions?: string[] }[];
 }
 
 /** Somebody who works on a project that somebody manages. */
@@ -105,6 +102,8 @@ export interface ObjectAccess {
 }
 
 const MONDAYS = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2027, 0, 4 + 7 * week)).toISOString().slice(0, 10));
+/** Weeks that are over, for what can only be said of those. */
+const PAST_MONDAYS = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2025, 0, 6 + 7 * week)).toISOString().slice(0, 10));
 const sunday = (monday: string) => new Date(Date.parse(monday) + 6 * 86_400_000).toISOString().slice(0, 10);
 
 export const ACCESS: Record<string, ObjectAccess> = {
@@ -174,12 +173,19 @@ export const ACCESS: Record<string, ObjectAccess> = {
       everyone: ['name', 'psa_project', 'project_manager'],
       project_cost: ['actual_labor_cost', 'gross_margin', 'gross_margin_percent'],
     },
-    // Of people who are marked with *Sees Cost*. What becomes of the others is in `project-cost.test.ts`.
+    // Of people who are marked with *Sees Cost*. What becomes of the others is in `project-cost.test.ts`. Asked anew on each read: that the person
+    // is among the people, active and marked, and for a project manager that they manage the project now.
     rights: {
       member: { read: 'none' },
-      manager: { read: 'project' },
-      lead: { read: 'all', also: { viewAllRecords: false, readScope: 'own' } },
-      finance: { read: 'all' },
+      manager: {
+        read: 'project',
+        only: [{ operation: 'select', using: 'project_manager == current_user.id && organization_id in current_user.psa_cost_readers' }],
+      },
+      lead: {
+        read: 'all', also: { viewAllRecords: false, readScope: 'own' },
+        only: [{ operation: 'select', using: 'organization_id in current_user.psa_cost_readers' }],
+      },
+      finance: { read: 'all', only: [{ operation: 'select', using: '1 == 1' }] },
     },
     record: ({ id, project }) => id(`select id from psa_project_cost where psa_project = '${project}'`),
     values: async ({ project }) => ({ psa_project: project }),
@@ -218,9 +224,23 @@ export const ACCESS: Record<string, ObjectAccess> = {
     change: { effective_to: '2030-12-31' },
   },
 
+  // One row, which comes with the app. Its day is read-only for everybody: who may close time is in `closed-time.test.ts`.
+  psa_settings: {
+    fields: { everyone: ['name', 'closed_through', 'estimate_old_after'] },
+    rights: {
+      member: { read: 'all' },
+      manager: { read: 'all' },
+      lead: { read: 'all' },
+      finance: { read: 'all', edit: 'all' },
+    },
+    record: ({ id }) => id('select id from psa_settings'),
+    values: async () => ({ name: 'Another row' }),
+    change: { estimate_old_after: 21 },
+  },
+
   psa_timesheet: {
     fields: {
-      everyone: ['name', 'psa_project', 'period_start', 'period_end', 'status', 'approver', 'entered_by', 'total_hours', 'billable_hours', 'notes'],
+      everyone: ['name', 'psa_project', 'period_start', 'period_end', 'status', 'approver', 'entered_by', 'sent_back_reason', 'total_hours', 'billable_hours', 'notes'],
       price: ['total_bill_amount'],
       finance: ['total_cost', 'project_cost'],
     },
@@ -259,6 +279,34 @@ export const ACCESS: Record<string, ObjectAccess> = {
     record: ({ id, project, person }) => id(`select id from psa_time_entry where psa_project = '${project}' and owner_id = '${person.id}'`),
     values: async ({ project }) => ({ psa_project: project, entry_date: MONDAYS.shift(), hours: 1 }),
     change: { notes: 'Changed' },
+  },
+
+  psa_person_week: {
+    fields: {
+      everyone: [
+        'name', 'person', 'week_start', 'not_submitted', 'all_submitted', 'nothing_to_book', 'nothing_set_by', 'missing_in_people', 'checked_at',
+        'reminded_at',
+      ],
+    },
+    rights: {
+      member: { read: 'own', create: true, edit: 'own' },
+      manager: {
+        read: 'project', create: true, edit: 'project',
+        also: { readScope: 'org', writeScope: 'org' },
+        only: [
+          { operation: 'all', using: 'person == current_user.id' },
+          { operation: 'all', using: 'person in current_user.psa_my_team_ids' },
+          { operation: 'all', using: 'true', positions: ['platform_admin'] },
+        ],
+      },
+      lead: { read: 'all', create: true, edit: 'all', also: { writeScope: 'org' }, only: [{ operation: 'all', using: 'true' }] },
+      // Reads those of the others. Their own week is theirs, as it is everybody's.
+      finance: { read: 'all', create: true, edit: 'own', only: [{ operation: 'select', using: 'true' }] },
+    },
+    record: async ({ person }) => (await person.user.create('psa_person_week', { person: person.id, week_start: '2026-02-02', nothing_to_book: true })).id,
+    // Of whoever saves it: nobody is named.
+    values: async () => ({ week_start: PAST_MONDAYS.shift(), nothing_to_book: true }),
+    change: { nothing_to_book: false },
   },
 };
 
