@@ -19,7 +19,7 @@ one rate card holds both cost and price, so people of one grade share one cost. 
 
 Phase 0 is done: `main` requires the four checks since 2027-01-01, and the repository is registered with the fleet.
 
-Phase 1 was built before this way of working was in place. It has business tests, and has had no independent review or acceptance yet: both are owed.
+Phase 1 was built before this way of working was in place. It has business tests and an [acceptance](phases/01/acceptance.md), which found one fault in the numbers (#47). An independent review of its code is still owed.
 
 The invoice itself, its number, tax and payment stay in the customer's accounting software. A connection to one comes once pilot customers have said which.
 
