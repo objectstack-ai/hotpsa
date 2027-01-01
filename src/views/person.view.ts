@@ -19,7 +19,7 @@ export const PersonViews = defineView({
     pagination: { pageSize: 50 },
     emptyState: {
       title: 'Nobody here yet',
-      message: 'A delivery lead or Finance adds each person with the account they sign in with.',
+      message: 'A project director or a project accountant adds each person with the account they sign in with.',
     },
   },
 });

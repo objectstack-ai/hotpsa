@@ -60,7 +60,7 @@ export const RateCard = ObjectSchema.create({
       group: 'rates',
       required: true,
       options: RATE_CARD_UNIT_OPTIONS.map((o) => (o.value === 'hour' ? { ...o, default: true } : o)),
-      description: 'A day rate is counted as eight hours. To enter both rates of a new card you need the position Finance.',
+      description: 'A day rate is counted as eight hours. To enter both rates of a new card you need the position Project Accountant.',
     }),
 
     cost_rate: Field.currency({

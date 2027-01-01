@@ -2,7 +2,8 @@
 
 Run client projects in one place: who works on them, the hours they book, and the margin that results.
 HotPSA is made for small and mid-size IT services and consulting firms. It is professional services automation
-(PSA) built on [ObjectStack](https://objectstack.ai), and it runs on its own, with no CRM needed.
+(PSA) built on [ObjectStack](https://objectstack.ai), and it runs on its own, with no CRM needed. After you sign in, the
+app is called *Projects & Time*.
 
 > Early version (0.1.0).
 
@@ -12,15 +13,15 @@ HotPSA is made for small and mid-size IT services and consulting firms. It is pr
 - **Projects**: presales, delivery or internal, from Draft to Closed, with contract value, labor cost and gross margin.
 - **Staffing**: who works on a project, in what responsibility, at which rate card. The project manager is chosen on the
   project, which puts them on the staffing; a project cannot be Active without one.
-- **People**: who works here, their hours a week, and a mark that only Finance sets: who is to see cost and margin. Nothing reads the mark yet.
+- **People**: who works here, their hours a week, and a mark that only a project accountant sets: who is to see cost and margin. Nothing reads the mark yet.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
 - **Time**: book hours by project and day; the week's timesheet is created for you. The project manager approves it in
   the Inbox, and only approved time counts toward the project. Nobody approves their own.
 
 | Position | Can |
 | --- | --- |
-| Finance | read every project and timesheet with cost and margin, keep the people and the rate cards, decide who sees cost |
-| Delivery Lead | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards, without cost or margin |
+| Project Accountant | read every project and timesheet with cost and margin, keep the people and the rate cards, decide who sees cost |
+| Project Director | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards, without cost or margin |
 | Project Manager | open and staff projects, approve their team's time, see prices, without cost or margin |
 | Project Team Member | read the projects they are staffed on and book their own time, without prices, cost or margin |
 
@@ -37,7 +38,7 @@ pnpm dev
 ```
 
 Open `http://localhost:3000/_console/` and sign in as `admin@objectos.ai` / `admin123`, the development administrator. That account holds the position
-Finance, so it sees prices, cost and margin. The first start loads a company at work, which takes about half a minute: eight made-up people, eight projects
+Project Accountant, so it sees prices, cost and margin. The first start loads a company at work, which takes about half a minute: eight made-up people, eight projects
 and eight weeks of hours, some of them waiting for approval. It prints four people to sign in as. All have the password of the administrator, and exist
 only under `pnpm dev`. What you change stays at the next start, except the staffing of a project manager, whose rate card, share and *Billable* are set
 again. An installed HotPSA brings sample customers, rate cards and projects, without people. A server with

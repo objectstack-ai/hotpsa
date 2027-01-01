@@ -27,7 +27,7 @@ export const PROJECT_STATUS_OPTIONS = [
 
 export const PROJECT_RESPONSIBILITY_OPTIONS = [
   { label: 'Project Manager', value: 'project_manager' },
-  { label: 'Project Director', value: 'project_director' },
+  { label: 'Engagement Lead', value: 'project_director' },
   { label: 'Account Manager', value: 'account_manager' },
   { label: 'Architect', value: 'architect' },
   { label: 'Consultant', value: 'consultant' },

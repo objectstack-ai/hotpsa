@@ -5,7 +5,7 @@
 A timesheet goes to whoever manages the project when it is submitted. Before, it went to whoever managed the project when the timesheet was started, also after they had left the project.
 
 - Only the person whose hours they are can submit a timesheet. A project manager or an administrator can no longer do it for them, and no longer see the *Submit* button there.
-- A project manager's own week now goes to the delivery leads. Before, it went to the administrators. So does the week on a project without a project manager. If no delivery lead is left, the administrators are asked. Give at least one person the position *Delivery Lead*. A delivery lead decides only what comes to them.
+- A project manager's own week now goes to the project directors. Before, it went to the administrators. So does the week on a project without a project manager. If no project director is left, the administrators are asked. Give at least one person the position *Project Director*. A project director decides only what comes to them.
 - Nobody approves their own hours, or a timesheet that they created for somebody else. The new field *Entered By* shows who created a timesheet.
 - Project managers see a timesheet from the moment it is submitted, and no longer while it is a draft.
 
