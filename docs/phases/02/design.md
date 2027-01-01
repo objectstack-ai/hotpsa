@@ -1,6 +1,6 @@
 # Phase 2: margin you can trust (0.2)
 
-> **Proposed, not agreed.** Nobody writes code for it before the product owner has agreed to it ([`AGENTS.md`](../../../AGENTS.md)).
+> **Agreed** by the product owner, Jack, on 2027-01-01: 「同意」, to a summary in Chinese that listed the seven points of *Left open by the product design*. A change of scope goes back to him ([`AGENTS.md`](../../../AGENTS.md)).
 
 After this phase a project shows what was earned, what it cost, and what will be left when it is done. People fill their week in on one screen. What a person costs is kept apart from
 what a job is billed at, and only those whom Finance chooses see cost and margin.
@@ -181,15 +181,15 @@ and the test kit set it. Where it is off, the page says so, and hours can still 
 | Overview, revenue forecast, AI that drafts | 1.0 |
 | Several currencies, month-end closing of revenue, paying expenses back to employees | not before 1.0 |
 
-## Left open by the product design, and proposed here
+## Left open by the product design, and agreed here
 
-| | Proposed |
+| | Agreed |
 |---|---|
 | Does an Unconfirmed project earn? | No. Its hours cost, and it earns from the day it is confirmed, for all hours so far (rules 6, 25) |
 | What does a cancelled project earn? | What is entered as final amount (rule 26) |
 | Who approves a project manager's own hours? | A delivery lead (rule 8). Today it is an administrator |
 | Is the first month of a retainer a whole one? | By the day (rules 19, 27) |
-| Does a project manager see the money of a project on which they are only on the team? | The product design says *own projects*. Proposed: bill rates, contract value, earned, revenue when it is done and expenses yes, as in 0.1; cost and margin never. Closing these too means keeping them apart from the project as well |
+| Does a project manager see the money of a project on which they are only on the team? | The product design says *own projects*. Agreed: bill rates, contract value, earned, revenue when it is done and expenses yes, as in 0.1; cost and margin never. Closing these too means keeping them apart from the project as well |
 | Where does the forecast margin of all projects stand? | In a list of its own, *Project Margins*, and not as a column of the project list as the product design says: so cost cannot leak through the project |
 | May a month be closed while hours in it still wait? | Yes, and they can still be approved (rule 7). Otherwise a week with the end of a month in it is stuck |
 
