@@ -1,15 +1,17 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only with the HotPSA Exception.
 
+import { FULL, READ } from './_levels.js';
+import { CUSTOMER_RIGHTS } from './customers.rights.js';
+import { PROJECT_RIGHTS } from './projects.rights.js';
+import { RATE_RIGHTS } from './rates.rights.js';
+import { TIME_RIGHTS } from './time.rights.js';
+
 /**
  * Who may do what. Three sets, handed out by the three positions in `positions.ts`.
  * Cost is hidden from project members field by field; the other two sets name the same
  * fields readable, so someone holding both a member and a manager role reads them.
+ * What each set may do with an object is in the `*.rights.ts` file of its area, beside this one.
  */
-const NONE = { allowCreate: false, allowRead: false, allowEdit: false, allowDelete: false, viewAllRecords: false, modifyAllRecords: false };
-const READ = { ...NONE, allowRead: true };
-const WRITE = { ...READ, allowCreate: true, allowEdit: true };
-const FULL = { ...WRITE, allowDelete: true };
-const OWN = { readScope: 'own' as const };
 
 /** What a project member never sees: what people cost, and what a project earns. */
 const MONEY_FIELDS = [
@@ -33,13 +35,10 @@ export const ProjectMemberSet = {
   label: 'Project Member',
   description: 'Reads the projects they are staffed on and writes their own timesheets, without seeing cost or margin.',
   objects: {
-    psa_customer: READ,
-    psa_contact: READ,
-    psa_project: { ...READ, ...OWN },
-    psa_project_member: READ,
-    psa_rate_card: READ,
-    psa_timesheet: { ...FULL, ...OWN },
-    psa_time_entry: FULL,
+    ...CUSTOMER_RIGHTS.member,
+    ...PROJECT_RIGHTS.member,
+    ...RATE_RIGHTS.member,
+    ...TIME_RIGHTS.member,
     ...COLLABORATION,
   },
   fields: fields({ readable: false, editable: false }),
@@ -50,13 +49,10 @@ export const ProjectManagerSet = {
   label: 'Project Manager',
   description: 'Opens and runs projects, staffs them at a rate card, and approves the team\'s timesheets. Reaches the projects they own, manage or are staffed on.',
   objects: {
-    psa_customer: WRITE,
-    psa_contact: FULL,
-    psa_project: { ...WRITE, ...OWN, allowTransfer: true },
-    psa_project_member: FULL,
-    psa_rate_card: READ,
-    psa_timesheet: { ...FULL, ...OWN },
-    psa_time_entry: FULL,
+    ...CUSTOMER_RIGHTS.manager,
+    ...PROJECT_RIGHTS.manager,
+    ...RATE_RIGHTS.manager,
+    ...TIME_RIGHTS.manager,
     ...COLLABORATION,
   },
   fields: fields({ readable: true, editable: true }),
@@ -67,13 +63,10 @@ export const DeliveryLeadSet = {
   label: 'Delivery Lead',
   description: 'Reads every project and timesheet with its cost and margin, and keeps the rate cards.',
   objects: {
-    psa_customer: { ...FULL, viewAllRecords: true, modifyAllRecords: true },
-    psa_contact: FULL,
-    psa_project: { ...WRITE, viewAllRecords: true, allowTransfer: true },
-    psa_project_member: FULL,
-    psa_rate_card: { ...FULL, viewAllRecords: true, modifyAllRecords: true },
-    psa_timesheet: { ...FULL, viewAllRecords: true },
-    psa_time_entry: FULL,
+    ...CUSTOMER_RIGHTS.lead,
+    ...PROJECT_RIGHTS.lead,
+    ...RATE_RIGHTS.lead,
+    ...TIME_RIGHTS.lead,
     ...COLLABORATION,
   },
   fields: fields({ readable: true, editable: true }),

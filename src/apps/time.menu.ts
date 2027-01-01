@@ -1,0 +1,23 @@
+// Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only with the HotPSA Exception.
+
+import { P } from '@objectstack/spec';
+import type { NavigationItemInput } from '@objectstack/spec/ui';
+
+/**
+ * Who can be the approver of a timesheet: the project manager stamped on it, or an administrator when nobody else is left.
+ * It keeps a menu entry out of the way of the others and protects nothing: what they may read is `src/security`.
+ */
+const CAN_BE_APPROVER = P`current_user.positions.exists(p, p in
+  ["psa_project_manager", "psa_delivery_lead", "platform_admin", "org_owner", "org_admin"])`;
+
+/** The menu group Time. */
+export const TimeMenu: NavigationItemInput = {
+  id: 'group_time', type: 'group', label: 'Time', icon: 'clock', expanded: true,
+  children: [
+    { id: 'nav_my_week', type: 'object', objectName: 'psa_time_entry', viewName: 'my_week_time', label: 'My Week', icon: 'calendar-days' },
+    { id: 'nav_my_week_timesheets', type: 'object', objectName: 'psa_timesheet', viewName: 'my_week_timesheets', label: 'Submit This Week', icon: 'send' },
+    { id: 'nav_my_timesheets', type: 'object', objectName: 'psa_timesheet', viewName: 'my_timesheets', label: 'My Timesheets', icon: 'clock' },
+    { id: 'nav_timesheets_to_approve', type: 'object', objectName: 'psa_timesheet', viewName: 'timesheets_to_approve', label: 'Timesheets to Approve', icon: 'clipboard-check', visible: CAN_BE_APPROVER },
+    { id: 'nav_inbox', type: 'component', componentRef: 'approvals:inbox', label: 'Inbox', icon: 'inbox', requiresObject: 'sys_approval_request' },
+  ],
+};
