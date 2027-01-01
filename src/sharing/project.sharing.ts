@@ -3,7 +3,7 @@
 import { P } from '@objectstack/spec';
 
 /**
- * Who reaches a private project or timesheet: the people the record itself names.
+ * Who reaches a private project: the people the record itself names.
  */
 export const ProjectTeamReadSharingRule = {
   name: 'project_team_read',
@@ -23,16 +23,6 @@ export const ProjectManagerEditSharingRule = {
   condition: P`record.id != ""`,
   accessLevel: 'edit' as const,
   sharedWith: { type: 'field' as const, value: 'project_manager' },
-};
-
-export const TimesheetApproverEditSharingRule = {
-  name: 'timesheet_approver_edit',
-  label: 'Timesheets — Approver',
-  object: 'psa_timesheet',
-  type: 'criteria' as const,
-  condition: P`record.id != ""`,
-  accessLevel: 'edit' as const,
-  sharedWith: { type: 'field' as const, value: 'approver' },
 };
 
 /** The delivery lead edits every project. An edit share never opens delete: a project is closed or cancelled. */

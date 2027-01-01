@@ -1,1 +1,2 @@
-export { ProjectTeamReadSharingRule, ProjectManagerEditSharingRule, TimesheetApproverEditSharingRule, DeliveryLeadEditSharingRule } from './psa.sharing.js';
+export { ProjectTeamReadSharingRule, ProjectManagerEditSharingRule, DeliveryLeadEditSharingRule } from './project.sharing.js';
+export { TimesheetApproverEditSharingRule } from './timesheet.sharing.js';

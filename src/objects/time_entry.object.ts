@@ -6,7 +6,7 @@ import { ObjectSchema, Field } from '@objectstack/spec/data';
  * A day's hours in a timesheet, with the cost and the amount to bill they stand for.
  *
  * A line names its project and date; its timesheet is found or created for it, and the
- * rates are copied once (`time_entry.hook.ts`).
+ * rates are copied once (`time_entry_costing.hook.ts`).
  */
 export const TimeEntry = ObjectSchema.create({
   name: 'psa_time_entry',
