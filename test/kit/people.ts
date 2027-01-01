@@ -1,0 +1,31 @@
+import { expectOk, type RunningApp, type User } from './app';
+
+/** Somebody who holds a position, as an administrator assigns it, with their user id. */
+export interface Person {
+  user: User;
+  id: string;
+}
+
+export const people = async (app: RunningApp, count: number, position: string): Promise<Person[]> => {
+  const users = await app.users(count);
+  return Promise.all(
+    users.map(async (user) => {
+      const [{ id }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${user.email}'`);
+      expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: id, position }), `assign ${position}`);
+      return { user, id };
+    }),
+  );
+};
+
+/** A project that is under way, with its manager and the people staffed on it. An hour costs 50 and is billed at 100. */
+export const staffedProject = async (app: RunningApp, manager: Person, team: Person[], name: string) => {
+  const card = await app.owner.create('psa_rate_card', { name: `${name} card`, seniority: 'senior', unit: 'hour', cost_rate: 50, bill_rate: 100 });
+  const customer = await manager.user.create('psa_customer', { name: `${name} customer` });
+  const project = await manager.user.create('psa_project', { name, psa_customer: customer.id, kind: 'delivery', planned_revenue: 10000 });
+  await manager.user.create('psa_project_member', { psa_project: project.id, person: manager.id, responsibility: 'project_manager', rate_card: card.id });
+  for (const person of team) {
+    await manager.user.create('psa_project_member', { psa_project: project.id, person: person.id, responsibility: 'consultant', rate_card: card.id });
+  }
+  expectOk(await manager.user.call('PATCH', `/data/psa_project/${project.id}`, { status: 'active' }), 'start the project');
+  return project;
+};

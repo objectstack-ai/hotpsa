@@ -66,6 +66,12 @@ what the owner is asked, this file holds for this repository.
 - **Runs on the community edition.** Enterprise features may add to it, ⛔ never be required by it.
 - **The answers come before the code.** Expected numbers come from the card or the design, ⛔ never from the program's own output.
 - ⛔ Never skip, disable or loosen a test to get green.
+- Anything two people can do at once is tested that way against the running app on PostgreSQL, with [`test/kit`](test/kit/README.md): `bootStack` runs
+  in-process SQLite, which serialises writers and hides the failure. A change to a screen is walked through in a browser as the position that does the
+  work, and not as the administrator.
+- **Every PR adds a changeset** (`pnpm changeset`), written for the customer's administrator, or an empty one when nothing ships to users.
+- **The required checks of `main`** are *Verify*, *On PostgreSQL*, *In a browser* and *Changeset*. ⛔ A job is not renamed without changing the rule of
+  the branch with it.
 - ⛔ Nothing is copied or translated from another PSA product: no code, text, test data or list of tables and fields. What it does for its users may be
   studied in its public documentation. No other product's name or logo appears in the app.
 - HotPSA is AGPL-3.0-only with the [HotPSA Exception](LICENSE-EXCEPTION.md), and ObjectStack AI LLC may also offer it commercially (product owner,

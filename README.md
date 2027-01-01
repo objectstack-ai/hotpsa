@@ -40,10 +40,14 @@ give them one of the positions above.
 ## Check a change
 
 ```bash
-pnpm validate && pnpm lint && pnpm typecheck && pnpm test
+pnpm verify          # validate, lint, translations, types, build, tests, record access
+pnpm test:postgres   # the built app on PostgreSQL, and several people at once
+pnpm test:browser    # walks through screens as each position, on the built app and PostgreSQL
+pnpm changeset       # say what changes for the administrator, or --empty when nothing does
 ```
 
-`psa.test.ts` holds the business rules, run on the real engine. Contributor and agent rules are in [AGENTS.md](./AGENTS.md).
+The last two tests need a PostgreSQL server: [`test/kit/README.md`](test/kit/README.md) has one command that starts one. `psa.test.ts` holds the
+business rules, run on the real engine. Contributor and agent rules are in [AGENTS.md](./AGENTS.md).
 
 ## Origin
 
