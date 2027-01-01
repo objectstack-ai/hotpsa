@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp, type User } from '../kit/app';
+import { CloseTimeAction } from '../../src/actions/close_time.action';
 import { people, staffedProject, type Person } from '../kit/people';
 
 /** Closing time through a day, and sending an approved timesheet back: rules 7 and 9 of docs/phases/02/design.md. */
@@ -128,6 +129,9 @@ describe('up to the closed day, hours stay as they are', () => {
     const row = { psa_project: project.id, entry_date: '2026-05-04', hours: 1 };
     const { data } = expectOk(await person.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows: [row] }), 'import');
     expect([data.ok, data.results[0].error]).toEqual([0, expect.stringContaining(`Time is closed through ${closed}`)]);
+    const mixed = expectOk(await person.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows: ['2026-05-07', '2026-05-05', '2026-05-08'].map((day) => ({ ...row, entry_date: day })) }), 'import closed and open days');
+    expect(mixed.data.results.map((one: { ok: boolean }) => one.ok)).toEqual([true, false, true]);
+    await app.database.query(`delete from psa_time_entry where psa_project = '${project.id}' and entry_date >= '2026-05-07'`);
     const entryPath = '/data/psa_time_entry';
     for (const [path, body] of [
       [`${entryPath}/createMany`, [row]],
@@ -228,6 +232,30 @@ describe('the day', () => {
     expect(await closedThrough()).toBe('2026-06-01');
   });
 
+  test('is chosen with a look at what is not approved yet', async () => {
+    const project = await staffedProject(app, manager, [team[1]], 'What waits');
+    await openAll();
+    const weeks: Record<string, string> = {};
+    for (const [n, status] of ['draft', 'submitted', 'rejected', 'approved', 'later'].entries()) {
+      const { id } = await team[1].user.create('psa_timesheet', { psa_project: project.id, period_start: shift('2026-06-01', n * 7), period_end: shift('2026-06-07', n * 7) });
+      weeks[id] = status;
+      if (['submitted', 'rejected', 'approved'].includes(status)) expectOk(await submit(team[1], id), 'submit');
+      if (status === 'rejected') expectOk(await decide(manager.user, id, 'reject'), 'reject');
+      if (status === 'approved') expectOk(await decide(manager.user, id, 'approve'), 'approve');
+    }
+    const { url } = (CloseTimeAction as { preflight: { read: { url: string } } }).preflight.read;
+    const { data } = expectOk(await finance.user.call('GET', url.replace('/api/v1', '').replace('${param.day}', '2026-06-28')), 'what the dialog reads');
+    expect(data.records.map((one: { id: string }) => weeks[one.id]).filter(Boolean)).toEqual(['draft', 'submitted', 'rejected']);
+  });
+
+  test('and the other settings stay as the company set them when a server starts', async () => {
+    await closeThrough('2026-06-10');
+    expectOk(await finance.user.call('PATCH', `/data/psa_settings/${settings}`, { estimate_old_after: 30 }), 'set');
+    await app.kill(await app.startAnother());
+    expect((await app.database.query<{ n: string }>('select estimate_old_after as n from psa_settings')).map(({ n }) => Number(n))).toEqual([30]);
+    expect(await closedThrough()).toBe('2026-06-10');
+  });
+
   test('stands in the history with who changed it', async () => {
     await closeThrough('2026-06-10');
     expectOk(await close(finance.user, '2026-06-12'), 'close');
@@ -287,6 +315,7 @@ describe('an approved timesheet is sent back', () => {
     for (const values of [{ status: 'draft' }, { status: 'draft', sent_back_reason: 'Mine' }, { status: 'submitted' }, { status: 'rejected' }]) {
       for (const who of [team[2].user, app.owner]) expect((await who.call('PATCH', `/data/psa_timesheet/${id}`, values)).ok, JSON.stringify(values)).toBe(false);
     }
+    expect((await sendBack(app.owner, own.id)).status, 'an administrator, while there is a project director').toBe(403);
     for (const one of [own.id, id]) expect(await sheet(one)).toMatchObject({ status: 'approved', sent_back_reason: null });
   });
 
@@ -321,6 +350,29 @@ describe('an approved timesheet is sent back', () => {
     expect(await sheet(id)).toMatchObject({ status: 'approved', sent_back_reason: null });
     expectOk(await sendBack(user, id), 'the other administrator does');
     expect((await sheet(id)).status).toBe('draft');
+
+    // No project director at all, but a manager who may.
+    const { id: managed } = await week('The manager is left', team[2]);
+    await approved(team[2], managed);
+    const [{ id: position }] = await app.database.query<{ id: string }>(`select id from sys_user_position where user_id = '${lead.id}' and position = 'psa_delivery_lead'`);
+    expectOk(await app.owner.call('DELETE', `/data/sys_user_position/${position}`), 'no project director');
+    expect((await sendBack(user, managed)).status, 'an administrator, while there is a manager').toBe(403);
+    expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: lead.id, position: 'psa_delivery_lead' }), 'a project director again');
+  });
+
+  test('not on a Closed project, where it could not be submitted again', async () => {
+    const { project, id } = await week('Over', team[2]);
+    await approved(team[2], id);
+    for (const status of ['completed', 'closed']) expectOk(await manager.user.call('PATCH', `/data/psa_project/${project.id}`, { status }), status);
+    expect(said(await sendBack(manager.user, id))).toEqual([409, 'RECORD_LOCKED', 'The project is Closed or Cancelled and takes no timesheets any more, so this one stays approved.']);
+    expect(await sheet(id)).toMatchObject({ status: 'approved', sent_back_reason: null });
+  });
+
+  test('with a reason that fits', async () => {
+    const { id } = await week('Long reason', team[2]);
+    await approved(team[2], id);
+    expect((await sendBack(manager.user, id, 'x'.repeat(1001))).status).toBe(400);
+    expectOk(await sendBack(manager.user, id, 'x'.repeat(1000)), 'a thousand characters');
   });
 
   test('not a draft, a submitted or a rejected one', async () => {
@@ -335,6 +387,9 @@ describe('an approved timesheet is sent back', () => {
     await refused('submitted');
     expectOk(await decide(manager.user, id, 'reject'), 'reject');
     await refused('rejected');
+    expectOk(await team[2].user.call('PATCH', `/data/psa_timesheet/${id}`, { status: 'draft' }), 'opened again by the person');
+    await new Promise((done) => setTimeout(done, 1_000));
+    expect(await app.database.query(`select id from sys_inbox_message where user_id = '${team[2].id}' and title like 'Your timesheet was sent back: %Not approved%'`), 'nobody sent it back').toEqual([]);
   });
 
   test('not with hours on a closed day, until that day is open again', async () => {
@@ -357,37 +412,69 @@ describe('at the same moment', () => {
   const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
   const pending = async (answer: Promise<Answer>) => (await Promise.race([answer, wait(1_500)])) === undefined;
 
-  test('closing waits for a booking that has looked already, and that booking is stored', async () => {
+  /** Each way to write hours, on a week of September 2026 that has an entry already. */
+  const writes: [string, (project: string, other: string, id: string, entry: string) => Promise<Answer>, string][] = [
+    ['a booking', (project) => book(team[4], project, '2026-09-03', 3), '2026-09-03'],
+    ['a change', (_, __, ___, id) => change(team[4].user, id, { hours: 3 }), '2026-09-01'],
+    ['a deletion', (_, __, ___, id) => team[4].user.call('DELETE', `/data/psa_time_entry/${id}`), '2026-09-01'],
+    ['the deletion of a timesheet', (_, __, id) => team[4].user.call('DELETE', `/data/psa_timesheet/${id}`), '2026-09-01'],
+    ['the move of a timesheet', (_, other, id) => team[4].user.call('PATCH', `/data/psa_timesheet/${id}`, { psa_project: other }), '2026-09-01'],
+  ];
+  const before = async (name: string) => {
     await openAll();
-    const project = await staffedProject(app, manager, [team[4]], 'Looked already');
-    await booked(team[4], project.id, '2026-09-01', 1);
-    let booking!: Promise<Answer>;
+    const project = await staffedProject(app, manager, [team[4]], name);
+    const other = await staffedProject(app, manager, [team[4]], `${name}, another`);
+    const first = await booked(team[4], project.id, '2026-09-01', 1);
+    return [project.id, other.id, await sheetOf(team[4], project.id), first] as const;
+  };
+
+  test.each(writes)('closing waits for %s that has looked already, and that is stored', async (name, write) => {
+    const args = await before(`First ${name}`);
+    let writing!: Promise<Answer>;
     let closing!: Promise<Answer>;
-    // Rows can be held, and none written: the booking has looked at the day, and waits to write the total of its timesheet.
+    // Rows can be held, and none written: it has looked at the day, and waits to write the timesheet or its total.
     await whileHeld('lock table psa_timesheet in share mode', async () => {
-      booking = book(team[4], project.id, '2026-09-03', 3);
+      writing = write(...args);
       await wait(1_000);
       closing = close(finance.user, '2026-09-10');
       expect(await pending(closing), 'the closing waits').toBe(true);
     });
-    expectOk(await booking, 'the booking that was first');
+    expectOk(await writing, name);
     expectOk(await closing, 'the closing after it');
-    expect((await book(team[4], project.id, '2026-09-04')).code).toBe('RECORD_LOCKED');
+    expect((await book(team[4], args[0], '2026-09-04')).code).toBe('RECORD_LOCKED');
   });
 
-  test('a booking that waits for a closing is refused by it', async () => {
-    await openAll();
-    const project = await staffedProject(app, manager, [team[4]], 'Waits for the closing');
-    let booking!: Promise<Answer>;
+  test.each(writes)('%s that waits for a closing is refused by it', async (name, write, day) => {
+    const args = await before(`Second ${name}`);
+    let writing!: Promise<Answer>;
     let closing!: Promise<Answer>;
     await whileHeld(`select id from psa_settings where id = '${settings}' for update`, async () => {
       closing = close(finance.user, '2026-09-10');
       await wait(1_000);
-      booking = book(team[4], project.id, '2026-09-03');
-      expect(await pending(booking)).toBe(true);
+      writing = write(...args);
+      expect(await pending(writing)).toBe(true);
     });
     expectOk(await closing, 'close');
-    expect(said(await booking)).toEqual(closedFor('2026-09-03', '2026-09-10'));
+    expect(said(await writing)).toEqual(closedFor(day, '2026-09-10'));
+    expect(await entry(args[3])).toEqual(['2026-09-01', 1, null]);
+  });
+
+  test.each([
+    ['deleted', (id: string) => team[4].user.call('DELETE', `/data/psa_time_entry/${id}`)],
+    ['moved on', (id: string) => change(team[4].user, id, { entry_date: '2026-09-04' })],
+  ])('hours that are moved to a day and %s at once are judged by the day on which they are', async (name, write) => {
+    const [, , , id] = await before(`At once ${name}`);
+    let moving!: Promise<Answer>;
+    let writing!: Promise<Answer>;
+    await whileHeld(`select id from psa_time_entry where id = '${id}' for update`, async () => {
+      moving = change(team[4].user, id, { entry_date: '2026-08-31' });
+      await wait(1_000);
+      writing = write(id); // knows the entry on the first of September
+      expect(await pending(writing)).toBe(true);
+    });
+    expectOk(await moving, 'the first');
+    expect(said(await writing).slice(0, 2), 'the second').toEqual([409, 'CONCURRENT_UPDATE']);
+    expect((await entry(id))?.[0]).toBe('2026-08-31');
   });
 
   test('of hours that everybody books, changes and deletes while time is closed step by step, none on a closed day is later than its closing, and none that was accepted is missing', async () => {
@@ -439,20 +526,24 @@ describe('at the same moment', () => {
     }
   });
 
-  test('closing waits for a timesheet that is being sent back', async () => {
+  test('closing, and a change of the project, wait for a timesheet that is being sent back', async () => {
     await openAll();
     const project = await staffedProject(app, manager, [team[4]], 'Being sent back');
     await booked(team[4], project.id, '2026-09-01');
     const id = await sheetOf(team[4], project.id);
     await approved(team[4], id);
     let back!: Promise<Answer>;
+    let handing!: Promise<Answer>;
     let closing!: Promise<Answer>;
     await whileHeld('lock table psa_timesheet in share mode', async () => {
       back = sendBack(manager.user, id);
       await wait(1_000);
       closing = close(finance.user, '2026-09-10');
+      handing = lead.user.call('PATCH', `/data/psa_project/${project.id}`, { name: 'Being sent back, renamed' });
       expect(await pending(closing), 'the closing waits').toBe(true);
+      expect(await pending(handing), 'a change of the project waits').toBe(true);
     });
+    expectOk(await handing, 'change the project');
     expectOk(await back, 'send back');
     expectOk(await closing, 'the closing after it');
     expect((await sheet(id)).status).toBe('draft');

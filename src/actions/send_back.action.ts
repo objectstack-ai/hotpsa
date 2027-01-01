@@ -4,7 +4,8 @@ import type { Action } from '@objectstack/spec/ui';
 import { P } from '@objectstack/spec';
 
 /**
- * Send an approved timesheet back to Draft, with a reason, while none of its hours is on a closed day. By who may approve it now:
+ * Send an approved timesheet back to Draft, with a reason, while none of its hours is on a closed day and its project is not over:
+ * on a Closed one it could never be submitted again. By who may approve it now:
  * the project's manager or a project director, and with neither left an administrator. Never by the person whose hours they are, or
  * who entered them.
  *
@@ -29,7 +30,13 @@ export const SendBackAction: Action = {
   ],
   submitText: 'Send Back',
   refusals: {
-    VALIDATION_FAILED: { message: 'Say why you send it back.', status: 400 },
+    VALIDATION_FAILED: {
+      message: 'Say why you send it back.',
+      status: 400,
+      reasons: {
+        long: { message: 'The reason is longer than 1,000 characters. Say it in fewer words.' },
+      },
+    },
     FORBIDDEN: {
       message: 'Only the project\'s manager or a project director sends this timesheet back.',
       status: 403,
@@ -42,6 +49,7 @@ export const SendBackAction: Action = {
       status: 409,
       params: ['closed', 'day'],
       reasons: {
+        project: { message: 'The project is Closed or Cancelled and takes no timesheets any more, so this one stays approved.' },
         status: { message: 'Only an approved timesheet is sent back. Load the page again to see what became of this one.' },
       },
     },
@@ -55,13 +63,14 @@ const refId = (value) => (typeof value === 'string' ? value : value && typeof va
 const date = (value) => (typeof value === 'string' ? value.slice(0, 10) : '');
 const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
 if (reason === '') throw refuse('VALIDATION_FAILED');
+if (reason.length > 1000) throw refuse('VALIDATION_FAILED', { reason: 'long' });
 const user = ctx.user.id;
 const positions = (ctx.session && ctx.session.positions) || [];
 await ctx.api.transaction(async () => {
   const [sheet] = await ctx.api.object('psa_timesheet').find({ where: { id: ctx.recordId }, fields: ['id', 'status', 'owner_id', 'entered_by', 'psa_project'], lockRows: true });
   const own = [refId(sheet.owner_id), refId(sheet.entered_by)];
   if (own.includes(user)) throw refuse('FORBIDDEN', { reason: 'own' });
-  const [project] = await ctx.api.object('psa_project').find({ where: { id: refId(sheet.psa_project) }, fields: ['id', 'project_manager'], lockRows: true });
+  const [project] = await ctx.api.object('psa_project').find({ where: { id: refId(sheet.psa_project) }, fields: ['id', 'project_manager', 'status'], lockRows: true });
   const [settings] = await ctx.api.object('psa_settings').find({ fields: ['id', 'closed_through'], limit: 1, lockRows: true });
   const manager = refId(project && project.project_manager);
   if (manager !== user && !positions.includes('psa_delivery_lead')) {
@@ -71,6 +80,7 @@ await ctx.api.transaction(async () => {
     if (directors.some((one) => !own.includes(refId(one.user_id)))) throw refuse('FORBIDDEN');
   }
   if (sheet.status !== 'approved') throw refuse('RECORD_LOCKED', { reason: 'status' });
+  if (project && ['closed', 'cancelled'].includes(project.status)) throw refuse('RECORD_LOCKED', { reason: 'project' });
   const closed = date(settings && settings.closed_through);
   if (closed !== '') {
     const [entry] = await ctx.api.object('psa_time_entry').find({ where: { psa_timesheet: sheet.id, entry_date: { $lte: closed } }, fields: ['id', 'entry_date'], limit: 1 });

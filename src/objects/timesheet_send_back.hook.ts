@@ -12,7 +12,7 @@ const timesheetSendBack: Hook = {
   events: ['beforeUpdate'],
   priority: 95,
   refusals: {
-    RECORD_LOCKED: { message: 'This timesheet has been approved. To correct it, ask its approver to choose Send Back on it.', status: 409 },
+    RECORD_LOCKED: { message: 'This timesheet has been approved. To correct it, ask the project\'s manager or a project director to choose Send Back on it.', status: 409 },
   },
   description: 'Let an approved timesheet go back to Draft through Send Back alone, and drop the reason when it is submitted again.',
   handler: async (ctx: HookContext) => {

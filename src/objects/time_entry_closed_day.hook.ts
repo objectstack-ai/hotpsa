@@ -42,6 +42,31 @@ const newHours: Hook = {
   },
 };
 
+/**
+ * `time_entry_closed_day_as_it_stands`: a change or deletion that waited for another one knows the entry as it was before both, and
+ * would be judged by a day on which the hours no longer are. So it holds the entry, looks again, and has to be repeated then. It comes
+ * after `time_entry_costing`, which holds the timesheets.
+ */
+const asItStands: Hook = {
+  name: 'time_entry_closed_day_as_it_stands',
+  object: 'psa_time_entry',
+  events: ['beforeUpdate', 'beforeDelete'],
+  priority: 150,
+  runAs: 'system',
+  refusals: {
+    CONCURRENT_UPDATE: { message: 'These hours have just been moved to another day or deleted. Load them again, and repeat your change if it is still needed.', status: 409 },
+  },
+  description: 'Judge hours by the day on which they are, also when somebody has just moved them.',
+  handler: async (ctx: HookContext) => {
+    const api = ctx.api as HookApi | undefined;
+    const previous = (ctx.previous ?? {}) as Record<string, unknown>;
+    if (!api || !previous.id) return;
+    const date = (value: unknown): string => String(value ?? '').slice(0, 10);
+    const [entry] = await api.object('psa_time_entry').find({ where: { id: previous.id }, fields: ['id', 'entry_date'], lockRows: true });
+    if (!entry || date(entry.entry_date) !== date(previous.entry_date)) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
+  },
+};
+
 /** `time_entry_closed_day`: hours that are changed, moved, deleted or restored. */
 const sameHours: Hook = {
   name: 'time_entry_closed_day',
@@ -102,4 +127,4 @@ const timesheetClosedDay: Hook = {
   },
 };
 
-export default [newHours, sameHours, timesheetClosedDay];
+export default [newHours, asItStands, sameHours, timesheetClosedDay];

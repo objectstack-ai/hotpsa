@@ -3,7 +3,7 @@
 import { defineSeed } from '@objectstack/spec/data';
 import { Settings } from '../objects/settings.object.js';
 
-/** The one row of settings. It is no sample: closing time needs it. What the company set in it stays. */
+/** The one row of settings. Closing time needs it, so `settings_keep.hook.ts` keeps it when the sample data is cleared. What the company set in it stays. */
 export const settings = defineSeed(Settings, {
   mode: 'ignore',
   externalId: 'name',
