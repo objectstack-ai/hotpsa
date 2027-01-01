@@ -1,0 +1,45 @@
+# HotPSA
+
+Run client projects in one place: who works on them, the hours they book, and who approves those hours. HotPSA is made for small and
+mid-size IT services and consulting firms that keep this in spreadsheets today. It works on its own, with no CRM needed.
+
+> **Beta.** Try it with the sample data or one real project first. The user interface is in English.
+
+## What you can do with it
+
+- **Customers and contacts**: a short list of who the work is for.
+- **Projects**: presales, delivery or internal work, from draft to closed.
+- **Staffing**: who works on a project, in what responsibility, at which rate.
+- **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
+- **Time**: people book hours by project and day, and submit their week. The project manager approves it. Only approved time counts, and nobody approves their own.
+
+## Who sees what
+
+Give each person one of these positions after you install HotPSA:
+
+| Position | Can |
+| --- | --- |
+| Delivery Lead | read and edit every project, see cost, keep the rate cards |
+| Project Manager | open and staff projects, approve their team's time, see cost |
+| Project Team Member | read the projects they are staffed on and book their own time; cost and margin stay hidden |
+
+## Start in four steps
+
+1. Install HotPSA, with its sample data if you want to look around first: three customers with contacts, a set of rate cards and a few projects.
+   No sample people or hours are added, and without sample data every list starts empty.
+2. Invite your people, and give each one a position from the table above.
+3. Open a project and add the people who work on it, each with a rate card.
+4. Ask one of them to book a day and submit the week, and approve it in the Inbox.
+
+HotPSA needs no credentials and connects to no outside service.
+
+## Good to know
+
+- *Gross margin* is the planned revenue less the cost so far. While a project is still running it reads too high, so do not rely on it before the project ends.
+- Invoices, tax and payments stay in your accounting software.
+
+## Licence and help
+
+HotPSA is open source under the [AGPL-3.0](https://github.com/objectstack-ai/hotpsa/blob/main/LICENSE) with the
+[HotPSA Exception](https://github.com/objectstack-ai/hotpsa/blob/main/LICENSE-EXCEPTION.md): you may run and change it for your own company without offering its
+source to those who use it. Questions and faults go to [GitHub Issues](https://github.com/objectstack-ai/hotpsa/issues).

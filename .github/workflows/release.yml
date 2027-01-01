@@ -1,0 +1,33 @@
+# Gives a new version its tag and its page under Releases, on the commit of main that brought it. It publishes nothing to the marketplace:
+# publish-marketplace.yml does, by hand. The version in package.json changes in the release pull request alone (`pnpm changeset:version`).
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+
+permissions: {}
+
+jobs:
+  tag:
+    name: Tag and release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er .version package.json)
+          awk -v title="## $version" '$0 == title { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > /tmp/notes.md 2>/dev/null || true
+          if ! grep -q '[^[:space:]]' /tmp/notes.md; then echo "CHANGELOG.md has no section for $version: not a release."; exit 0; fi
+          if gh release view "v$version" > /dev/null 2>&1; then echo "v$version is released already."; exit 0; fi
+          # Below 1.0 every version is a beta, and GitHub does not show a pre-release as the latest one.
+          preview=(); if [[ "$version" == 0.* || "$version" == *-* ]]; then preview=(--prerelease); fi
+          gh release create "v$version" "${preview[@]}" --target "$GITHUB_SHA" --title "HotPSA $version" --notes-file /tmp/notes.md

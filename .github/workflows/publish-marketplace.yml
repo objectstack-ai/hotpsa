@@ -1,0 +1,58 @@
+# Publishes a released version of HotPSA to an ObjectOS Cloud marketplace. By hand only: what is published is for the product owner to decide
+# (AGENTS.md). Staging first, where the version is installed and tried, then production with the same tag.
+name: Publish to marketplace
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Released version to publish, for example v0.2.0'
+        type: string
+        required: true
+      target:
+        description: 'Marketplace'
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-marketplace-${{ inputs.target }}
+
+jobs:
+  publish:
+    name: Publish to ${{ inputs.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Refuse what is not a version, or not started on main
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::'$TAG' is not a tag like v0.2.0."; exit 1; }
+          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "::error::Start this on main."; exit 1; }
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # The key is read by this step alone, after everything that runs code of a dependency's install or of the build.
+      - name: Publish
+        env:
+          TAG: ${{ inputs.tag }}
+          OS_CLOUD_URL: ${{ inputs.target == 'production' && 'https://cloud.objectos.ai' || 'https://cloud.objectos.app' }}
+          OS_CLOUD_API_KEY: ${{ inputs.target == 'production' && secrets.OS_CLOUD_API_KEY_PRODUCTION || secrets.OS_CLOUD_API_KEY_STAGING }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er .version package.json)
+          [[ "v$version" == "$TAG" ]] || { echo "::error::$TAG holds version $version."; exit 1; }
+          [[ -n "$OS_CLOUD_API_KEY" ]] || { echo "::error::This repository has no key for the marketplace. An owner of the organization gives it access."; exit 1; }
+          notes=$(awk -v title="## $version" '$0 == title { on = 1; next } on && /^## / { exit } on' CHANGELOG.md)
+          pnpm exec objectstack package publish --version "$version" --visibility marketplace --auto-approve --note "$notes"
