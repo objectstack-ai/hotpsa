@@ -151,11 +151,13 @@ describe('up to the closed day, hours stay as they are', () => {
 
   test('what was deleted before does not come back from the recycle bin', async () => {
     await openAll();
-    const gone = await booked(person, project.id, '2026-05-01', 2);
+    // An administrator alone restores, and this one created the timesheet.
+    await app.owner.create('psa_timesheet', { psa_project: project.id, owner_id: person.id, period_start: '2026-04-13', period_end: '2026-04-19' });
+    const gone = await booked(person, project.id, '2026-04-15', 2);
     const { data } = expectOk(await person.user.call('DELETE', `/data/psa_time_entry/${gone}`), 'delete');
     await closeThrough(closed);
     const answer = await app.owner.call('POST', `/data/psa_time_entry/recycle-bin/${data.recycleBinEntryId}/restore`);
-    expect(said(answer)).toEqual(closedFor('2026-05-01', closed));
+    expect(said(answer)).toEqual(closedFor('2026-04-15', closed));
     expect(await entry(gone)).toBeUndefined();
   });
 
