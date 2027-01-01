@@ -7,6 +7,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     exclude: [...configDefaults.exclude, 'test/postgres/**', 'test/browser/**'],
+    globalSetup: 'test/built.ts',
     // Booting the stack takes a few seconds, longer on a busy CI runner, and
     // the boot runs in a `beforeAll` hook: allow it more than the default 10s.
     hookTimeout: 60_000,

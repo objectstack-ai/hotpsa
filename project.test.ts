@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { bootStack, type VerifyStack } from '@objectstack/verify';
 import config from './objectstack.config.js';
@@ -7,10 +8,12 @@ let stack: VerifyStack;
 let admin: string;
 let open = false;
 beforeAll(async () => {
+  // As the build ships them: `bootStack` cannot run the code in `src/logic/` from its source.
+  const { hooks } = JSON.parse(await readFile('dist/objectstack.json', 'utf8'));
   stack = await bootStack({
     ...config,
     hooks: [
-      ...(config.hooks ?? []),
+      ...hooks,
       { name: 'staffing_closed', object: 'psa_project_member', events: ['beforeInsert', 'beforeDelete'], handler: async () => { if (!open) throw new Error('Staffing is closed.'); } },
     ],
   });
