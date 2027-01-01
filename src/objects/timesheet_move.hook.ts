@@ -6,8 +6,8 @@ import type { HookApi } from './_hook-api.js';
 /**
  * `timesheet_move`: a timesheet that moves to another project takes its hours along, or is refused.
  * `time_entry_costing.hook.ts` takes their cost and price again by the staffing there, and refuses who is not staffed.
- * As the system, since the person may not write the project of hours that stand on a timesheet. `timesheet_turn.hook.ts` holds
- * the timesheet and both projects by now, so no entry comes or goes meanwhile.
+ * As the system: who may move it is settled by now, in `timesheet_turn.hook.ts`. That holds the
+ * timesheet and both projects, so no entry comes or goes meanwhile.
  */
 const timesheetMove: Hook = {
   name: 'timesheet_move',

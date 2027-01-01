@@ -24,6 +24,9 @@ await app.stop();
 
 - `app.owner` is the administrator: prepare data as the owner, ⛔ never do the work under test as the owner.
 - `startApp(config, { into: 'test/postgres/host.config.ts' })` installs the app into a server that runs already, as a customer does from the marketplace.
+- A config file under `test/` is built from a file beside the app's own, because the build looks for `src/logic/` there. The kit writes and removes it.
+- The code in `src/logic/` becomes part of the app only in the build. So `pnpm test` builds first, and a test that uses `bootStack` starts that build:
+  `bootStack(config, { artifact: 'dist/objectstack.json' })`.
 - To show what happens when several do the same at once, send the calls of many people in one `Promise.all`. Two callers miss most races.
 - `await app.startAnother()` starts a second server on the same build and database.
 - `app.serverLog()` is what the servers printed: look there when a call fails and its answer does not say why.

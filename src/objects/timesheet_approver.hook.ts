@@ -29,6 +29,8 @@ const timesheetApprover: Hook = {
     const previous = (ctx.previous ?? {}) as Record<string, unknown>;
     const pick = (key: string): string => refId(key in input ? input[key] : previous[key]);
     if (ctx.event === 'beforeInsert') input.entered_by = ctx.user?.id ?? null;
+    // An approver is named for the project on which it was submitted. On another one nobody is, until it is submitted there.
+    if (ctx.event === 'beforeUpdate' && 'psa_project' in input && refId(input.psa_project) !== refId(previous.psa_project)) input.approver = null;
     if (input.status === previous.status && ctx.event === 'beforeUpdate') return;
     if (input.status !== 'submitted') {
       if (ctx.event === 'beforeInsert' || input.status === 'draft') input.approver = null;

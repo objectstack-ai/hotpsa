@@ -7,3 +7,5 @@ dist
 .env.*
 test-results/
 playwright-report/
+# A test build that was cut short leaves it (test/kit/app.ts).
+/.*.config.ts

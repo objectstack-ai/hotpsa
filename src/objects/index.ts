@@ -6,7 +6,7 @@
  * | --------- | -------- | ---------------------------------------- |
  * | Projects  | `teal`   | projects                                 |
  * | People    | `purple` | people, staffing                         |
- * | Time      | `orange` | time entries, timesheets                 |
+ * | Time      | `orange` | time entries, timesheets, settings       |
  * | Customers | `blue`   | customers, contacts                      |
  * | Money     | `green`  | rate cards, and later expenses and costs |
  *
@@ -18,5 +18,6 @@ export { Person } from './person.object.js';
 export { Project } from './project.object.js';
 export { ProjectMember } from './project_member.object.js';
 export { RateCard } from './rate_card.object.js';
+export { Settings } from './settings.object.js';
 export { Timesheet } from './timesheet.object.js';
 export { TimeEntry } from './time_entry.object.js';

@@ -7,12 +7,13 @@ import { people, staffedProject, type Person } from '../kit/people';
 /** What an entry costs and is billed at is its hours times its rates, whatever happened to it, and it is on the project of its timesheet. */
 let app: RunningApp;
 let manager: Person;
+let next: Person; // manages other projects
 let finance: Person;
 let team: Person[];
 let admin: Person;
 beforeAll(async () => {
   app = await startApp('objectstack.config.ts');
-  [manager] = await people(app, 1, 'psa_project_manager');
+  [manager, next] = await people(app, 2, 'psa_project_manager');
   [finance] = await people(app, 1, 'psa_finance');
   team = await people(app, 6, 'psa_team_member');
   const [{ id }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${app.owner.email}'`);
@@ -38,11 +39,11 @@ const sheetOf = async (id: string) =>
   numbers((await app.database.query<Record<string, unknown>>(`select psa_project, name, status, total_hours, total_cost, total_bill_amount from psa_timesheet where id = '${id}'`))[0]);
 
 /** A project on which an hour costs 70 and is billed at 140. Elsewhere it is 50 and 100. */
-const dearer = async (name: string, on: Person[], rates: object = { unit: 'hour', cost_rate: 70, bill_rate: 140 }) => {
-  const project = await staffedProject(app, manager, on, name);
+const dearer = async (name: string, on: Person[], rates: object = { unit: 'hour', cost_rate: 70, bill_rate: 140 }, boss = manager) => {
+  const project = await staffedProject(app, boss, on, name);
   const card = await finance.user.create('psa_rate_card', { name: `${name} dearer`, seniority: 'senior', unit: 'hour', ...rates });
   for (const { id } of await app.database.query<{ id: string }>(`select id from psa_project_member where psa_project = '${project.id}'`)) {
-    expectOk(await manager.user.call('PATCH', `/data/psa_project_member/${id}`, { rate_card: card.id }), 'another rate card');
+    expectOk(await boss.user.call('PATCH', `/data/psa_project_member/${id}`, { rate_card: card.id }), 'another rate card');
   }
   return project;
 };
@@ -76,6 +77,13 @@ describe('half a cent goes up', () => {
     expect(await entriesOf(`id = '${id}'`)).toMatchObject([{ cost_amount: amount, bill_amount: amount }]);
     expect(await sheetOf(seen.psa_timesheet.id ?? seen.psa_timesheet)).toMatchObject({ total_cost: amount, total_bill_amount: amount });
   });
+});
+
+test('a day of eight hours costs eight times its rate', async () => {
+  const project = await dearer('A whole day', team.slice(0, 1), { unit: 'day', cost_rate: 301.4, bill_rate: 301.4 });
+  const { id } = record(await book(team[0], project.id, '2026-03-04', 8), 'book');
+  // 37.68 × 8, in the first save as after every later one.
+  expect(await entriesOf(`id = '${id}'`)).toMatchObject([{ cost_rate: 37.68, cost_amount: 301.44, bill_rate: 37.68, bill_amount: 301.44 }]);
 });
 
 describe('two changes of one entry in the same moment', () => {
@@ -137,6 +145,56 @@ describe('a timesheet that moves to another project', () => {
     expectOk(await manager.user.call('POST', `/approvals/requests/${request.id}/approve`, { comment: 'ok' }), 'approve');
     const billed = async (id: string) => Number(record(await finance.user.call('GET', `/data/psa_project/${id}`), 'read').billable_labor_amount ?? 0);
     expect([await billed(from.id), await billed(to.id)]).toEqual([0, 1330]);
+  });
+
+  test('with hours on it is not submitted in the same save, for the approval would be asked for the amounts of before', async () => {
+    const from = await staffedProject(app, manager, team, 'Submitted from');
+    const to = await dearer('Submitted to', team);
+    const { psa_timesheet: sheet } = record(await book(team[0], from.id, '2026-03-04', 8), 'book');
+    const both = { psa_project: to.id, status: 'submitted' };
+    const answer = await patchSheet(team[0], sheet, both);
+    expect([answer.status, answer.code, answer.message]).toEqual([409, 'RECORD_LOCKED',
+      'The hours of this timesheet get other rates on another project. Move the timesheet first, and submit it after that.']);
+    expect(await sheetOf(sheet)).toMatchObject({ psa_project: from.id, status: 'draft', total_cost: 400 });
+    expectOk(await patchSheet(team[0], sheet, { psa_project: to.id }), 'move');
+    expectOk(await patchSheet(team[0], sheet, { status: 'submitted' }), 'submit');
+    const [{ payload_json: kept }] = await app.database.query<{ payload_json: string }>(`select payload_json from sys_approval_request where status = 'pending' and record_id = '${sheet}'`);
+    const payload = typeof kept === 'string' ? JSON.parse(kept) : kept;
+    expect([payload.total_hours, payload.total_cost, payload.total_bill_amount].map(Number)).toEqual([8, 560, 1120]);
+    // Without hours nothing has another amount.
+    const { id: empty } = record(await team[0].user.call('POST', '/data/psa_timesheet', { psa_project: from.id, period_start: '2026-03-16', period_end: '2026-03-22' }), 'create');
+    expectOk(await patchSheet(team[0], empty, both), 'move and submit');
+  });
+
+  test('names nobody as its approver until it is submitted there, and is read by who manages that project from then on', async () => {
+    const from = await staffedProject(app, manager, team, 'Approver from');
+    const to = await dearer('Approver to', team, undefined, next);
+    const { psa_timesheet: sheet } = record(await book(team[0], from.id, '2026-03-04', 8), 'book');
+    expectOk(await patchSheet(team[0], sheet, { status: 'submitted' }), 'submit');
+    const [request] = await app.database.query<{ id: string }>(`select id from sys_approval_request where status = 'pending' and record_id = '${sheet}'`);
+    expectOk(await manager.user.call('POST', `/approvals/requests/${request.id}/reject`, { comment: 'Wrong project' }), 'reject');
+    expectOk(await patchSheet(team[0], sheet, { psa_project: to.id }), 'move');
+    const readers = async () => Promise.all([manager, next].map(async (who) => (await who.user.call('GET', `/data/psa_timesheet/${sheet}`)).status));
+    const approver = async () => (await app.database.query(`select approver from psa_timesheet where id = '${sheet}'`))[0];
+    expect([await approver(), await readers()]).toEqual([{ approver: null }, [404, 404]]);
+    expectOk(await patchSheet(team[0], sheet, { status: 'draft' }), 'open again');
+    expectOk(await patchSheet(team[0], sheet, { status: 'submitted' }), 'submit there');
+    expect([await approver(), await readers()]).toEqual([{ approver: next.id }, [404, 200]]);
+  });
+
+  test('stays where it is while it has hours on a closed day, and so do they', async () => {
+    const from = await staffedProject(app, manager, team, 'Closed from');
+    const to = await dearer('Closed to', team);
+    const sheets: string[] = [];
+    // The first week has a closed day, the second has none.
+    for (const day of ['2021-03-03', '2021-03-10']) sheets.push(record(await book(team[0], from.id, day, 8), 'book').psa_timesheet);
+    const [{ id: settings }] = await app.database.query<{ id: string }>('select id from psa_settings');
+    expectOk(await finance.user.action('psa_settings', 'close_time', { day: '2021-03-03', waiting: 0 }, settings), 'close');
+    const answer = await patchSheet(team[0], sheets[0], { psa_project: to.id });
+    expect([answer.status, answer.code, answer.message]).toEqual([409, 'RECORD_LOCKED', expect.stringMatching(/^Time is closed through 2021-03-03/)]);
+    expect(await entriesOf(`psa_timesheet = '${sheets[0]}'`)).toMatchObject([{ psa_project: from.id, cost_amount: 400 }]);
+    expectOk(await patchSheet(team[0], sheets[1], { psa_project: to.id }), 'move the open week');
+    expect(await entriesOf(`psa_timesheet = '${sheets[1]}'`)).toMatchObject([{ psa_project: to.id, cost_amount: 560 }]);
   });
 
   test('is refused where its person is not staffed, and nothing of it has moved', async () => {

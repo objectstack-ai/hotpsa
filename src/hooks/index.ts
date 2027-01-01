@@ -5,10 +5,13 @@ import projectStaffingHooks from '../objects/project_staffing.hook.js';
 import timeEntryTurns from '../objects/time_entry_turn.hook.js';
 import timeEntryTimesheet from '../objects/time_entry_timesheet.hook.js';
 import timeEntryCosting from '../objects/time_entry_costing.hook.js';
+import settingsKeep from '../objects/settings_keep.hook.js';
+import closedDayHooks from '../objects/time_entry_closed_day.hook.js';
 import timesheetHooks from '../objects/timesheet.hook.js';
 import timesheetApprover from '../objects/timesheet_approver.hook.js';
 import timesheetMove from '../objects/timesheet_move.hook.js';
+import timesheetSendBack from '../objects/timesheet_send_back.hook.js';
 import timesheetTurn from '../objects/timesheet_turn.hook.js';
 import timesheetSubmit from '../objects/timesheet_submit.hook.js';
 
-export const allHooks = [...personHooks, ...projectMemberHooks, ...projectStaffingHooks, ...timeEntryTurns, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover, timesheetMove];
+export const allHooks = [...personHooks, ...projectMemberHooks, ...projectStaffingHooks, ...timeEntryTurns, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover, timesheetSendBack, timesheetMove, ...closedDayHooks, settingsKeep];

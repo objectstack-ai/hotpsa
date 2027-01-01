@@ -31,6 +31,7 @@ const timesheetTurn: Hook = {
       status: 409,
       reasons: {
         holds_hours: { message: 'The person of a timesheet with hours on it cannot change. Delete the timesheet, and create one for the other person.' },
+        move_first: { message: 'The hours of this timesheet get other rates on another project. Move the timesheet first, and submit it after that.' },
         waiting: { message: 'This timesheet has been submitted. To correct it, recall it from its approval. If no approval is waiting, ask an administrator to reject it.' },
       },
     },
@@ -77,6 +78,11 @@ const timesheetTurn: Hook = {
       if (held.status === 'submitted' && input.status === 'draft') throw Object.assign(new Error(), { code: 'RECORD_LOCKED', reason: 'waiting' });
       if (another) throw Object.assign(new Error(), { code: 'RECORD_LOCKED' });
       return;
+    }
+    // The approval would be asked for the amounts of before.
+    if (input.status === 'submitted' && projectIds.length > 1) {
+      const [hours] = await api.object('psa_time_entry').find({ where: { psa_timesheet: held.id }, fields: ['id'], top: 1 });
+      if (hours) throw Object.assign(new Error(), { code: 'RECORD_LOCKED', reason: 'move_first' });
     }
     // Hours stay with who entered them, so that the approval goes on leaving them out.
     if ('owner_id' in input && refId(input.owner_id) !== refId(held.owner_id)) {
