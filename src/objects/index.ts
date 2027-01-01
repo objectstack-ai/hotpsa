@@ -1,3 +1,17 @@
+/**
+ * One colour for each family of objects, in the menu and on its records. A new object takes the `color` of its family, and
+ * its place in the list in `app.test.ts`.
+ *
+ * | Family    | `color`  | Objects                                     |
+ * | --------- | -------- | ------------------------------------------- |
+ * | Projects  | `teal`   | projects                                    |
+ * | People    | `purple` | people, staffing                            |
+ * | Time      | `orange` | time entries, timesheets                    |
+ * | Customers | `blue`   | customers, contacts                         |
+ * | Money     | `green`  | rate cards, and later expenses and costs    |
+ *
+ * `red` is kept for alerts.
+ */
 export { Customer } from './customer.object.js';
 export { Contact } from './contact.object.js';
 export { Person } from './person.object.js';

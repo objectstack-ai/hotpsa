@@ -12,7 +12,7 @@ export const ProjectMember = ObjectSchema.create({
   label: 'Project Member',
   pluralLabel: 'Project Members',
   icon: 'user-plus',
-  color: 'teal',
+  color: 'purple',
   description: 'A person staffed on a project, with a responsibility, at a rate card',
 
   sharingModel: 'controlled_by_parent',
