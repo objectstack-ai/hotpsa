@@ -9,13 +9,13 @@ import { defineCapability } from '@objectstack/spec';
 export const SeePrice = defineCapability({
   name: 'psa.see_price',
   label: 'See Prices',
-  description: 'See what the customer pays: bill rates, amounts to bill and contract values.',
+  description: 'Needed to see what the customer pays (bill rates, amounts to bill and contract values), beside a permission set that opens those fields. The positions Project Manager, Delivery Lead and Finance give both.',
   scope: 'org',
 });
 /** Not the mark *Sees Cost* of a person (`psa_person.sees_cost`): who carries the mark does not hold this by it. */
 export const SeePeopleCost = defineCapability({
   name: 'psa.see_people_cost',
   label: 'See What People Cost',
-  description: 'See cost and margin on every record that its holder can open. The position Finance gives it. Sees Cost on a person is something else: ticking that does not give this.',
+  description: 'Needed to see cost and margin, beside a permission set that opens those fields. The position Finance gives both. Sees Cost on a person is something else: ticking that does not give this.',
   scope: 'org',
 });
