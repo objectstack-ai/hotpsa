@@ -5,6 +5,7 @@ import { allHooks } from './src/hooks/index.js';
 import * as positions from './src/positions/index.js';
 import * as sharingRules from './src/sharing/index.js';
 import * as views from './src/views/index.js';
+import * as pages from './src/pages/index.js';
 import * as actions from './src/actions/index.js';
 import * as flows from './src/flows/index.js';
 import * as dashboards from './src/dashboards/index.js';
@@ -90,6 +91,7 @@ export default defineStack({
   sharingRules: exportsOf(sharingRules),
   positions: exportsOf(positions),
   views: exportsOf(views),
+  pages: exportsOf(pages),
   actions: exportsOf(actions),
   flows: exportsOf(flows),
   dashboards: exportsOf(dashboards),

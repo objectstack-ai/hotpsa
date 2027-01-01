@@ -344,6 +344,46 @@ describe('people', () => {
     expect(await peopleOf(somebody.id)).toEqual([]);
   });
 
+  const OWN = 'Nobody changes Active on their own entry. Ask somebody else who keeps the people, a project director or a project accountant.';
+  test.each([
+    ['a delivery lead', async () => (await people(app, 1, 'psa_delivery_lead'))[0]],
+    ['Finance', async () => (await people(app, 1, 'psa_finance'))[0]],
+    ['an administrator', async () => ({ user: app.owner, id: (await app.database.query<Row>(`select id from sys_user where email = '${app.owner.email}'`))[0].id })],
+  ] as [string, () => Promise<Person>][])('%s does not change Active on their own entry, and somebody else does', async (_, made) => {
+    const me = await made();
+    const [{ user: another }] = await people(app, 1, 'psa_delivery_lead');
+    const { id } = await another.create('psa_person', { user: me.id });
+    for (const active of [false, true]) {
+      // Both ways: first they are active and would leave, then somebody else has made them inactive and they would come back.
+      const before = await kept(id);
+      expect(before.active).toBe(!active);
+      for (const value of active ? [true] : [false, null]) {
+        const changed = await me.user.call('PATCH', `${PEOPLE}/${id}`, { active: value, weekly_hours: 20 });
+        expect([changed.status, changed.code, changed.message]).toEqual([403, 'FORBIDDEN', OWN]);
+      }
+      for (const body of [
+        { rows: [{ id, active }], writeMode: 'update', matchFields: ['id'] },
+        { rows: [{ user: me.id, active }], writeMode: 'upsert', matchFields: ['user'] },
+      ]) {
+        const { ok, results } = await imported(me.user, body);
+        expect([ok, results[0].error], JSON.stringify(body)).toEqual([0, expect.stringContaining(OWN)]);
+      }
+      for (const [path, body] of [
+        [`${PEOPLE}/updateMany`, { records: [{ id, data: { active } }] }],
+        [`${PEOPLE}/batch`, { operation: 'update', records: [{ id, data: { active } }] }],
+        ['/batch', { operations: [{ object: 'psa_person', action: 'update', id, data: { active } }] }],
+        [PEOPLE, { user: me.id, active }], // a second entry beside the first
+      ] as [string, unknown][]) await me.user.call('POST', path, body);
+      await me.user.call('DELETE', `${PEOPLE}/${id}`);
+      expect(await peopleOf(me.id)).toHaveLength(1);
+      expect(await kept(id)).toEqual(before);
+      // The rest of their entry is theirs to change, also in a form that sends Active along as it is.
+      expectOk(await me.user.call('PATCH', `${PEOPLE}/${id}`, { active: !active, weekly_hours: active ? 31 : 30 }), 'hours');
+      expectOk(await another.call('PATCH', `${PEOPLE}/${id}`, { active }), 'somebody else');
+      expect((await kept(id)).active).toBe(active);
+    }
+  });
+
   test('a delivery lead does neither by an import', async () => {
     const somebody = await quartz.newcomer();
     const { lead } = who;

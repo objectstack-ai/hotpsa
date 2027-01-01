@@ -43,6 +43,29 @@ for (const [screen, use] of [['a computer', {}], ['a phone', iPhone]] as const) 
       await mark(false);
     });
 
+    test('an administrator without a position reads in the menu why money is closed, and opens the list from there', async ({ page }) => {
+      await openAs(page, app, app.owner, 'psa_project');
+      const entry = page.getByRole('link', { name: 'Project Margins', exact: true });
+      if (screen === 'a phone') await page.goto(page.url().replace(/psa_project$/, ''));
+      await entry.first().click();
+      await expect(page.getByText('Cost and margin are closed to you')).toBeVisible();
+      await expect(page.getByText(/Give yourself the position Project Accountant/)).toBeVisible();
+      await expect(page.getByText('Harbor Rollout').first()).toBeVisible();
+      // On a phone the note about positions that nobody holds lies over the link until it is closed.
+      if (screen === 'a phone') await page.getByRole('button', { name: /Don.t show again/ }).click();
+      await page.getByText(/View all \d+ records/).click();
+      await expect(page).toHaveURL(/psa_project_cost/);
+    });
+
+    test('whoever holds a position opens the list from the same entry of the menu', async ({ page }) => {
+      await openAs(page, app, finance.user, 'psa_project');
+      if (screen === 'a phone') await page.goto(page.url().replace(/psa_project$/, ''));
+      await page.getByRole('link', { name: 'Project Margins', exact: true }).first().click();
+      await expect(page).toHaveURL(/psa_project_cost/);
+      await expect(page.getByText('Harbor Rollout').first()).toBeVisible();
+      await expect(page.getByText('Cost and margin are closed to you')).toHaveCount(0);
+    });
+
     test('an administrator starts the nightly run, and nobody else has the button', async ({ page, browser }) => {
       const other = await (await browser.newContext(use)).newPage();
       await openAs(other, app, finance.user, 'psa_project_cost');

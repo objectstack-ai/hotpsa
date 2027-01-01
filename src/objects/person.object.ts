@@ -63,7 +63,7 @@ export const Person = ObjectSchema.create({
       group: 'basic',
       defaultValue: true,
       trackHistory: true,
-      description: 'Untick it when somebody leaves. What they booked stays.',
+      description: 'Untick it when somebody leaves. What they booked stays. Nobody changes it on their own entry.',
     }),
 
     sees_cost: Field.boolean({

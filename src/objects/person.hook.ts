@@ -32,4 +32,32 @@ const personName: Hook = {
   },
 };
 
-export default [personName];
+/**
+ * Being active decides with the mark who sees cost, and a project director keeps the people: what is taken from somebody, somebody else gives
+ * back. It asks who signs in and not what changes them, so an import and a change of several at once are refused too.
+ */
+const personActive: Hook = {
+  name: 'person_active',
+  object: 'psa_person',
+  events: ['beforeUpdate'],
+  priority: 50,
+  refusals: {
+    FORBIDDEN: {
+      message: 'Nobody changes Active on their own entry. Ask somebody else who keeps the people, a project director or a project accountant.',
+      status: 403,
+    },
+  },
+  description: 'Leave Active on a person to somebody else.',
+  handler: async (ctx: HookContext) => {
+    const input = (ctx.input ?? {}) as Record<string, unknown>;
+    const previous = (ctx.previous ?? {}) as Record<string, unknown>;
+    if (!('active' in input) || !ctx.user?.id) return;
+    const { user } = previous;
+    const person = user && typeof user === 'object' ? (user as Record<string, unknown>).id : user;
+    if (person === ctx.user.id && Boolean(input.active) !== Boolean(previous.active)) {
+      throw Object.assign(new Error('Nobody changes Active on their own entry.'), { code: 'FORBIDDEN' });
+    }
+  },
+};
+
+export default [personName, personActive];
