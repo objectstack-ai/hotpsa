@@ -16,7 +16,7 @@ const projectManagerNeeded: Hook = {
   runAs: 'system',
   refusals: {
     VALIDATION_FAILED: {
-      message: 'An active project needs a project manager, and this one has none. Edit the project and choose somebody under Project Manager.',
+      message: 'An active project needs a project manager. Edit the project and choose somebody under Project Manager.',
       status: 400,
     },
     CONCURRENT_UPDATE: {
@@ -40,8 +40,10 @@ const projectManagerNeeded: Hook = {
     let before: Record<string, unknown> = {};
     if (ctx.event === 'beforeUpdate') {
       if (!('project_manager' in input) && input.status !== 'active') return;
-      // The staffing rows that will change come first, as in a booking, so that the two never wait for each other.
-      if ('project_manager' in input) {
+      // Everybody takes a staffing row first and the project second, so that no two wait for each other: a booking, a change
+      // of the staffing, and this. A change of the staffing holds the project already when it writes the copy, and changes no
+      // further row, so it must not come back for one. It writes as the system, which nobody who calls the app can claim.
+      if ('project_manager' in input && !ctx.session?.isSystem) {
         await api.object('psa_project_member').find({
           where: { psa_project: previous.id, person: { $in: [refId(previous.project_manager), refId(input.project_manager)] } },
           fields: ['id'],

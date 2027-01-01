@@ -227,4 +227,54 @@ describe('in the same moment', () => {
       expect((await kept(project.id)).team_members).toHaveLength(team.length + 1);
     }
   });
+
+  const weekly = (person: Person, project: string) =>
+    Array.from({ length: 8 }, (_, week) => new Date(Date.UTC(2026, 2, 2 + 7 * week)).toISOString().slice(0, 10)).map((day) =>
+      person.user.call('POST', '/data/psa_time_entry', { psa_project: project, entry_date: day, hours: 1 }),
+    );
+  // Each of these holds the manager's staffing row and then wants the project, while people are put on it.
+  test.each<[string, (project: string, row: string) => Promise<Answer>[]]>([
+    ['the manager books eight weeks', (project) => weekly(managers[0], project)],
+    ["the manager's staffing is changed", (_, row) => [lead.user.call('PATCH', `/data/psa_project_member/${row}`, { responsibility: 'project_manager', rate_card: card.id })]],
+    ['the project is handed over', (project) => [change(lead, project, { project_manager: managers[5].id })]],
+  ])('people are put on a project while %s: nobody is turned away', async (name, meanwhile) => {
+    const turnedAway: string[] = [];
+    for (let round = 0; round < 10; round++) {
+      const project = await managers[0].user.create('psa_project', delivery(`${name} ${round}`, { status: 'active' }));
+      const row = (await staffing(project.id))[managers[0].id].id;
+      const answers = await Promise.all([...managers.slice(1, 5).map((one) => staff(lead, project.id, one, 'consultant')), ...meanwhile(project.id, row)]);
+      turnedAway.push(...answers.filter((answer) => !answer.ok).map(said));
+      expect([...(await kept(project.id)).team_members!].sort()).toEqual(Object.keys(await staffing(project.id)).sort());
+    }
+    expect(turnedAway).toEqual([]);
+  });
+
+  test('the manager books while the project is handed over: it waits for the bookings, also when the caller sends the copies along', async () => {
+    const [manager, next] = managers;
+    for (let round = 0; round < 10; round++) {
+      const project = await manager.user.create('psa_project', delivery(`Last hours ${round}`, { status: 'active' }));
+      const bookings = weekly(manager, project.id);
+      await new Promise((done) => setTimeout(done, 20)); // the bookings are under way
+      const handedOver = await change(lead, project.id, { project_manager: next.id, team_members: [next.id] });
+      expectOk(handedOver, 'hand over');
+      // Who is off the project cannot book on it any more, and that is the only reason to be turned away.
+      expect((await Promise.all(bookings)).filter((answer) => !answer.ok && answer.status !== 403).map(said)).toEqual([]);
+      expect(await kept(project.id)).toMatchObject({ project_manager: next.id, team_members: [next.id] });
+    }
+  });
+
+  test('one is taken off a project while another is put on: the team is who is on the staffing', async () => {
+    const [manager, leaving, ...joining] = managers;
+    for (let round = 0; round < 10; round++) {
+      const project = await manager.user.create('psa_project', delivery(`Swap ${round}`));
+      expectOk(await staff(manager, project.id, leaving, 'consultant'), 'staff');
+      const row = (await staffing(project.id))[leaving.id].id;
+      const answers = await Promise.all([
+        lead.user.call('DELETE', `/data/psa_project_member/${row}`),
+        ...joining.slice(0, 2).map((one) => staff(lead, project.id, one, 'consultant')),
+      ]);
+      for (const answer of answers) expectOk(answer, 'change the staffing');
+      expect([...(await kept(project.id)).team_members!].sort()).toEqual([manager, ...joining.slice(0, 2)].map((one) => one.id).sort());
+    }
+  });
 });
