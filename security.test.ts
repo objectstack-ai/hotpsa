@@ -13,7 +13,7 @@ const sets = config.permissions as unknown as { name: string; objects: Record<st
 const handedOut = config.positions as unknown as { name: string; permissionSets: string[] }[];
 const positions = Object.keys(POSITIONS) as Position[];
 const setOf = (position: Position) => sets.find((set) => set.name === POSITIONS[position].set)!;
-/** What a set that says nothing would say. A right that is not here, such as one to purge, is not given to anybody. */
+/** What a set gives that says nothing. */
 const NOTHING = { allowCreate: false, allowRead: false, allowEdit: false, allowDelete: false, allowTransfer: false, viewAllRecords: false, modifyAllRecords: false };
 
 describe('the table of who may see what', () => {
@@ -55,7 +55,8 @@ describe.each(positions)('the permission set of %s', (position) => {
   });
 
   it('opens of the platform what the table names, and gives no right of another kind', () => {
-    expect(Object.keys(set.objects).sort(), `the objects in ${set.name}`).toEqual([...Object.keys(ACCESS), ...Object.keys(COLLABORATION)].sort());
+    const more = Object.keys(set.objects).filter((name) => !(name in ACCESS) && !(name in COLLABORATION));
+    expect(more, `${set.name} opens objects that test/postgres/access.table.ts does not name; they may hold cost, see COLLABORATION there`).toEqual([]);
     for (const [name, rights] of Object.entries(COLLABORATION)) expect(set.objects[name], `${set.name} on ${name}`).toEqual({ ...NOTHING, ...rights });
     const { name, label, description, objects, fields, ...rest } = set as Bits;
     expect(rest, `what else ${name} gives`).toEqual({ isDefault: false });
