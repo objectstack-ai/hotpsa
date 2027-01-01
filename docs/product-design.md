@@ -19,14 +19,14 @@ is not billed yet.
 |---|---|---|
 | Consultant, engineer | fills in hours every week | one screen for a week, as little typing as possible |
 | Project manager | staffs, approves hours, watches the budget | shows the forecast margin before the budget is overrun |
-| Delivery lead | balances people across all projects | shows on one page who is overbooked and who is free |
-| Finance | bills on time | shows on one page what is to be billed, nothing missing and nothing twice |
+| Project director | balances people across all projects | shows on one page who is overbooked and who is free |
+| Project accountant | bills on time | shows on one page what is to be billed, nothing missing and nothing twice |
 
 **Not done:** general ledger, tax, payroll, tickets of IT operations, a complete CRM. Tasks go only as far as hours and budgets need them.
 
 ## The main flow
 
-Every number comes from hours that were entered once and approved once. Finance and project managers do not keep sums of their own.
+Every number comes from hours that were entered once and approved once. Project accountants and project managers do not keep sums of their own.
 
 ```mermaid
 flowchart LR
@@ -45,7 +45,7 @@ Cost belongs to a person, price to a job on a project.
 |---|---|---|
 | `psa_project` | contract value and dates, monthly fee, billing cap, hours included a month, state | 0.1, changed in 0.2 |
 | job on a project | price, budget hours, billable, hours left and the day they were entered; prices that begin on a day (0.3) | 0.2 |
-| `psa_rate_card` | job, usual price, usual cost (Finance only) | 0.1, changed in 0.2 |
+| `psa_rate_card` | job, usual price, usual cost (project accountant only) | 0.1, changed in 0.2 |
 | person | user, usual job, hours a week (0.2); share that can be staffed, target for billable time, work calendar (0.4) | 0.2, 0.4 |
 | cost of a person | person, cost of an hour, from which day | 0.2 |
 | `psa_project_member` | person, job (0.2); a price of their own (0.3). Share and dates move to the bookings in 0.4 | 0.1, changed |
@@ -61,7 +61,7 @@ All hours and rates are by the hour. How a contract by the day is billed is deci
 
 ### Three rules that are never broken
 
-1. An entry copies price and cost when it is written: those valid on the day worked, not on the day of typing. A later change of a rate does not change the past. If a rate was entered wrongly, hours that are not submitted are put right by *Correct Rate* (0.2), and Finance takes the values of the others again in bulk:
+1. An entry copies price and cost when it is written: those valid on the day worked, not on the day of typing. A later change of a rate does not change the past. If a rate was entered wrongly, hours that are not submitted are put right by *Correct Rate* (0.2), and a project accountant takes the values of the others again in bulk:
    a cost (0.2) whether billed or not, but never for a day that is closed; a price (0.3) only for hours that are in no valid batch. Before, after, reason and person are kept.
 2. Hours, an expense or a billing item are in at most one valid billing batch at a time.
 3. What is in a valid batch is not changed. Either the batch is voided first, or a correction or an adjustment is entered.
@@ -115,16 +115,16 @@ This is a view for running the business. Whether it meets the accounting rules o
 
 ## To bill, and billing batches (0.3)
 
-1. Finance chooses a day. HotPSA lists everything that can be billed up to it and is not: approved billable hours, rebilled expenses, milestones and monthly fees that are due; one batch for each customer.
+1. A project accountant chooses a day. HotPSA lists everything that can be billed up to it and is not: approved billable hours, rebilled expenses, milestones and monthly fees that are due; one batch for each customer.
 2. It marks what needs a look: not approved, a price of zero, above the cap. What is not approved cannot be billed.
-3. Finance confirms the batch, and its work is locked.
+3. A project accountant confirms the batch, and its work is locked.
 4. The batch is exported, and the invoice is written in the accounting software. Each batch gives a list that can be printed, without a number and without tax.
 5. A wrong batch is voided and its work can be billed again. One that was sent can only be voided after saying what happens to the invoice on the other side.
 
-A batch is a draft, locked, exported, invoiced or void. All but void are valid. After an export as CSV, Finance enters the invoice number, and the batch becomes invoiced.
+A batch is a draft, locked, exported, invoiced or void. All but void are valid. After an export as CSV, a project accountant enters the invoice number, and the batch becomes invoiced.
 
 - **Who is right:** HotPSA for the batch and its work; the accounting software for number, tax, PDF and payment. Until the two are connected HotPSA does not know what was paid.
-- **Concessions and write-offs** are billing adjustments: an amount and a reason, entered by Finance. They change neither hours nor cost. A concession of 1,500 entered as −10 hours would take 800 of cost away as well.
+- **Concessions and write-offs** are billing adjustments: an amount and a reason, entered by a project accountant. They change neither hours nor cost. A concession of 1,500 entered as −10 hours would take 800 of cost away as well.
 - **Hours of the last days of a month** can be in the batch of that month, also when the month ends in the middle of a week. The design of 0.3 decides how: a week that can be submitted through a day, or such days a week later.
 - **Prices that begin on a day** are found by the day worked. Taking prices again also reaches the hours of 0.2, as long as they are in no valid batch.
 - **A change of the contract** is a dated row with amount, budget hours and reason. The value agreed at the start stays (0.2, rule 33).
@@ -133,7 +133,7 @@ A batch is a draft, locked, exported, invoiced or void. All but void are valid. 
 
 ## Overview (1.0)
 
-A first version, with hours and projects, comes with 0.2: see [phase 2](phases/02/design.md). At 1.0 the first page of a delivery lead is above all a list of things to do:
+A first version, with hours and projects, comes with 0.2: see [phase 2](phases/02/design.md). At 1.0 the first page of a project director is above all a list of things to do:
 
 - projects whose forecast margin is below the target, only for those who see cost
 - people who are overbooked or free in the next four weeks, and open jobs
@@ -141,14 +141,14 @@ A first version, with hours and projects, comes with 0.2: see [phase 2](phases/0
 - amounts to bill, and the projects where they have waited longest
 - revenue of the next three months, with and without unconfirmed projects, and without weighing them by a probability
 
-**A month-end that stands still (1.0):** when Finance closes a month, *earned* of that month stays as it was. What changes later counts in the open month. Until then *earned* is always worked out afresh, and the manual says why a number of last month can change.
+**A month-end that stands still (1.0):** when a project accountant closes a month, *earned* of that month stays as it was. What changes later counts in the open month. Until then *earned* is always worked out afresh, and the manual says why a number of last month can change.
 
 ## Who may see and do what
 
-What a person costs is close to what they are paid. Only Finance sees it. Finance also decides, person by person, who sees the cost and the margin of projects, because the cost of a person can be worked out from it. The table for 0.2 is in
+What a person costs is close to what they are paid. Only a project accountant sees it. A project accountant also decides, person by person, who sees the cost and the margin of projects, because the cost of a person can be worked out from it. The table for 0.2 is in
 [phase 2](phases/02/design.md). Later phases add:
 
-| | Team Member | Project Manager | Delivery Lead | Finance |
+| | Team Member | Project Manager | Project Director | Project Accountant |
 |---|---|---|---|---|
 | Staffing | sees their own | proposes tentative bookings | confirms all | sees |
 | Billing | no | sees that of their projects | sees | confirms, exports, voids |
@@ -162,9 +162,9 @@ A customer can let AI change the system itself safely: an administrator reviews 
 | AI does | Result | Who confirms |
 |---|---|---|
 | drafts this week's hours from bookings and a description | a draft | the person |
-| looks for somebody for an open job | candidates and their free time | project manager or delivery lead |
+| looks for somebody for an open job | candidates and their free time | project manager or project director |
 | explains why a margin fell | points at single hours, bookings and expenses | nothing is changed |
-| prepares a customer's billing batch | a draft and a list of problems | Finance |
+| prepares a customer's billing batch | a draft and a list of problems | a project accountant |
 | adds a field, a report or a step of approval | a change of the system's definition | an administrator reviews and publishes it |
 
 1. AI has the rights of the person who uses it, and no more.
@@ -185,7 +185,7 @@ A customer can let AI change the system itself safely: an administrator reviews 
 
 HotERP manages goods, HotPSA the time of people. Each works alone; only a company that sells equipment and also installs it needs both. The margin of a service is worked out in HotPSA. They meet only at billing:
 
-1. When Finance has confirmed a batch, a draft invoice is made in HotERP, one line for each project, without goods.
+1. When a project accountant has confirmed a batch, a draft invoice is made in HotERP, one line for each project, without goods.
 2. HotERP sends back its number and whether it is posted and paid. Number, tax and payment are HotERP's.
 3. Both keep customers of their own, matched by a customer code. They share no table.
 4. Later, purchases and subcontractors of a project come back from HotERP as cost.
@@ -198,7 +198,7 @@ an attachment. None of it has been tried.
 
 Jack, 2027-01-01:
 
-1. Who sees the cost and the margin of projects is granted by Finance, apart from anything else.
+1. Who sees the cost and the margin of projects is granted by a project accountant, apart from anything else.
 2. Each billing batch gives a list that can be printed, without a number and without tax.
 3. No month-end closing and no revenue records before 1.0. Earned is always worked out afresh.
 4. Hours may be booked before the contract is signed, and cost. They can be billed only once the project is confirmed. Presales hours are booked on a presales project.
@@ -207,7 +207,7 @@ Jack, 2027-01-01:
 
 - Which accounting software comes first: asked of pilot customers, and built after they have chosen.
 - Expenses are those of projects. Nothing is paid back to employees.
-- Only a delivery lead confirms bookings. In a small firm one person can hold both positions.
+- Only a project director confirms bookings. In a small firm one person can hold both positions.
 - Each company uses one currency.
 
 ## To try before a phase begins

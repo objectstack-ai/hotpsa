@@ -21,6 +21,6 @@ export const demoStaff: DemoStaff[] = [
 export const devLogins = [
   { email: 'priya@hotpsa.example', label: 'manages projects; timesheets wait for approval' },
   { email: 'anna@hotpsa.example', label: 'books hours' },
-  { email: 'greta@hotpsa.example', label: 'leads delivery' },
+  { email: 'greta@hotpsa.example', label: 'directs all projects' },
   { email: 'farah@hotpsa.example', label: 'sees cost and margin' },
 ];

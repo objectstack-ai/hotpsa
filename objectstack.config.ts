@@ -113,7 +113,7 @@ export default defineStack({
   devLogins,
   devPlugins: [
     new URL('./src/data/demo_weeks.plugin.mjs', import.meta.url).href,
-    { id: 'app.objectstack.hotpsa.demo', version: pkg.version, type: 'plugin', name: 'HotPSA demo', engines: { protocol: '^19' }, data: company },
+    { id: 'app.objectstack.hotpsa.demo', version: pkg.version, type: 'plugin', name: 'Demo company', engines: { protocol: '^19' }, data: company },
   ],
 
   // Knowledge sources (src/knowledge/). One needs no entry in `requires`: the

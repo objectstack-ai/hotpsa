@@ -68,7 +68,7 @@ export const Person = ObjectSchema.create({
       defaultValue: false,
       trackHistory: true,
       description:
-        'Set by Finance only. Whoever sees the cost of a project can work out what a person costs, at once where one person alone does a job.',
+        'Set by a project accountant only. Whoever sees the cost of a project can work out what a person costs, at once where one person alone does a job.',
     }),
   },
 

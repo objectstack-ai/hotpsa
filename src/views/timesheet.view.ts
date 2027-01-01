@@ -61,7 +61,7 @@ export const TimesheetViews = defineView({
           variant: 'primary',
           operation: 'update',
           patch: { status: 'submitted' },
-          confirmText: 'Submit {{count}} timesheet(s) for approval? Each goes to its project manager, and a project manager\'s own to the delivery leads.',
+          confirmText: 'Submit {{count}} timesheet(s) for approval? Each goes to its project manager, and a project manager\'s own to the project directors.',
         },
       ],
     },

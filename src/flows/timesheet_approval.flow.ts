@@ -73,7 +73,7 @@ const closingEdges: FlowEdge[] = [
 export const TimesheetApprovalFlow: Flow = {
   name: 'timesheet_approval',
   label: 'Timesheet Approval',
-  description: 'When a timesheet is submitted: the project manager approves or rejects it from their Inbox, or a delivery lead when it is the project manager\'s own.',
+  description: 'When a timesheet is submitted: the project manager approves or rejects it from their Inbox, or a project director when it is the project manager\'s own.',
   type: 'record_change',
   status: 'active',
   runAs: 'system',

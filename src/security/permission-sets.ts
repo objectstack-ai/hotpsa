@@ -91,7 +91,7 @@ export const ProjectManagerSet = {
 
 export const DeliveryLeadSet = {
   name: 'psa_delivery_lead',
-  label: 'Delivery Lead',
+  label: 'Project Director',
   description: 'Reads every project and timesheet with its prices and without cost, edits every project, approves the project managers\' own time, and keeps the people and the prices on the rate cards.',
   systemPermissions: [SeePrice.name],
   objects: {
@@ -109,7 +109,7 @@ export const DeliveryLeadSet = {
 
 export const FinanceSet = {
   name: 'psa_finance',
-  label: 'Finance',
+  label: 'Project Accountant',
   description: 'Reads every project and timesheet with its prices, cost and margin, keeps the people and the rate cards, and decides who sees cost.',
   systemPermissions: [SeePrice.name, SeePeopleCost.name],
   objects: {
