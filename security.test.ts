@@ -74,8 +74,8 @@ describe.each(positions)('the permission set of %s', (position) => {
     expect(more, `${set.name} opens objects that test/postgres/access.table.ts does not name; they may hold cost, see COLLABORATION there`).toEqual([]);
     for (const [name, rights] of Object.entries(COLLABORATION)) expect(set.objects[name], `${set.name} on ${name}`).toEqual({ ...NOTHING, ...rights });
     const { name, label, description, objects, fields, systemPermissions = [], rowLevelSecurity = [], ...rest } = set as Bits;
-    const only = Object.entries(ACCESS).flatMap(([object, { rights }]) => (rights[position].only ?? []).map((using) => ({ object, operation: 'all', using })));
-    expect(rowLevelSecurity.map(({ object, operation, using }: Bits) => ({ object, operation, using })), `rowLevelSecurity of ${name}`).toEqual(only);
+    const only = Object.entries(ACCESS).flatMap(([object, { rights }]) => (rights[position].only ?? []).map((one) => ({ object, enabled: true, ...one })));
+    expect(rowLevelSecurity.map(({ name: _, label: __, ...policy }: Bits) => policy), `rowLevelSecurity of ${name}`).toEqual(only);
     expect(rest, `what else ${name} gives`).toEqual({ isDefault: false });
     const sees = Object.entries(ASKED).filter(([group]) => (READERS[group as Group] as Position[]).includes(position)).map(([, asked]) => asked);
     expect([...systemPermissions].sort(), `systemPermissions of ${name}`).toEqual(sees.sort());

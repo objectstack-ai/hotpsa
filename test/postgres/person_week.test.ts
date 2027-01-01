@@ -262,6 +262,16 @@ describe('nothing to book', () => {
     expect(await weekOf(person, weekNo(0))).toMatchObject({ owner_id: person.id });
   });
 
+  test('who holds another position beside Project Manager keeps what it opens, and no more', async () => {
+    const { id } = (await weekOf(person, weekNo(0)))!;
+    for (const [position, says] of [['psa_delivery_lead', true], ['psa_finance', false]] as const) {
+      const [both] = await people(app, 1, 'psa_project_manager');
+      expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: both.id, position }), 'position');
+      expectOk(await both.user.call('GET', `${WEEKS}/${id}`), `${position} reads`);
+      expect((await set(both, id, true)).ok, position).toBe(says);
+    }
+  });
+
   test('nobody else does', async () => {
     const [stranger] = await people(app, 1, 'psa_team_member');
     const { id } = (await weekOf(person, weekNo(0)))!;

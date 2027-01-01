@@ -61,8 +61,8 @@ export interface Rights {
   delete?: true;
   /** What `src/security` says beside that, where the records that the object shares are not enough. */
   also?: { allowTransfer?: true; viewAllRecords?: true; modifyAllRecords?: true; readScope?: string; writeScope?: string };
-  /** Policies of the set that leave fewer records than `also` opens. */
-  only?: string[];
+  /** Policies of the set that leave fewer records than `also` opens. `positions`: for whom it is. */
+  only?: { operation: string; using: string; positions?: string[] }[];
 }
 
 /** Somebody who works on a project that somebody manages. */
@@ -243,7 +243,14 @@ export const ACCESS: Record<string, ObjectAccess> = {
       member: { read: 'own', create: true, edit: 'own' },
       manager: {
         read: 'project', create: true, edit: 'project',
-        also: { readScope: 'org', writeScope: 'org' }, only: ['person == current_user.id', 'person in current_user.psa_my_team_ids'],
+        also: { readScope: 'org', writeScope: 'org' },
+        only: [
+          { operation: 'all', using: 'person == current_user.id' },
+          { operation: 'all', using: 'person in current_user.psa_my_team_ids' },
+          // Who holds another position beside this one keeps what that one opens.
+          { operation: 'all', using: 'true', positions: ['psa_delivery_lead', 'platform_admin', 'org_owner', 'org_admin'] },
+          { operation: 'select', using: 'true', positions: ['psa_finance'] },
+        ],
       },
       lead: { read: 'all', create: true, edit: 'all', also: { writeScope: 'org' } },
       // Reads those of the others. Their own week is theirs, as it is everybody's.
