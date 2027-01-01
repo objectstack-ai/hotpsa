@@ -19,7 +19,7 @@ describe('the table of who may see what', () => {
     const missing = objects.flatMap((object) =>
       Object.keys(object.fields).filter((field) => field !== 'owner_id' && !allFields(object.name).includes(field)).map((field) => unknownField(object.name, field)),
     );
-    expect(missing).toEqual([]);
+    expect(missing.join('\n')).toBe('');
   });
 
   it('names no field twice, and none that is gone', () => {

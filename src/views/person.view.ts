@@ -2,7 +2,7 @@
 
 import { defineView } from '@objectstack/spec/ui';
 
-/** People: those who work here, and everybody. */
+/** Everybody who works in the company. */
 export const PersonViews = defineView({
   list: {
     type: 'grid',
@@ -17,5 +17,9 @@ export const PersonViews = defineView({
     ],
     sort: [{ field: 'name', order: 'asc' }],
     pagination: { pageSize: 50 },
+    emptyState: {
+      title: 'Nobody here yet',
+      message: 'A delivery lead or Finance adds each person with the account they sign in with.',
+    },
   },
 });

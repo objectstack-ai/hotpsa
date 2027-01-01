@@ -192,6 +192,21 @@ for (const position of positions) {
   });
 }
 
+test.each(positions)('the requests in the Inbox of %s show no more of a timesheet than the timesheet does', async (position) => {
+  const { data } = expectOk(await who[position].user.call('GET', '/approvals/requests'), 'requests');
+  for (const request of data as Row[]) {
+    for (const values of [request.payload, request.prior_values, request.opening_reading]) checkFields(request.object_name, values ?? {}, [position], 'a request', false);
+  }
+  if (position === 'manager') expect(data.map((request: Row) => request.record_id)).toContain(records.psa_timesheet.colleague);
+});
+
+test.each(positions)('a chart of %s adds up only what they read', async (position) => {
+  for (const field of ['bill_amount', 'cost_amount']) {
+    const { status } = await who[position].user.call('POST', '/analytics/query', { cube: 'psa_time_entry', measures: [`${field}_sum`] });
+    expect(status, field).toBe(fieldsFor('psa_time_entry', [position]).includes(field) ? 200 : 403);
+  }
+});
+
 describe('somebody with several rights reads what any of them opens', () => {
   const readsAs = async (user: User, held: Position[]) => {
     for (const object of NAMES) checkFields(object, record(expectOk(await user.call('GET', `/data/${object}/${records[object].member}`), object)), held, held.join(' and '));

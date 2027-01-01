@@ -4,11 +4,13 @@ import { people, staffedProject, type Person } from '../kit/people';
 
 let app: RunningApp;
 let manager: Person;
+let finance: Person;
 let team: Person[];
 let outsider: Person;
 beforeAll(async () => {
   app = await startApp('objectstack.config.ts');
   [manager] = await people(app, 1, 'psa_project_manager');
+  [finance] = await people(app, 1, 'psa_finance');
   team = await people(app, 6, 'psa_team_member');
   [outsider] = await people(app, 1, 'psa_team_member');
 });
@@ -90,7 +92,7 @@ test('timesheets that are approved in the same moment all count toward the proje
   const answers = await Promise.all(requests.map(({ id }) => manager.user.call('POST', `/approvals/requests/${id}/approve`, { comment: 'ok' })));
   expect(answers.map((answer) => answer.status)).toEqual(Array(6).fill(200));
   // 6 people, 5 hours each, an hour costs 50 and is billed at 100.
-  const { data } = await manager.user.call('GET', `/data/psa_project/${project.id}`);
+  const { data } = await finance.user.call('GET', `/data/psa_project/${project.id}`);
   const seen = data.record ?? data;
   expect([Number(seen.actual_labor_cost), Number(seen.billable_labor_amount), Number(seen.gross_margin)]).toEqual([1500, 3000, 8500]);
 });
