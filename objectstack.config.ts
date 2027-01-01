@@ -1,4 +1,5 @@
 import { defineStack } from '@objectstack/spec';
+import pkg from './package.json' with { type: 'json' };
 import * as objects from './src/objects/index.js';
 import { allHooks } from './src/hooks/index.js';
 import * as positions from './src/positions/index.js';
@@ -31,9 +32,9 @@ const exportsOf = <M extends object>(barrel: M): M[keyof M][] => Object.values(b
 // (onEnable, functions, the collections) belong here as named exports.
 export default defineStack({
   manifest: {
-    id: 'app.objectstack.psa',
+    id: 'app.objectstack.hotpsa',
     namespace: 'psa',
-    version: '0.1.0',
+    version: pkg.version,
     type: 'app',
     name: 'HotPSA',
     // Protocol compatibility range: the metadata-protocol major this app is

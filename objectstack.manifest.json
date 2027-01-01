@@ -1,8 +1,17 @@
 {
   "$schema": "https://schemas.objectstack.dev/template-manifest.json",
   "namespace": "psa",
+  "manifestId": "app.objectstack.hotpsa",
   "displayName": "HotPSA",
-  "readmePath": "README.md",
-  "description": "Professional services automation: customers, projects, staffing, time and margin.",
-  "license": "AGPL-3.0-only"
+  "description": "Run client projects in one place: who works on them, the hours they book, and who approves those hours. For small and mid-size IT services and consulting firms.",
+  "businessFunctions": ["project"],
+  "industries": ["professional_services"],
+  "solutionType": "app",
+  "maturity": "beta",
+  "tags": ["psa", "projects", "timesheets", "staffing", "consulting", "professional-services"],
+  "iconUrl": "https://raw.githubusercontent.com/objectstack-ai/hotpsa/main/assets/icon.svg",
+  "homepageUrl": "https://github.com/objectstack-ai/hotpsa",
+  "readmePath": "listing/README.md",
+  "license": "AGPL-3.0-only",
+  "engines": { "protocol": "^19" }
 }

@@ -10,5 +10,5 @@ export const openAs = async (page: Page, app: RunningApp, { email, password }: U
   // Signing in loads the console again. Opening a page before that is over fails, because the console interrupts it.
   await expect(page).toHaveURL(/\/(apps|home)\b/, { timeout: 30_000 });
   await expect(page.locator('input[type=password]')).toBeHidden();
-  await page.goto(`${app.origin}/_console/apps/app.objectstack.psa/${path}`);
+  await page.goto(`${app.origin}/_console/apps/app.objectstack.hotpsa/${path}`);
 };
