@@ -131,7 +131,9 @@ describe('up to the closed day, hours stay as they are', () => {
     expect([data.ok, data.results[0].error]).toEqual([0, expect.stringContaining(`Time is closed through ${closed}`)]);
     const mixed = expectOk(await person.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows: ['2026-05-07', '2026-05-05', '2026-05-08'].map((day) => ({ ...row, entry_date: day })) }), 'import closed and open days');
     expect(mixed.data.results.map((one: { ok: boolean }) => one.ok)).toEqual([true, false, true]);
-    await app.database.query(`delete from psa_time_entry where psa_project = '${project.id}' and entry_date >= '2026-05-07'`);
+    for (const { id } of await app.database.query<{ id: string }>(`select id from psa_time_entry where psa_project = '${project.id}' and entry_date >= '2026-05-07'`)) {
+      expectOk(await person.user.call('DELETE', `/data/psa_time_entry/${id}`), 'delete what came in');
+    }
     const entryPath = '/data/psa_time_entry';
     for (const [path, body] of [
       [`${entryPath}/createMany`, [row]],
@@ -360,10 +362,10 @@ describe('an approved timesheet is sent back', () => {
     expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: lead.id, position: 'psa_delivery_lead' }), 'a project director again');
   });
 
-  test('not on a Closed project, where it could not be submitted again', async () => {
-    const { project, id } = await week('Over', team[2]);
+  test.each([['Closed', ['completed', 'closed']], ['Cancelled', ['cancelled']]])('not on a %s project, where it could not be submitted again', async (name, steps) => {
+    const { project, id } = await week(`Over, ${name}`, team[2]);
     await approved(team[2], id);
-    for (const status of ['completed', 'closed']) expectOk(await manager.user.call('PATCH', `/data/psa_project/${project.id}`, { status }), status);
+    for (const status of steps) expectOk(await manager.user.call('PATCH', `/data/psa_project/${project.id}`, { status }), status);
     expect(said(await sendBack(manager.user, id))).toEqual([409, 'RECORD_LOCKED', 'The project is Closed or Cancelled and takes no timesheets any more, so this one stays approved.']);
     expect(await sheet(id)).toMatchObject({ status: 'approved', sent_back_reason: null });
   });
@@ -556,6 +558,7 @@ describe('at the same moment', () => {
       back = sendBack(manager.user, id);
       expect(await pending(back)).toBe(true);
       expect(await app.database.query(`select id from psa_project where id = '${project.id}' for no key update skip locked`), 'the project is held').toEqual([]);
+      expect(await app.database.query(`select id from psa_timesheet where id = '${id}' for no key update skip locked`), 'the timesheet is held').toEqual([]);
     });
     expectOk(await back, 'send back');
   });
