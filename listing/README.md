@@ -28,14 +28,14 @@ Give each person one of these positions after you install HotPSA:
 1. Install HotPSA, with its sample data if you want to look around first: three customers with contacts, a set of rate cards and a few projects.
    No sample people or hours are added, and without sample data every list starts empty.
 2. Invite your people, and give each one a position from the table above.
-3. Open a project and add the people who work on it, each with a rate card.
+3. Open a project, choose its project manager, and add the people who work on it, each with a rate card.
 4. Ask one of them to book a day and submit the week, and approve it in the Inbox.
 
 HotPSA needs no credentials and connects to no outside service.
 
 ## Good to know
 
-- *Gross margin* is the planned revenue less the cost so far. While a project is still running it reads too high, so do not rely on it before the project ends.
+- *Gross margin* is the contract value less the cost so far. While a project is still running it reads too high, so do not rely on it before the project ends.
 - Invoices, tax and payments stay in your accounting software.
 
 ## Licence and help
