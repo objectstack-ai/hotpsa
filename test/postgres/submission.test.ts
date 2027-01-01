@@ -440,10 +440,9 @@ describe('what was submitted stays as it was', () => {
 
   test('of two moves of one entry in the same moment, the second is asked to load it again', async () => {
     const project = await staffedProject(app, manager, team, 'Moved twice');
-    const entries = [];
-    for (const day of ['2026-03-04', '2026-03-11', '2026-03-18']) entries.push(record(await book(team[0], project.id, day, 1), 'book'));
-    const [entry] = entries;
-    const answers = await queued(entries.map((one) => one.psa_timesheet), [
+    const entry = record(await book(team[0], project.id, '2026-03-04', 1), 'book');
+    for (const day of ['2026-03-11', '2026-03-18']) expectOk(await book(team[0], project.id, day, 1), 'book');
+    const answers = await queued([entry.psa_timesheet], [
       () => patchEntry(team[0], entry.id, { entry_date: '2026-03-12' }), () => patchEntry(team[0], entry.id, { entry_date: '2026-03-19' }),
     ]);
     expect(answers.map((answer) => [answer.status, answer.code])).toEqual([[200, undefined], [409, 'CONCURRENT_UPDATE']]);
