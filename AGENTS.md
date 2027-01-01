@@ -33,7 +33,8 @@ own words, quoted on the card or the pull request with their date. ⛔ A session
 
 1. **Design.** A phase, or a larger part of one, has a design in `docs/phases/<nn>/`: objects, states, a table of what each position may see and do,
    the screens as pictures, worked examples with their expected numbers, and what is left out. A session that did not write it reads it critically
-   first. The product owner agrees to it. ⛔ Until then its cards stay out of the queue and nobody writes their code.
+   first. Where it computes cost, revenue, margin or an amount to bill, another session works out its examples from the questions alone, and a
+   difference is settled before any code. The product owner agrees to it. ⛔ Until then its cards stay out of the queue and nobody writes their code.
 2. **Cards.** The agreed design is cut into issues that one session finishes in one PR. A card says who it helps, what is wanted and *Done when*,
    which can be checked. It names the shared files it changes, so that two such cards do not run at once. A card that is ready gets `pm:queue`.
 3. **Build.** The seat takes the next card, claims it and gives it a session of its own, which opens a draft PR and brings its checks to green.
