@@ -9,7 +9,7 @@ import type { HookApi } from './_hook-api.js';
  * approves their own, nor one they created.
  * One change of it at a time, so that one submission asks for one approval, and what was
  * submitted stays as it was. As the system, since the person may not edit the projects whose
- * rows it holds. What the totals write comes without it: that has its turn already.
+ * rows it holds. What the platform writes holds the timesheet first too.
  */
 const timesheetTurn: Hook = {
   name: 'timesheet_turn',
@@ -50,8 +50,9 @@ const timesheetTurn: Hook = {
     const previous = (ctx.previous ?? {}) as Record<string, unknown>;
     if (!api) return;
     if (!ctx.user?.id || ctx.session?.isSystem) {
-      // The approval writes the status, and the platform holds the project for it. The timesheet comes first here too.
-      if ('status' in input) await api.object('psa_timesheet').find({ where: { id: previous.id }, fields: ['id'], lockRows: true });
+      // The approval writes the status, and the totals follow a restore on their own. The platform holds the project for
+      // both, and the timesheet comes first here too.
+      await api.object('psa_timesheet').find({ where: { id: previous.id }, fields: ['id'], lockRows: true });
       return;
     }
     const day = (value: unknown): unknown => (typeof value === 'string' ? value.slice(0, 10) : value ?? null);

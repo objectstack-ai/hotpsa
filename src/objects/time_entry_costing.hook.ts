@@ -11,7 +11,7 @@ import type { HookApi } from './_hook-api.js';
 const timeEntryCosting: Hook = {
   name: 'time_entry_costing',
   object: 'psa_time_entry',
-  events: ['beforeInsert', 'beforeUpdate', 'beforeDelete', 'beforeRestore'],
+  events: ['beforeInsert', 'beforeUpdate', 'beforeDelete', 'beforeRestore', 'afterRestore'],
   priority: 100,
   runAs: 'system',
   refusals: {
@@ -46,7 +46,7 @@ const timeEntryCosting: Hook = {
         named: { message: 'Hours can only be booked by people staffed on the project "{{project}}". Ask its project manager to add you.' },
         not_theirs: { message: 'Hours are entered and changed only by the person who worked them.' },
         keeps_their_own: { message: 'Only the person and whoever created a timesheet enter and change its hours. Ask them, or choose New Timesheet for Somebody Else under My Timesheets, and add the hours there. Somebody else then approves it.' },
-        stays: { message: 'These hours are on a timesheet that somebody else created for the person, so they cannot move to another one. Delete this entry, and enter the hours again where they belong.' },
+        stays: { message: 'Hours move only to a timesheet of the same person that the same user created. Delete this entry, and enter the hours again where they belong.' },
       },
     },
   },
@@ -88,6 +88,11 @@ const timeEntryCosting: Hook = {
 
     const sheetId = refId(pick('psa_timesheet'));
     if (!sheetId) return;
+    if (ctx.event === 'afterRestore') {
+      // By now its timesheet is back too, or was there all along. One that was deleted in the same moment is not.
+      if (await api.object('psa_timesheet').findOne({ where: { id: sheetId }, fields: ['id'] })) return;
+      throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE', reason: 'timesheet' });
+    }
     const fromId = ctx.event === 'beforeUpdate' ? refId(previous.psa_timesheet) : '';
     const sheetIds = [sheetId, fromId].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
     // Holds the timesheet until this entry is saved, and writes nothing to it: a submission comes before it or after it.
@@ -102,7 +107,7 @@ const timeEntryCosting: Hook = {
     }
     const sheet = held.find((one) => one.id === sheetId);
     if (!sheet) {
-      // Restored together with its timesheet, which the platform writes after this. An entry alone it refuses itself.
+      // An entry that is restored together with its timesheet comes first. `afterRestore` looks whether the timesheet followed.
       if (ctx.event === 'beforeDelete' || ctx.event === 'beforeRestore') return;
       throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE', reason: 'timesheet' });
     }
@@ -124,9 +129,10 @@ const timeEntryCosting: Hook = {
     const states = [sheet.status, leaving?.status];
     if (byPerson && states.includes('approved')) throw Object.assign(new Error(), { code: 'RECORD_LOCKED', reason: 'approved' });
     if (byPerson && states.includes('submitted')) throw Object.assign(new Error(), { code: 'RECORD_LOCKED' });
-    // Hours stay with who entered them, so that the approval goes on leaving them out.
+    // Hours stay with their person and with who entered them, so that the approval goes on leaving both out.
     const creator = refId(leaving?.entered_by);
-    if (byPerson && creator && creator !== refId(leaving?.owner_id) && creator !== refId(sheet.entered_by)) {
+    const another = leaving !== undefined && refId(leaving.owner_id) !== refId(sheet.owner_id);
+    if (byPerson && (another || (creator && creator !== refId(leaving?.owner_id) && creator !== refId(sheet.entered_by)))) {
       throw Object.assign(new Error(), { code: 'FORBIDDEN', reason: 'stays' });
     }
     if (ctx.event === 'beforeDelete') return;
