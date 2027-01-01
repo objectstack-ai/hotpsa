@@ -82,6 +82,8 @@ Project Accountant is a new position. Cost is opened person by person: a project
 | People | name and job | name and job | keeps them | keeps them |
 | Set *sees cost*; close time through a day | no | no | no | yes |
 
+- **An administrator follows the same rule**: without a position they see no price, cost or margin, and with Project Accountant all three. This keeps money out of sight by default. It is not a barrier, because an administrator can give any position, also to
+  themselves; that is also the way back when the only project accountant leaves. Where money is closed to an administrator, the page says so and names the step.
 - Cost and margin stand in records of their own (`psa_project_cost`, `psa_job_cost`, `psa_month_cost`), not in fields of the project. They are shared with the project's manager and the project directors, each only with *sees cost*, and with the project accountants.
   Who becomes or stops being manager or project director, gets or loses the mark, or becomes inactive, gets or loses them at once; the lists of readers are also worked out again every night. When somebody stops being a project director and
   the platform cannot tell the app at once, reading asks for the position as well as the list. The user of a person cannot be changed once it is set, and only a project accountant sets or clears the mark, also when a person is created or imported.
