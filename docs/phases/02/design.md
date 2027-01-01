@@ -177,6 +177,22 @@ project that was refused why. A row that is submitted or approved cannot be type
 **Projects** gets the column *budget used* and the marks of rule 15. **Project Margins** is a list beside it: project, manager, earned, cost so far, forecast margin, budget margin, and the marks of rule 24 and of the target. It holds the projects
 whose cost its reader sees. No number or mark of cost is copied onto the project.
 
+**Overview** is a dashboard, the first entry of the menu for project managers, delivery leads, Finance and administrators. A team member starts on My Week instead. Jack asked for it on 2027-01-01, after trying the app.
+
+- at the top: active projects, hours booked this week, timesheets that wait for approval, and those of last week that were not submitted
+- hours of the last 12 weeks, billable and not billable; approved hours of the last 30 days by project; projects by status; projects by share of the budget used
+- the timesheets that have waited longest, and active projects that end within 30 days or are past their end
+- only for whoever sees cost: how many projects have a forecast margin below the target, and forecast margin beside budget margin by project
+
+Everybody sees their own share: a project manager the projects they manage. What a reader may not see is not there at all, neither empty nor zero. The dashboard works out no amount of its own.
+
+**The name in the app** is *Projects & Time*, because employees do not know the word PSA. HotPSA is the name of the product and stands on the marketplace. All positions begin with *Project*, so that
+an administrator with several apps can tell them apart: the Delivery Lead of this design is shown as *Project Director*, and Finance as *Project Finance*.
+
+**Colours:** each family of objects has one in the menu and on its records: projects teal, people purple, time orange, customers blue, money green. Red is kept for alerts.
+
+**Sample data** shows a company at work: people, staffing and weeks of hours counted back from the day of the installation, with timesheets in each state.
+
 **Import** from spreadsheets: customers, people, cost of people (Finance), rate cards, projects, jobs on projects, people on projects. A second import of the same file changes nothing.
 
 ## What the host has to know
@@ -190,7 +206,7 @@ and the test kit set it. Where it is off, the page says so, and hours can still 
 |---|---|
 | Billing, billing batches, adjustments, charging hours over, whether rebilled expenses count toward the cap, a monthly fee that changes, prices that begin on a day, taking prices again in bulk, a price of one person, receipts | 0.3 |
 | Bookings, leave, open jobs, utilization, the share of a person that is available | 0.4 |
-| Overview, revenue forecast, AI that drafts | 1.0 |
+| On the Overview: staffing, amounts to bill and the revenue forecast, with the phases that bring them; AI that drafts | 0.3 to 1.0 |
 | Several currencies, month-end closing of revenue, paying expenses back to employees | not before 1.0 |
 
 ## Left open by the product design, and agreed here
