@@ -70,6 +70,7 @@ describe('the project boots and serves what src/ holds', () => {
       psa_project_member: 'purple',
       psa_time_entry: 'orange',
       psa_timesheet: 'orange',
+      psa_person_week: 'orange',
       psa_customer: 'blue',
       psa_contact: 'blue',
       psa_rate_card: 'green',

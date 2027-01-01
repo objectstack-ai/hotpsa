@@ -1,0 +1,74 @@
+// Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
+
+import type { HookApi } from '../objects/_hook-api.js';
+
+interface Context {
+  api: HookApi & { transaction: <T>(work: (tx: HookApi) => Promise<T>) => Promise<T> };
+  timezone?: string;
+  log: { info: (text: string, data?: unknown) => void; error: (text: string, data?: unknown) => void };
+}
+
+/**
+ * Asks for the hours of the week before a Monday: everybody who is active and on an active project gets their row in
+ * `psa_person_week`, once. What the row says, `person_week.hook.ts` works out, and `timesheet_reminder.flow.ts` tells whoever is missing.
+ *
+ * `asked`: the Monday for which an administrator starts it by hand. Without one it is the job that looks at the clock: it does its
+ * work on Monday from 9 o'clock in the company's time zone, and nothing at any other time.
+ *
+ * The job and the action carry the text of this function, so it uses nothing from outside itself.
+ */
+async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number }> {
+  const ref = (value: unknown): string => (typeof value === 'string' ? value : String((value as { id?: unknown } | null)?.id ?? ''));
+  const unique = (ids: string[]): string[] => ids.filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
+  const clock = new Intl.DateTimeFormat('en-CA', {
+    timeZone: ctx.timezone ?? 'UTC', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type: string): string => clock.find((one) => one.type === type)?.value ?? '';
+  const monday = asked || `${part('year')}-${part('month')}-${part('day')}`;
+  const hour = Number(part('hour'));
+  if (new Date(`${monday}T00:00:00Z`).getUTCDay() !== 1) return { asked: 0 };
+  const week = new Date(Date.parse(`${monday}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+  if (!asked) {
+    if (hour < 9) return { asked: 0 };
+    // After that hour only a run that did not happen is made up for: who joins a project later this Monday is not asked for last week.
+    const [done] = hour === 9 ? [] : await ctx.api.object('psa_person_week').find({ where: { week_start: week, checked_at: { $ne: null } }, fields: ['id'], top: 1 });
+    if (done) return { asked: 0 };
+  }
+
+  const projects = await ctx.api.object('psa_project').find({ where: { status: 'active' }, fields: ['id'] });
+  const staffed = projects.length === 0 ? [] : await ctx.api.object('psa_project_member').find({
+    where: { psa_project: { $in: projects.map((one) => String(one.id)) } }, fields: ['id', 'person'],
+  });
+  const gone = (await ctx.api.object('psa_person').find({ where: { active: false }, fields: ['id', 'user'] })).map((one) => ref(one.user));
+  const known = (await ctx.api.object('psa_person_week').find({ where: { week_start: week, checked_at: { $ne: null } }, fields: ['id', 'person'] })).map((one) => ref(one.person));
+  const people = unique(staffed.map((one) => ref(one.person))).filter((id) => !gone.includes(id) && !known.includes(id));
+
+  let count = 0;
+  const failed: string[] = [];
+  // One person at a time, so that nobody who books in this moment waits for all the others.
+  for (const person of people) {
+    try {
+      await ctx.api.transaction(async (tx) => {
+        await tx.object('sys_user').find({ where: { id: person }, fields: ['id'], lockRows: true });
+        const [row] = await tx.object('psa_person_week').find({ where: { person, week_start: week }, fields: ['id', 'checked_at'] });
+        if (row?.checked_at) return; // another server was faster
+        const checked_at = new Date().toISOString();
+        if (row) await tx.object('psa_person_week').update({ id: String(row.id), checked_at }, { where: { id: row.id } });
+        else await tx.object('psa_person_week').insert({ person, week_start: week, checked_at });
+        count += 1;
+      });
+    } catch (error) {
+      failed.push(person);
+      ctx.log.error('The week of a person could not be checked', { person, week, reason: String((error as Error)?.message ?? error) });
+    }
+  }
+  if (failed.length > 0) throw new Error(`The week from ${week} could not be checked for ${failed.length} of ${people.length} people. Those who are left are tried again by the next run.`);
+  return { asked: count };
+}
+
+/** `checkWeek` as the script of a job or an action. `monday`: an expression for the day it is started for. */
+export const checkWeekScript = (monday: string) => ({
+  language: 'js' as const,
+  source: `return await (${checkWeek.toString()})(ctx, ${monday});`,
+  capabilities: ['api.read' as const, 'api.write' as const, 'api.transaction' as const, 'log' as const],
+});
