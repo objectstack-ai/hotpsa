@@ -35,7 +35,7 @@ const timesheetApprover: Hook = {
       return;
     }
     // Holds the project until this is saved: a change of its manager comes either before it or after it.
-    // ⛔ Hold no timesheet before it: a booking holds the project first, and the two would block each other.
+    // ⛔ In the order that `time_entry_turn.hook.ts` names: the timesheet is held already.
     const projectId = pick('psa_project');
     const [project] = projectId
       ? await api.object('psa_project').find({ where: { id: projectId }, fields: ['id', 'project_manager'], lockRows: true })
