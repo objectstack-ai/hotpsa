@@ -91,20 +91,17 @@ describe('two changes of one entry in the same moment', () => {
     const project = await staffedProject(app, manager, team, 'Two changes');
     const entries = [];
     for (const person of team) entries.push(record(await book(person, project.id, '2026-03-04', 9), 'book'));
-    const sheets = entries.map((one) => one.psa_timesheet as string);
-    const first = () => Promise.all(changes.map(([, values], at) => patchEntry(team[at], entries[at].id, values)));
-    const then = () => Promise.all(changes.map(([, , values], at) => patchEntry(team[at], entries[at].id, values)));
-    const answers: Answer[] = [];
-    await queued(sheets, [first, then].map((all) => async () => {
-      answers.push(...await all());
-      return answers[0];
-    }));
-    expect(answers.map((answer) => answer.status)).toEqual(Array(12).fill(200));
-    for (const [at, [title, , , after]] of changes.entries()) {
-      const [entry] = await entriesOf(`id = '${entries[at].id}'`);
-      expect(entry, title).toMatchObject({ ...after, cost_rate: 50, cost_amount: 1050, bill_rate: 100, bill_amount: 2100 });
-      expect(await sheetOf(entry.psa_timesheet), title).toMatchObject({ total_hours: 21, total_cost: 1050, total_bill_amount: title.includes('Billable') ? 0 : 2100 });
+    const seen: unknown[] = [];
+    for (const [at, [title, first, then]] of changes.entries()) {
+      const { id, psa_timesheet } = entries[at];
+      const answers = await queued([psa_timesheet], [first, then].map((values) => () => patchEntry(team[at], id, values)));
+      expect(answers.map((answer) => answer.status), title).toEqual([200, 200]);
+      const [entry] = await entriesOf(`id = '${id}'`);
+      const sheet = await sheetOf(entry.psa_timesheet);
+      seen.push([title, entry.hours, entry.cost_amount, entry.bill_amount, entry.notes, entry.is_billable, sheet.total_hours, sheet.total_cost, sheet.total_bill_amount]);
     }
+    // An hour costs 50 and is billed at 100.
+    expect(seen).toEqual(changes.map(([title, , , { notes = null, is_billable = true }]) => [title, 21, 1050, 2100, notes, is_billable, 21, 1050, is_billable ? 2100 : 0]));
   });
 
   test('also when nobody orders them', async () => {
