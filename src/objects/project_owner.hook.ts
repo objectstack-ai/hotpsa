@@ -13,7 +13,7 @@ const projectOwner: Hook = {
   description: 'Leave the project without an owner.',
   handler: async (ctx: HookContext) => {
     const input = ctx.input as Record<string, unknown> | undefined;
-    if (input && (ctx.event === 'beforeInsert' || 'owner_id' in input)) input.owner_id = null;
+    if (input) input.owner_id = null;
   },
 };
 

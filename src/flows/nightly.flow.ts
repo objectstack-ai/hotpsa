@@ -72,7 +72,12 @@ export const NightlyFlow: Flow = {
     // One at a time here too: several saved in one write would all be given the manager of the last.
     eachOf('each_missed', 'Once more, for those that failed', cel`vars.missed`, tried('check_missed', 'note_failed', cel`item`, { failed: cel`vars.failed + [item]` })),
     { id: 'any_failed', type: 'decision', label: 'Did one fail again?' },
-    { ...takeAnew('check_failed', cel`vars.failed[0]`), label: 'The first of them: what fails now, fails the run' },
+    {
+      id: 'not_done',
+      type: 'end',
+      label: 'Not done',
+      config: { outcome: 'refused', message: 'The nightly run went over every project, and could not put right the margin of some. Why stands on the failed steps of this run.' },
+    },
     { id: 'end', type: 'end', label: 'End' },
   ],
   edges: [
@@ -81,9 +86,8 @@ export const NightlyFlow: Flow = {
     { id: 'e_found', source: 'find_margins', target: 'each_margin', type: 'default' },
     { id: 'e_checked', source: 'each_margin', target: 'each_missed', type: 'default' },
     { id: 'e_missed', source: 'each_missed', target: 'any_failed', type: 'default' },
-    { id: 'e_failed', source: 'any_failed', target: 'check_failed', type: 'conditional', label: 'yes', condition: P`size(vars.failed) > 0` },
+    { id: 'e_failed', source: 'any_failed', target: 'not_done', type: 'conditional', label: 'yes', condition: P`size(vars.failed) > 0` },
     { id: 'e_none', source: 'any_failed', target: 'end', type: 'conditional', label: 'no', condition: P`size(vars.failed) == 0` },
-    { id: 'e_done', source: 'check_failed', target: 'end', type: 'default' },
   ],
 };
 

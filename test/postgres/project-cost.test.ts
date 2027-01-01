@@ -222,6 +222,14 @@ test('whoever made the project, or its first booking, reads its cost no more tha
   }
 });
 
+test('a sample project, which an administrator owns at first, belongs to nobody once it is handed to a project manager', async () => {
+  const [manager] = await people(app, 1, MANAGER);
+  const [lead] = await people(app, 1, DIRECTOR);
+  const { id } = await one(`select id from psa_project where name = 'Clinic Operations Pilot'`);
+  expectOk(await handOver(lead, id, manager), 'hand over');
+  expect(await one(`select owner_id, project_manager from psa_project where id = '${id}'`)).toEqual({ owner_id: null, project_manager: manager.id });
+});
+
 test('a week that is moved counts on the project where it ends up, and the cost follows the name of its project', async () => {
   const [manager] = await people(app, 1, MANAGER);
   const [worker] = await people(app, 1, 'psa_team_member');
@@ -461,7 +469,10 @@ describe('the nightly run', () => {
     expect(await state()).toEqual(right);
 
     await spoil('Once A', 'Once B', 'Broken Heath', 'Heath');
-    expect((await run()).ok).toBe(false);
+    const answer = await run();
+    const refused = { status: 'refused', refusalMessage: expect.stringContaining('could not put right the margin of some') };
+    expect(answer.data).toMatchObject(refused);
+    expect(expectOk(await app.owner.call('GET', '/automation/nightly/runs'), 'its history').data.runs[0]).toMatchObject(refused);
     expect(await state()).toEqual({ ...right, 'Broken Heath': ['Broken Heath (spoilt)', wrong.id] });
 
     await app.database.query('drop trigger refuses on psa_project_cost');
