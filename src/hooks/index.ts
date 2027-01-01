@@ -1,4 +1,5 @@
 // Every hook of the app. Each hook file sits beside the object it runs on.
+import personHooks from '../objects/person.hook.js';
 import projectMemberHooks from '../objects/project_member.hook.js';
 import projectStaffingHooks from '../objects/project_staffing.hook.js';
 import timeEntryTurn from '../objects/time_entry_turn.hook.js';
@@ -9,4 +10,4 @@ import timesheetApprover from '../objects/timesheet_approver.hook.js';
 import timesheetTurn from '../objects/timesheet_turn.hook.js';
 import timesheetSubmit from '../objects/timesheet_submit.hook.js';
 
-export const allHooks = [...projectMemberHooks, ...projectStaffingHooks, timeEntryTurn, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover];
+export const allHooks = [...personHooks, ...projectMemberHooks, ...projectStaffingHooks, timeEntryTurn, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover];

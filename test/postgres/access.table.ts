@@ -1,0 +1,237 @@
+import type { Person } from '../kit/people';
+
+/**
+ * Who may see and do what: the table of the design (docs/phases/02/design.md) for each object, as the tests read it. ⛔ Written from the design,
+ * never from what the app answers.
+ *
+ * A card that adds an object adds one entry here; one that adds a field adds its name to one of the groups. `access.test.ts` then tries all of it
+ * over HTTP as every position, and `security.test.ts` compares it with `src/security`.
+ */
+export const POSITIONS = {
+  member: { position: 'psa_team_member', set: 'psa_project_member' },
+  manager: { position: 'psa_project_manager', set: 'psa_project_manager' },
+  lead: { position: 'psa_delivery_lead', set: 'psa_delivery_lead' },
+  finance: { position: 'psa_finance', set: 'psa_finance' },
+} as const;
+export type Position = keyof typeof POSITIONS;
+
+/** Who reads the fields of a group. */
+export const READERS = {
+  everyone: ['member', 'manager', 'lead', 'finance'],
+  /** What the customer pays: nobody on the team. */
+  price: ['manager', 'lead', 'finance'],
+  /** What is known of a person beside the name. */
+  keepers: ['lead', 'finance'],
+  /** What people cost and what follows from it, and who sees that. */
+  finance: ['finance'],
+} satisfies Record<string, Position[]>;
+export type Group = keyof typeof READERS;
+
+/** Who takes what they read out as a file. */
+export const EXPORTERS: Position[] = ['manager', 'lead', 'finance'];
+
+/**
+ * The objects of the platform that every position may use, and how. ⛔ Most others keep what records of the app hold, in columns that no rule on a
+ * field of the app closes: a run of a flow has the cost of a timesheet in it. One is added only after reading it over HTTP as a team member.
+ */
+export const COLLABORATION = {
+  sys_attachment: { allowRead: true, allowCreate: true, allowDelete: true },
+  sys_comment: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true },
+  sys_activity: { allowRead: true },
+};
+
+/** What the platform adds to every record. */
+export const PLATFORM_FIELDS = [
+  'id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'organization_id', 'owner_id', 'owning_company_id', 'queue',
+];
+
+/**
+ * Whose records. `own`: those of the person. `project`: also those of the others on a project on which they are, or which they manage.
+ */
+export type Reach = 'own' | 'project' | 'all';
+export interface Rights {
+  read: Reach;
+  create?: true;
+  edit?: Reach;
+  delete?: true;
+  /** What `src/security` says beside that, where the records that the object shares are not enough. */
+  also?: { allowTransfer?: true; viewAllRecords?: true; modifyAllRecords?: true; readScope?: string; writeScope?: string };
+}
+
+/** Somebody who works on a project that somebody manages. */
+export interface Place {
+  project: string;
+  manager: Person;
+  person: Person;
+  finance: Person;
+  /** The id that a query of the database finds. */
+  id(sql: string): Promise<string>;
+  /** Somebody who is on no project and not among the people yet. */
+  newcomer(): Promise<Person>;
+}
+
+export interface ObjectAccess {
+  /** Every field of the object, under who reads it. */
+  fields: Partial<Record<Group, string[]>>;
+  rights: Record<Position, Rights>;
+  /** A record of this place, made here unless it is there already. What belongs to a whole project is the same one for everybody on it. */
+  record(place: Place): Promise<string>;
+  /** What somebody would save who makes another one. */
+  values(place: Place): Promise<Record<string, unknown>>;
+  /** A change that is harmless. */
+  change: Record<string, unknown>;
+}
+
+const MONDAYS = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2027, 0, 4 + 7 * week)).toISOString().slice(0, 10));
+const sunday = (monday: string) => new Date(Date.parse(monday) + 6 * 86_400_000).toISOString().slice(0, 10);
+
+export const ACCESS: Record<string, ObjectAccess> = {
+  psa_customer: {
+    fields: { everyone: ['name', 'status', 'industry', 'website', 'billing_address', 'notes'] },
+    rights: {
+      member: { read: 'all' },
+      manager: { read: 'all', create: true, edit: 'project' },
+      lead: { read: 'all', create: true, edit: 'all', delete: true, also: { viewAllRecords: true, modifyAllRecords: true } },
+      finance: { read: 'all' },
+    },
+    record: ({ id, project }) => id(`select psa_customer as id from psa_project where id = '${project}'`),
+    values: async () => ({ name: 'Another customer' }),
+    change: { notes: 'Changed' },
+  },
+
+  psa_contact: {
+    fields: { everyone: ['name', 'psa_customer', 'job_title', 'email', 'phone'] },
+    rights: {
+      member: { read: 'all' },
+      manager: { read: 'all', create: true, edit: 'project', delete: true },
+      lead: { read: 'all', create: true, edit: 'all', delete: true },
+      finance: { read: 'all' },
+    },
+    record: async ({ id, project, manager }) => {
+      const customer = await id(`select psa_customer as id from psa_project where id = '${project}'`);
+      return (await manager.user.create('psa_contact', { name: 'Somebody there', psa_customer: customer })).id;
+    },
+    values: async ({ id, project }) => ({ name: 'Somebody else', psa_customer: await id(`select psa_customer as id from psa_project where id = '${project}'`) }),
+    change: { job_title: 'Changed' },
+  },
+
+  psa_person: {
+    fields: { everyone: ['name'], keepers: ['user', 'weekly_hours', 'active'], finance: ['sees_cost'] },
+    rights: {
+      member: { read: 'all' },
+      manager: { read: 'all' },
+      lead: { read: 'all', create: true, edit: 'all' },
+      finance: { read: 'all', create: true, edit: 'all' },
+    },
+    record: async ({ person, finance }) => (await finance.user.create('psa_person', { user: person.id, sees_cost: true })).id,
+    values: async ({ newcomer }) => ({ user: (await newcomer()).id }),
+    change: { weekly_hours: 32 },
+  },
+
+  psa_project: {
+    fields: {
+      everyone: [
+        'project_number', 'name', 'kind', 'billing_type', 'status', 'description', 'psa_customer', 'source_project', 'planned_start', 'planned_end',
+        'actual_start', 'actual_end', 'time_entry_locked', 'project_manager', 'team_members',
+      ],
+      price: ['planned_revenue', 'billable_labor_amount'],
+      finance: ['actual_labor_cost', 'gross_margin', 'gross_margin_percent'],
+    },
+    rights: {
+      member: { read: 'project' },
+      manager: { read: 'project', create: true, edit: 'project', also: { allowTransfer: true } },
+      lead: { read: 'all', create: true, edit: 'all', also: { allowTransfer: true } },
+      finance: { read: 'all' },
+    },
+    record: async ({ project }) => project,
+    values: async () => ({ name: 'Another project', kind: 'internal' }),
+    change: { description: 'Changed' },
+  },
+
+  psa_project_member: {
+    fields: {
+      everyone: ['psa_project', 'person', 'person_name', 'responsibility', 'rate_card', 'allocation_percent', 'start_date', 'end_date', 'is_billable'],
+    },
+    rights: {
+      member: { read: 'project' },
+      manager: { read: 'project', create: true, edit: 'project', delete: true },
+      lead: { read: 'all', create: true, edit: 'all', delete: true },
+      finance: { read: 'all' },
+    },
+    record: ({ id, project, person }) => id(`select id from psa_project_member where psa_project = '${project}' and person = '${person.id}'`),
+    values: async ({ project, newcomer }) => ({ psa_project: project, person: (await newcomer()).id, responsibility: 'consultant' }),
+    change: { allocation_percent: 50 },
+  },
+
+  psa_rate_card: {
+    fields: {
+      everyone: ['name', 'seniority', 'unit', 'is_internal', 'effective_from', 'effective_to'],
+      price: ['bill_rate'],
+      finance: ['cost_rate'],
+    },
+    rights: {
+      member: { read: 'all' },
+      manager: { read: 'all' },
+      lead: { read: 'all', edit: 'all', also: { writeScope: 'org' } },
+      finance: { read: 'all', create: true, edit: 'all', delete: true, also: { viewAllRecords: true, modifyAllRecords: true } },
+    },
+    record: ({ id, project }) => id(`select distinct rate_card as id from psa_project_member where psa_project = '${project}'`),
+    values: async () => ({ name: 'Another card', seniority: 'senior', unit: 'hour', bill_rate: 100, cost_rate: 50 }),
+    change: { effective_to: '2030-12-31' },
+  },
+
+  psa_timesheet: {
+    fields: {
+      everyone: ['name', 'psa_project', 'period_start', 'period_end', 'status', 'approver', 'entered_by', 'total_hours', 'billable_hours', 'notes'],
+      price: ['total_bill_amount'],
+      finance: ['total_cost'],
+    },
+    rights: {
+      member: { read: 'own', create: true, edit: 'own', delete: true },
+      manager: { read: 'project', create: true, edit: 'own', delete: true },
+      lead: { read: 'all', create: true, edit: 'own', delete: true },
+      finance: { read: 'all', create: true, edit: 'own', delete: true },
+    },
+    // Submitted, because that is when a project manager is asked for it.
+    record: async ({ id, project, person }) => {
+      await person.user.create('psa_time_entry', { psa_project: project, entry_date: '2026-03-04', hours: 8 });
+      const sheet = await id(`select id from psa_timesheet where psa_project = '${project}' and owner_id = '${person.id}'`);
+      await person.user.call('PATCH', `/data/psa_timesheet/${sheet}`, { status: 'submitted' });
+      return sheet;
+    },
+    values: async ({ project }) => {
+      const monday = MONDAYS.shift()!;
+      return { psa_project: project, period_start: monday, period_end: sunday(monday) };
+    },
+    change: { notes: 'Changed' },
+  },
+
+  psa_time_entry: {
+    fields: {
+      everyone: ['psa_project', 'entry_date', 'psa_timesheet', 'hours', 'is_billable', 'notes'],
+      price: ['bill_rate', 'bill_amount'],
+      finance: ['cost_rate', 'cost_amount'],
+    },
+    rights: {
+      member: { read: 'own', create: true, edit: 'own', delete: true },
+      manager: { read: 'project', create: true, edit: 'own', delete: true },
+      lead: { read: 'all', create: true, edit: 'own', delete: true },
+      finance: { read: 'all', create: true, edit: 'own', delete: true },
+    },
+    record: ({ id, project, person }) => id(`select id from psa_time_entry where psa_project = '${project}' and owner_id = '${person.id}'`),
+    values: async ({ project }) => ({ psa_project: project, entry_date: MONDAYS.shift(), hours: 1 }),
+    change: { notes: 'Changed' },
+  },
+};
+
+/** The fields of an object that a position reads, without those of the platform. */
+export const fieldsFor = (object: string, positions: Position[]) =>
+  Object.entries(ACCESS[object].fields).flatMap(([group, names]) => (READERS[group as Group].some((one) => positions.includes(one)) ? names : []));
+
+/** Every field that the table names for an object. */
+export const allFields = (object: string) => Object.values(ACCESS[object].fields).flat();
+
+/** What to do about a field that nobody thought of. It is the message of every test that meets one. */
+export const unknownField = (object: string, field: string) =>
+  `${object}.${field} is not in the table of who may see what. Look up who may see it in docs/phases/02/design.md, and put it into one group of ` +
+  `\`fields\` of ${object} in test/postgres/access.table.ts. When that is not \`everyone\`, close it by name in src/security/permission-sets.ts too.`;

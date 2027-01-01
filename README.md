@@ -12,15 +12,17 @@ HotPSA is made for small and mid-size IT services and consulting firms. It is pr
 - **Projects**: presales, delivery or internal, from Draft to Closed, with contract value, labor cost and gross margin.
 - **Staffing**: who works on a project, in what responsibility, at which rate card. The project manager is chosen on the
   project, which puts them on the staffing; a project cannot be Active without one.
+- **People**: who works here, their hours a week, and a mark that only Finance sets: who is to see cost and margin. Nothing reads the mark yet.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
 - **Time**: book hours by project and day; the week's timesheet is created for you. The project manager approves it in
   the Inbox, and only approved time counts toward the project. Nobody approves their own.
 
 | Position | Can |
 | --- | --- |
-| Delivery Lead | read and edit every project, approve the project managers' own time, see cost and margin, keep the rate cards |
-| Project Manager | open and staff projects, approve their team's time, see cost and margin |
-| Project Team Member | read the projects they are staffed on and book their own time, without cost or margin |
+| Finance | read every project and timesheet with cost and margin, keep the people and the rate cards, decide who sees cost |
+| Delivery Lead | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards, without cost or margin |
+| Project Manager | open and staff projects, approve their team's time, see prices, without cost or margin |
+| Project Team Member | read the projects they are staffed on and book their own time, without prices, cost or margin |
 
 ## Not here yet
 

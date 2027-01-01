@@ -10,6 +10,7 @@ mid-size IT services and consulting firms that keep this in spreadsheets today. 
 - **Customers and contacts**: a short list of who the work is for.
 - **Projects**: presales, delivery or internal work, from draft to closed.
 - **Staffing**: who works on a project, in what responsibility, at which rate.
+- **People**: who works for you, and their hours a week.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
 - **Time**: people book hours by project and day, and submit their week. The project manager approves it. Only approved time counts, and nobody approves their own.
 
@@ -19,15 +20,17 @@ Give each person one of these positions after you install HotPSA:
 
 | Position | Can |
 | --- | --- |
-| Delivery Lead | read and edit every project, approve the project managers' own time, see cost, keep the rate cards |
-| Project Manager | open and staff projects, approve their team's time, see cost |
-| Project Team Member | read the projects they are staffed on and book their own time; cost and margin stay hidden |
+| Finance | read every project and timesheet, see cost and margin, keep the people and the rate cards |
+| Delivery Lead | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards; cost and margin stay hidden |
+| Project Manager | open and staff projects, approve their team's time, see prices; cost and margin stay hidden |
+| Project Team Member | read the projects they are staffed on and book their own time; prices, cost and margin stay hidden |
 
 ## Start in four steps
 
 1. Install HotPSA, with its sample data if you want to look around first: three customers with contacts, a set of rate cards and a few projects.
    No sample people or hours are added, and without sample data every list starts empty.
-2. Invite your people, and give each one a position from the table above.
+2. Invite your people, and give each one a position from the table above. An administrator who also holds one of the other positions needs Finance too before they
+   can enter cost or set *Sees Cost*.
 3. Open a project, choose its project manager, and add the people who work on it, each with a rate card.
 4. Ask one of them to book a day and submit the week, and approve it in the Inbox.
 
