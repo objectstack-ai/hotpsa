@@ -9,7 +9,7 @@ the core of phase 2, which has an acceptance of its own (#31).
 ## How
 
 `main` at 7ff895c, from a fresh clone: `pnpm install --frozen-lockfile`, `pnpm build`, and the built artifact alone started with `objectstack start` in
-production mode on an empty PostgreSQL 16 database. The first account was made on the sign-up page, the others by that administrator, each with one position.
+production mode on an empty PostgreSQL 16 database. The first account was made on the sign-up page, the others over HTTP by that administrator, each with one position.
 Chromium, at 1440 × 900 and as an iPhone 13.
 
 ## The walk
@@ -22,7 +22,7 @@ Each line was done in the browser twice, once on the computer and once at phone 
 | Project Manager | made a customer and a project of 12,000.00, put themselves on it as manager and a consultant with that card | done |
 | Team Member | booked 6.5 and 4 hours on two days | one timesheet was made for the week, 10.50 hours |
 | Team Member | submitted, recalled, submitted again | Submitted, Draft, Submitted |
-| Project Manager | rejected with a reason | Rejected; a rejection without a reason is refused |
+| Project Manager | rejected with a reason | Rejected |
 | Team Member | read the reason, set the timesheet back to Draft, corrected 4 hours to 5, submitted | done, 11.50 hours. The way back is the menu on the status; no button says so |
 | Project Manager | approved from the Inbox | Approved |
 | Project Manager, Delivery Lead | opened the project | cost 818.80, billable 1,598.50, margin 11,181.20, 93.2 %: as worked out by hand |
