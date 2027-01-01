@@ -191,6 +191,22 @@ describe('on Monday', () => {
     await back('psa_timesheet', sheet);
   });
 
+  test('a timesheet that comes back waits for the settings before it holds the person, as every booking does', async () => {
+    const person = await member();
+    const { id: project } = await staffedProject(app, manager, [person], 'Comes back');
+    expectOk(await book(person, project), 'book');
+    const sheet = await sheetOf(person, project);
+    const bin = expectOk(await person.user.call('DELETE', `${SHEETS}/${sheet}`), 'delete').data.recycleBinEntryId;
+    let answer!: Promise<Answer>;
+    await app.database.atOnce(async (database) => {
+      await database.query(`select id from psa_settings for no key update`);
+      answer = app.owner.call('POST', `${SHEETS}/recycle-bin/${bin}/restore`, {});
+      await expect.poll(() => app.database.query(`select pid from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`), { timeout: 10_000 }).not.toEqual([]);
+      expect(await database.query(`select id from sys_user where id = '${person.id}' for no key update skip locked`), 'the person is free').toHaveLength(1);
+    });
+    expect((await answer).status).not.toBe(500);
+  });
+
   test('a week that was there before Monday is asked for too', async () => {
     const person = await member();
     await staffedProject(app, manager, [person], 'There before');
