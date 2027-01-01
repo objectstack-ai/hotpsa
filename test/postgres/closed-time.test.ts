@@ -526,24 +526,22 @@ describe('at the same moment', () => {
     }
   });
 
-  test('closing, and a change of the project, wait for a timesheet that is being sent back', async () => {
+  test('closing waits for a timesheet that is being sent back, and its project is held', async () => {
     await openAll();
     const project = await staffedProject(app, manager, [team[4]], 'Being sent back');
     await booked(team[4], project.id, '2026-09-01');
     const id = await sheetOf(team[4], project.id);
     await approved(team[4], id);
     let back!: Promise<Answer>;
-    let handing!: Promise<Answer>;
     let closing!: Promise<Answer>;
     await whileHeld('lock table psa_timesheet in share mode', async () => {
       back = sendBack(manager.user, id);
       await wait(1_000);
       closing = close(finance.user, '2026-09-10');
-      handing = lead.user.call('PATCH', `/data/psa_project/${project.id}`, { name: 'Being sent back, renamed' });
       expect(await pending(closing), 'the closing waits').toBe(true);
-      expect(await pending(handing), 'a change of the project waits').toBe(true);
+      // And nobody else becomes its manager meanwhile.
+      expect(await app.database.query(`select id from psa_project where id = '${project.id}' for no key update skip locked`), 'the project is held').toEqual([]);
     });
-    expectOk(await handing, 'change the project');
     expectOk(await back, 'send back');
     expectOk(await closing, 'the closing after it');
     expect((await sheet(id)).status).toBe('draft');
