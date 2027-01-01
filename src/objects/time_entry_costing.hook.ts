@@ -5,7 +5,8 @@ import type { HookApi } from './_hook-api.js';
 
 /**
  * `time_entry_costing` (as the system, since the person may not read the cost rate) copies
- * the rate card's rates once, keeps the amounts, and holds the entry to its timesheet.
+ * the rate card's rates once, keeps the amounts, and holds the entry to its timesheet: an
+ * entry is saved before the week is submitted, and is in it, or it is refused.
  */
 const timeEntryCosting: Hook = {
   name: 'time_entry_costing',
@@ -15,6 +16,7 @@ const timeEntryCosting: Hook = {
   runAs: 'system',
   refusals: {
     RECORD_LOCKED: { message: 'This timesheet has been submitted, so its hours cannot change. Send it back to Draft to correct them.', status: 409 },
+    CONCURRENT_UPDATE: { message: 'This time entry has just been changed somewhere else. Load it again, and repeat your change if it is still needed.', status: 409 },
     VALIDATION_FAILED: {
       message: 'The date {{day}} is outside this timesheet\'s period ({{from}} – {{to}}).',
       status: 400,
@@ -69,16 +71,30 @@ const timeEntryCosting: Hook = {
 
     const sheetId = refId(pick('psa_timesheet'));
     if (!sheetId) return;
-    const sheet = await api.object('psa_timesheet').findOne({
-      where: { id: sheetId },
-      fields: ['id', 'owner_id', 'psa_project', 'period_start', 'period_end', 'status'],
-    });
+    const fromId = ctx.event === 'beforeUpdate' ? refId(previous.psa_timesheet) : '';
+    const sheetIds = [sheetId, fromId].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
+    const named = await api.object('psa_timesheet').find({ where: { id: { $in: sheetIds } }, fields: ['id', 'psa_project'] });
+    // Holds the project and then the timesheet until this entry is saved, and writes nothing to them: a submission comes
+    // before it or after it. Everybody takes a staffing row first, then the project, then the timesheet
+    // (`time_entry_turn.hook.ts`, `timesheet_turn.hook.ts`), so that no two wait for each other.
+    const projectIds = named.map((one) => refId(one.psa_project)).filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
+    for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+    const held: Record<string, unknown>[] = [];
+    for (const id of sheetIds) {
+      held.push(...await api.object('psa_timesheet').find({
+        where: { id },
+        fields: ['id', 'owner_id', 'psa_project', 'period_start', 'period_end', 'status'],
+        lockRows: true,
+      }));
+    }
+    const sheet = held.find((one) => one.id === sheetId);
     if (!sheet) return;
-
-    const fromId = refId(previous.psa_timesheet);
-    const leaving = ctx.event === 'beforeUpdate' && fromId && fromId !== sheetId
-      ? await api.object('psa_timesheet').findOne({ where: { id: fromId }, fields: ['id', 'status'] })
-      : null;
+    const leaving = fromId !== sheetId ? held.find((one) => one.id === fromId) : undefined;
+    if (previous.id) {
+      // While this waited, the entry may have moved to a timesheet that is not held here.
+      const entry = await api.object('psa_time_entry').findOne({ where: { id: previous.id }, fields: ['id', 'psa_timesheet'] });
+      if (!entry || refId(entry.psa_timesheet) !== refId(previous.psa_timesheet)) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
+    }
     if (byPerson && [sheet.status, leaving?.status].some((s) => s === 'submitted' || s === 'approved')) {
       throw refuse(
         'This timesheet has been submitted, so its hours cannot change. Send it back to Draft to correct them.',

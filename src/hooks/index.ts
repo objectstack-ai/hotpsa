@@ -6,6 +6,7 @@ import timeEntryTimesheet from '../objects/time_entry_timesheet.hook.js';
 import timeEntryCosting from '../objects/time_entry_costing.hook.js';
 import timesheetHooks from '../objects/timesheet.hook.js';
 import timesheetApprover from '../objects/timesheet_approver.hook.js';
+import timesheetTurn from '../objects/timesheet_turn.hook.js';
 import timesheetSubmit from '../objects/timesheet_submit.hook.js';
 
-export const allHooks = [...projectMemberHooks, ...projectStaffingHooks, timeEntryTurn, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetSubmit, timesheetApprover];
+export const allHooks = [...projectMemberHooks, ...projectStaffingHooks, timeEntryTurn, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover];
