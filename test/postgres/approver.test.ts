@@ -277,9 +277,16 @@ describe('in the same moment', () => {
     ])));
     // A booking that comes after the submission is refused, because the week is submitted.
     expect(answers.filter((answer) => !answer.ok && answer.code !== 'RECORD_LOCKED').map((answer) => `${answer.status} ${answer.code} ${answer.message}`)).toEqual([]);
-    for (const id of ids.flat()) {
+    for (const [at, id] of ids.flat().entries()) {
       expect(await sheet(id)).toMatchObject({ status: 'submitted', approver: before.id });
-      expect(new Set((await asked(id)).flatMap((request) => request.people))).toEqual(new Set([before.id]));
+      expect((await asked(id)).map((request) => [request.status, request.people])).toEqual([['pending', [before.id]]]);
+      // The day that was there, and each of the two that was accepted, 8 hours each: on the timesheet, and on what the approver was sent.
+      const [first, , last] = answers.slice(at * 3);
+      const hours = 8 * (1 + Number(first.ok) + Number(last.ok));
+      const [seen] = await app.database.query<{ total_hours: string; payload_json: string }>(
+        `select total_hours, payload_json from psa_timesheet t join sys_approval_request r on r.record_id = t.id where t.id = '${id}'`,
+      );
+      expect([Number(seen.total_hours), Number(JSON.parse(seen.payload_json).total_hours)]).toEqual([hours, hours]);
     }
   });
 });
