@@ -104,13 +104,19 @@ export default defineStack({
   // Sample rows (src/data/): each boot inserts a row that is missing and
   // leaves one that exists as it is. A list written in place, so a seed kept
   // outside src/data/ can be listed beside them.
-  data: [...exportsOf(data), ...company],
+  data: exportsOf(data),
 
-  // For `pnpm dev` alone: accounts of made-up people, so that the sample rows show a company at work, and a plugin that
-  // lets them submit the weeks that wait for approval.
+  // For `pnpm dev` alone: made-up people with accounts, the rows that show them at work, and a plugin that lets them submit the
+  // weeks that wait for approval. `objectstack build` leaves `demoStaff` and `devPlugins` out. So no installation holds these
+  // rows, whatever its NODE_ENV: in `data` above, `env` would keep them out of production only.
+  // The weeks come first in the list: they name this app as what they depend on, which starts it, and its hooks, before the
+  // rows are loaded.
   demoStaff,
   devLogins,
-  devPlugins: [new URL('./src/data/demo_weeks.plugin.mjs', import.meta.url).href],
+  devPlugins: [
+    new URL('./src/data/demo_weeks.plugin.mjs', import.meta.url).href,
+    { id: 'app.objectstack.hotpsa.demo', version: pkg.version, type: 'plugin', name: 'HotPSA demo', engines: { protocol: '^19' }, data: company },
+  ],
 
   // Knowledge sources (src/knowledge/). One needs no entry in `requires`: the
   // source itself brings the knowledge service, which serves it only once an

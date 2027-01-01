@@ -94,6 +94,9 @@ describe('the demo of `pnpm dev`', () => {
       select (select sum(total_hours) from psa_timesheet where psa_project = p.id)::float as hours, actual_labor_cost::float as cost, billable_labor_amount::float as bill
       from psa_project p where name = 'Route Planning Assessment'`);
     expect(route).toEqual({ hours: 287, cost: 27070, bill: 50400 });
+    // Clinic Operations Rollout, its approved weeks: Priya and Anna 231 h at 170 = 39,270, Tom and Yuki 296 h at 130 = 38,480.
+    const [clinic] = await database.query(`select billable_labor_amount::float as bill from psa_project where name = 'Clinic Operations Rollout'`);
+    expect(clinic).toEqual({ bill: 77750 });
   });
 
   test('shows a company that works by the rules of the app', async () => {
@@ -174,10 +177,13 @@ describe('the demo of `pnpm dev`', () => {
 });
 
 /** As on the marketplace: what is built holds no demo accounts, so it brings the projects without people. */
-describe('the built app, without demo accounts', () => {
+describe.each([
+  ['in production', {}],
+  ['on a staging server', { NODE_ENV: 'staging' }], // a name the platform does not know: there it loads rows of every `env`
+])('the built app, without demo accounts, %s', (_, settings: Record<string, string>) => {
   let app: RunningApp;
   beforeAll(async () => {
-    app = await startApp('objectstack.config.ts');
+    app = await startApp('objectstack.config.ts', { settings });
   });
   afterAll(() => app?.stop());
 
@@ -187,6 +193,6 @@ describe('the built app, without demo accounts', () => {
         (select count(*)::int from psa_timesheet) as weeks, (select count(*)::int from psa_time_entry) as entries,
         (select count(*)::int from psa_project) as projects, (select count(*)::int from psa_customer) as customers, (select count(*)::int from psa_rate_card) as cards`);
     expect(rows).toEqual({ users: 1, people: 0, staffing: 0, weeks: 0, entries: 0, projects: 4, customers: 3, cards: 5 });
-    expect(app.serverLog()).not.toMatch(/\[Seeder\].*(dropped|error)|\[SeedLoader\] Cannot|demo weeks/i);
+    expect(app.serverLog()).not.toMatch(/\[Seeder\].*(dropped|error)|\[SeedLoader\] Cannot (?!determine the runtime environment)|demo weeks/i);
   });
 });

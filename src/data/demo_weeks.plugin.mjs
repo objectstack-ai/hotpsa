@@ -34,9 +34,12 @@ const decideWeeks = async (ctx) => {
 export default {
   name: 'app.objectstack.hotpsa.demo-weeks',
   version: '1.0.0',
+  dependencies: ['plugin.app.app.objectstack.hotpsa'],
   init: async () => {},
   start: async (ctx) => {
     ctx.hook('app:seeded', async () => {
+      // It comes once for each package that loads rows, and the demo is one beside the app.
+      if (ctx.getService('seed-settlement').snapshot().inFlight > 0) return;
       await decideWeeks(ctx).then(
         () => ctx.logger.info('The demo weeks are in.'),
         (error) => ctx.logger.warn(`The demo weeks could not all be submitted: ${error.message}`),

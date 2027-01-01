@@ -11,23 +11,20 @@ import { TimeEntry } from '../objects/time_entry.object.js';
 import { Timesheet } from '../objects/timesheet.object.js';
 
 /**
- * A company at work: who works on what, and the hours of the last eight weeks. `pnpm dev` alone loads it, because its people (`demo_staff.ts`)
- * exist nowhere else.
+ * A company at work: who works on what, and the hours of the last eight weeks. `pnpm dev` alone loads it, as one of the
+ * `devPlugins` of `objectstack.config.ts`, because its people (`demo_staff.ts`) exist nowhere else. No build holds these rows.
  *
  * Totals, cost and approvers are never written here: the app works them out as these rows are saved. Nothing may ask for an approval while rows
  * are loaded, so the weeks that wait are loaded as drafts, and `demo_weeks.plugin.mjs` lets their people submit them.
  *
  * Every row that holds a date has an id of its own. By its date a later start would take it for another row.
  */
-const env: ['dev'] = ['dev'];
-
 const [GRETA, FARAH, PRIYA, MARCUS, ANNA, ELENA, TOM, YUKI] = [
   'Greta Holm', 'Farah Nasser', 'Priya Raman', 'Marcus Feld', 'Anna Lindqvist', 'Elena Costa', 'Tom Becker', 'Yuki Sato',
 ];
 const [SENIOR, CONSULTANT, ARCHITECT, INTERNAL] = ['Senior Consultant', 'Consultant', 'Lead Architect', 'Internal Delivery'];
 
 const people = defineSeed(Person, {
-  env,
   externalId: 'user',
   records: [
     { user: GRETA, sees_cost: true },
@@ -42,7 +39,6 @@ const people = defineSeed(Person, {
 });
 
 const customers = defineSeed(Customer, {
-  env,
   externalId: 'name',
   records: [
     { name: 'Kestrel Insurance', status: 'active', industry: 'Insurance', website: 'https://kestrel-insurance.example' },
@@ -50,7 +46,6 @@ const customers = defineSeed(Customer, {
 });
 
 const contacts = defineSeed(Contact, {
-  env,
   externalId: 'email',
   records: [
     { name: 'Noor Haddad', psa_customer: 'Kestrel Insurance', job_title: 'Head of Claims', email: 'noor@kestrel-insurance.example' },
@@ -73,7 +68,6 @@ const PROJECTS = {
 type ProjectKey = keyof typeof PROJECTS;
 
 const projects = defineSeed(Project, {
-  env,
   externalId: 'name',
   records: [
     {
@@ -183,14 +177,12 @@ const staffed = TEAM.map(({ project, person, responsibility, card, share }) => (
 }));
 
 const staffing = defineSeed(ProjectMember, {
-  env,
   externalId: ['psa_project', 'person'],
   records: staffed.filter(({ responsibility }) => responsibility !== 'project_manager'),
 });
 
-/** The app itself puts a project manager on the staffing, without a rate card. So each start writes these again. */
+/** The app itself puts a project manager on the staffing, without a rate card. So each start writes these again, also over a change somebody made. */
 const managers = defineSeed(ProjectMember, {
-  env,
   externalId: ['psa_project', 'person'],
   mode: 'update',
   records: staffed.filter(({ responsibility }) => responsibility === 'project_manager').map(({ responsibility: _, ...row }) => row),
@@ -209,7 +201,6 @@ const WEEKS = TEAM.flatMap(({ project, person, weeks }) => weeks.flatMap((text, 
 
 /** The app names the approver when a week is submitted. So one that is approved is loaded as submitted first, and then set to approved. */
 const timesheets = defineSeed(Timesheet, {
-  env,
   externalId: 'id',
   records: WEEKS.map(({ id, project, person, weeksAgo, approved }) => ({
     id, owner_id: person, psa_project: PROJECTS[project], status: approved ? 'submitted' : 'draft',
@@ -217,7 +208,6 @@ const timesheets = defineSeed(Timesheet, {
   })),
 });
 const timesheetsApproved = defineSeed(Timesheet, {
-  env,
   externalId: 'id',
   mode: 'update',
   records: WEEKS.filter(({ approved }) => approved).map(({ id }) => ({ id, status: 'approved' })),
@@ -235,7 +225,6 @@ const WORK: Record<ProjectKey, string[]> = {
 };
 
 const timeEntries = defineSeed(TimeEntry, {
-  env,
   externalId: 'id',
   records: WEEKS.flatMap(({ id, project, weeksAgo, hours }) => hours.flatMap((worked, day) => (worked === 0 ? [] : [{
     id: `${id}_${day + 1}`, psa_timesheet: id, entry_date: fromMonday(day - 7 * weeksAgo), hours: worked,
@@ -246,7 +235,6 @@ const timeEntries = defineSeed(TimeEntry, {
 /** `pnpm dev` makes this account itself. Like everybody, it sees cost and margin only with a position that opens them. */
 const administrator: Seed = {
   object: 'sys_user_position',
-  env,
   externalId: ['user_id', 'position'],
   records: [{ user_id: 'Dev Admin', position: 'psa_finance' }],
 };

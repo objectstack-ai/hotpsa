@@ -9,7 +9,6 @@ let open = false;
 beforeAll(async () => {
   stack = await bootStack({
     ...config,
-    data: [], // the sample projects need the staffing that is refused here
     hooks: [
       ...(config.hooks ?? []),
       { name: 'staffing_closed', object: 'psa_project_member', events: ['beforeInsert', 'beforeDelete'], handler: async () => { if (!open) throw new Error('Staffing is closed.'); } },
