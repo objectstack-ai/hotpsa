@@ -207,6 +207,14 @@ test.each(positions)('a chart of %s adds up only what they read', async (positio
   }
 });
 
+test('no refusal tells a delivery lead what a rate card costs', async () => {
+  // It costs 51. A price that is refused below that, and taken above, would say so.
+  for (const bill_rate of [200, 51, 50, 1]) {
+    const answer = await who.lead.user.call('PATCH', `/data/psa_rate_card/${records.psa_rate_card.member}`, { bill_rate });
+    expect([answer.status, answer.message], `a price of ${bill_rate}`).toEqual([200, undefined]);
+  }
+});
+
 describe('somebody with several rights reads what any of them opens', () => {
   const readsAs = async (user: User, held: Position[]) => {
     for (const object of NAMES) checkFields(object, record(expectOk(await user.call('GET', `/data/${object}/${records[object].member}`), object)), held, held.join(' and '));
