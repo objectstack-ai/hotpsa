@@ -24,7 +24,7 @@ const submit = async (person: Person, project: string) =>
   expectOk(await person.user.call('PATCH', `${SHEETS}/${await sheetOf(person, project)}`, { status: 'submitted' }), 'submit');
 const weekOf = async (person: Person, week = WEEK): Promise<Row | undefined> =>
   (await app.database.query<Row>(
-    `select id, owner_id, name, not_submitted, all_submitted, nothing_to_book, nothing_set_by, missing_in_people, checked_at, reminded_at, managers
+    `select id, owner_id, name, not_submitted, all_submitted, nothing_to_book, nothing_set_by, missing_in_people, checked_at, reminded_at
      from psa_person_week where person = '${person.id}' and week_start::date = '${week}'`,
   ))[0];
 const ask = (user: User, monday = MONDAY) => user.action('psa_person_week', 'remind_for_week', { monday });
@@ -107,8 +107,12 @@ describe('on Monday', () => {
 
   test('somebody who is staffed but not in People is marked, until they are added', async () => {
     expect(await weekOf(who.unknown)).toMatchObject({ missing_in_people: true, not_submitted: true });
+    // Also in a week that is off the list.
+    expectOk(await nothing(who.unknown, who.unknown, '2026-02-23'), 'nothing to book');
+    expect(await weekOf(who.unknown, '2026-02-23')).toMatchObject({ missing_in_people: true });
     await finance.user.create('psa_person', { user: who.unknown.id });
     expect(await weekOf(who.unknown)).toMatchObject({ missing_in_people: false, not_submitted: true });
+    expect(await weekOf(who.unknown, '2026-02-23')).toMatchObject({ missing_in_people: false });
   });
 
   test('who submits the rest later leaves the list, and who recalls it comes back without another reminder', async () => {
@@ -118,6 +122,73 @@ describe('on Monday', () => {
     expectOk(await who.half.user.call('POST', `/approvals/requests/${request.id}/recall`, {}), 'recall');
     await expect.poll(async () => (await weekOf(who.half))?.not_submitted, { timeout: 20_000 }).toBe(true);
     expect(await noticesOf(who.half)).toHaveLength(1);
+  });
+
+  test('who had submitted on Monday and recalls it later comes onto the list, and is not reminded', async () => {
+    const sheet = await sheetOf(who.done, project);
+    const [request] = await app.database.query<Row>(`select id from sys_approval_request where status = 'pending' and record_id = '${sheet}'`);
+    expectOk(await who.done.user.call('POST', `/approvals/requests/${request.id}/recall`, {}), 'recall');
+    await expect.poll(async () => (await weekOf(who.done))?.not_submitted, { timeout: 20_000 }).toBe(true);
+    await new Promise((done) => setTimeout(done, 2_000));
+    expect(await noticesOf(who.done)).toHaveLength(0);
+    // Without its hours and its timesheet it is a week in which nothing was booked.
+    await submit(who.done, project);
+    expect(await weekOf(who.done)).toMatchObject({ all_submitted: true, not_submitted: false });
+  });
+
+  test('deleted hours and deleted timesheets count no longer', async () => {
+    const person = await member();
+    await staffedProject(app, manager, [person], 'Deleted').then(async ({ id }) => {
+      const kept = recordOf(expectOk(await book(person, id, WEDNESDAY, 2), 'book'));
+      await submit(person, id);
+      expectOk(await ask(app.owner), 'ask');
+      expect(await weekOf(person)).toMatchObject({ all_submitted: true, not_submitted: false });
+      const sheet = await sheetOf(person, id);
+      const [request] = await app.database.query<Row>(`select id from sys_approval_request where record_id = '${sheet}'`);
+      expectOk(await person.user.call('POST', `/approvals/requests/${request.id}/recall`, {}), 'recall');
+      await expect.poll(async () => (await weekOf(person))?.not_submitted, { timeout: 20_000 }).toBe(true);
+      // Hours refuse Nothing to Book until the last of them is gone: with the timesheet, or one by one.
+      const { id: week } = (await weekOf(person))!;
+      const say = () => person.user.call('PATCH', `${WEEKS}/${week}`, { nothing_to_book: true });
+      expect((await say()).status).toBe(400);
+      expectOk(await person.user.call('DELETE', `/data/psa_time_entry/${kept.id}`), 'delete the hours');
+      expectOk(await say(), 'nothing to book');
+      expect(await weekOf(person)).toMatchObject({ nothing_to_book: true, not_submitted: false });
+      const moved = recordOf(expectOk(await book(person, id, '2026-03-12', 2), 'book in the week after'));
+      expect(await weekOf(person)).toMatchObject({ nothing_to_book: true });
+      expectOk(await person.user.call('PATCH', `/data/psa_time_entry/${moved.id}`, { entry_date: WEDNESDAY }), 'move here');
+      expect(await weekOf(person)).toMatchObject({ nothing_to_book: false, not_submitted: true });
+    });
+  });
+
+  test('submitted hours that are left make the week complete when the draft beside them is deleted or moved', async () => {
+    const person = await member();
+    const [one, two] = await Promise.all(['Kept', 'Dropped'].map((name) => staffedProject(app, manager, [person], name)));
+    expectOk(await book(person, one.id), 'book');
+    await submit(person, one.id);
+    for (const leave of ['hours', 'move', 'timesheet'] as const) {
+      const entry = recordOf(expectOk(await book(person, two.id, WEDNESDAY, 1), 'book'));
+      if (leave === 'hours') expectOk(await ask(app.owner), 'ask');
+      expect((await weekOf(person))?.not_submitted, leave).toBe(true);
+      if (leave === 'hours') expectOk(await person.user.call('DELETE', `/data/psa_time_entry/${entry.id}`), 'delete');
+      if (leave === 'move') expectOk(await person.user.call('PATCH', `/data/psa_time_entry/${entry.id}`, { entry_date: '2026-03-25' }), 'move');
+      if (leave === 'timesheet') {
+        const [{ id }] = await app.database.query<Row>(`select psa_timesheet as id from psa_time_entry where id = '${entry.id}'`);
+        expectOk(await person.user.call('DELETE', `${SHEETS}/${id}`), 'delete');
+      }
+      expect(await weekOf(person), leave).toMatchObject({ all_submitted: true, not_submitted: false });
+    }
+  });
+
+  test('a week that was there before Monday is asked for too', async () => {
+    const person = await member();
+    await staffedProject(app, manager, [person], 'There before');
+    const { id } = recordOf(expectOk(await nothing(person, person), 'nothing to book'));
+    expectOk(await person.user.call('PATCH', `${WEEKS}/${id}`, { nothing_to_book: false }), 'taken away');
+    expect(await weekOf(person)).toMatchObject({ not_submitted: false, checked_at: null });
+    expectOk(await ask(app.owner), 'ask');
+    expect(await weekOf(person)).toMatchObject({ id, not_submitted: true });
+    await expect.poll(async () => (await noticesOf(person)).length, { timeout: 30_000 }).toBe(1);
   });
 
   test('who becomes inactive leaves the list, and comes back with them', async () => {
@@ -158,6 +229,39 @@ describe('nothing to book', () => {
     }
   });
 
+  test('whoever may not is not told whether the week is there', async () => {
+    const [stranger] = await people(app, 1, 'psa_team_member');
+    const said = async (by: Person, week: string) => {
+      const { status, code, message } = await nothing(by, person, week);
+      return { status, code, message };
+    };
+    for (const by of [stranger, other, finance]) {
+      const there = await said(by, weekNo(0));
+      expect(there.status).toBe(403);
+      expect(there).toEqual(await said(by, weekNo(15)));
+    }
+  });
+
+  test('the manager does while the project is active, and no longer once it is on hold', async () => {
+    const one = await member();
+    const { id } = await staffedProject(app, other, [one], 'Held');
+    const row = recordOf(expectOk(await nothing(other, one, weekNo(0)), 'set'));
+    expectOk(await other.user.call('PATCH', `/data/psa_project/${id}`, { status: 'on_hold' }), 'hold');
+    expect((await nothing(other, one, weekNo(1))).status).toBe(403);
+    expect((await set(other, row.id, false)).ok).toBe(false);
+    expect((await other.user.call('GET', `${WEEKS}/${row.id}`)).status).toBe(404);
+    expectOk(await other.user.call('PATCH', `/data/psa_project/${id}`, { status: 'active' }), 'go on');
+    expectOk(await set(other, row.id, false), 'take it away');
+  });
+
+  test('a week without Nothing to Book is not added by hand, and not even an administrator gives one to somebody else', async () => {
+    const made = await person.user.call('POST', WEEKS, { person: person.id, week_start: weekNo(16) });
+    expect([made.status, made.message]).toEqual([400, 'Tick Nothing to Book. Every other week comes here by itself.']);
+    const { id } = (await weekOf(person, weekNo(0)))!;
+    expect((await app.owner.call('PATCH', `${WEEKS}/${id}`, { owner_id: other.id })).ok).toBe(false);
+    expect(await weekOf(person, weekNo(0))).toMatchObject({ owner_id: person.id });
+  });
+
   test('nobody else does', async () => {
     const [stranger] = await people(app, 1, 'psa_team_member');
     const { id } = (await weekOf(person, weekNo(0)))!;
@@ -172,7 +276,7 @@ describe('nothing to book', () => {
 
   test('what the row says beside that, and whose it is, nobody writes', async () => {
     const before = await weekOf(person, weekNo(0));
-    const forged = { all_submitted: true, not_submitted: true, missing_in_people: true, nothing_set_by: other.id, checked_at: '2026-01-01T00:00:00Z', reminded_at: '2026-01-01T00:00:00Z', managers: [other.id] };
+    const forged = { all_submitted: true, not_submitted: true, missing_in_people: true, nothing_set_by: other.id, checked_at: '2026-01-01T00:00:00Z', reminded_at: '2026-01-01T00:00:00Z' };
     for (const by of [person, manager, lead]) {
       await by.user.call('PATCH', `${WEEKS}/${before!.id}`, forged);
       for (const change of [{ person: other.id }, { owner_id: other.id }, { week_start: weekNo(9) }]) expect((await by.user.call('PATCH', `${WEEKS}/${before!.id}`, change)).ok, JSON.stringify(change)).toBe(false);
@@ -259,6 +363,31 @@ describe('several things at once', () => {
     for (const person of team) expect((await weekOf(person))?.not_submitted).toBe(true);
     await Promise.all(team.flatMap((person) => projects.map((project) => submit(person, project))));
     for (const person of team) expect(await weekOf(person)).toMatchObject({ not_submitted: false, all_submitted: true });
+  });
+
+  test('a project is handed over, put on hold and staffed as fast after years of weeks', async () => {
+    const team = await Promise.all(Array.from({ length: 12 }, () => member()));
+    const { id } = await staffedProject(app, manager, team, 'For years');
+    expectOk(await ask(app.owner), 'ask');
+    const columns = (await app.database.query<Row>(`select column_name as name from information_schema.columns where table_name = 'psa_person_week' and column_name not in ('id', 'week_start')`))
+      .map(({ name }) => `"${name}"`).join(', ');
+    await app.database.query(
+      `insert into psa_person_week (id, week_start, ${columns}) select md5(w.id || n), w.week_start - n * 7, ${columns}
+       from psa_person_week w, generate_series(1, 150) n where w.week_start::date = '${WEEK}' and w.person in (${team.map((one) => `'${one.id}'`).join(', ')})`,
+    );
+    const count = async (user: User) => {
+      const where = { person: { $in: team.map((one) => one.id) } };
+      return Number(expectOk(await user.call('POST', `${WEEKS}/query`, { where, aggregations: [{ function: 'count', alias: 'n' }] }), 'count').data.records[0]?.n ?? 0);
+    };
+    expect([await count(manager.user), await count(other.user)]).toEqual([12 * 151, 0]);
+    const start = Date.now();
+    expectOk(await manager.user.call('PATCH', `/data/psa_project/${id}`, { project_manager: other.id }), 'hand over');
+    expect([await count(manager.user), await count(other.user)]).toEqual([0, 12 * 151]);
+    for (const status of ['on_hold', 'active']) expectOk(await other.user.call('PATCH', `/data/psa_project/${id}`, { status }), status);
+    const [row] = await app.database.query<Row>(`select id from psa_project_member where psa_project = '${id}' and person = '${team[0].id}'`);
+    expectOk(await other.user.call('DELETE', `/data/psa_project_member/${row.id}`), 'take off the team');
+    expect(await count(other.user)).toBe(11 * 151);
+    expect(Date.now() - start).toBeLessThan(10_000);
   });
 
   test('a new manager sees the weeks at once and the one before no longer, also while everybody books', async () => {

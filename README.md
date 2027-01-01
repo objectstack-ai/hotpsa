@@ -30,7 +30,7 @@ app is called *Projects & Time*.
 ## Not here yet
 
 Budgets, tasks and project plans, project expenses, a to-bill list, dashboards, languages other than English, and a
-connection to HotCRM. Gross margin is the contract value less the cost so far, so it reads too high until a project ends. When a user is renamed, their staffing rows show the old name until each row is saved again.
+connection to HotCRM. Gross margin is the contract value less the cost so far, so it reads too high until a project ends. When a user is renamed, their staffing rows and their weeks show the old name until each is saved again.
 
 ## Run it
 

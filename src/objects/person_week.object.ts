@@ -7,7 +7,10 @@ import { ObjectSchema, Field } from '@objectstack/spec/data';
  * and every count of it read this row, and nobody works it out a second time.
  *
  * A row is made on Monday for the week before (`check_week.ts`), or earlier by whoever chooses *Nothing to Book*. From then on it
- * follows the hours, the timesheets, the people and the projects. `person_week.hook.ts` alone works out what it says.
+ * follows the hours, the timesheets and People. `person_week.hook.ts` alone works out what it says.
+ *
+ * Who sees it is asked of the projects at each request and never written here (`TIME_POLICIES` in `src/security/time.rights.ts`): a row is added for
+ * everybody in every week, and a project that is handed over would have to change them all.
  */
 export const PersonWeek = ObjectSchema.create({
   name: 'psa_person_week',
@@ -100,14 +103,6 @@ export const PersonWeek = ObjectSchema.create({
       label: 'Reminded At',
       group: 'basic',
       readonly: true,
-    }),
-
-    managers: Field.lookup('sys_user', {
-      label: 'Project Managers',
-      group: 'basic',
-      multiple: true,
-      readonly: true,
-      description: 'Who manages an active project that the person is on. They see this week.',
     }),
   },
 

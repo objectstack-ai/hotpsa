@@ -3,13 +3,16 @@ import { TimesheetReminderJob } from './src/jobs/index.js';
 
 // When the job of Monday does its work. What it does then is tested on the running app (test/postgres/person_week.test.ts).
 type Query = { where: Record<string, unknown> };
-const run = async (instant: string, timezone: string | undefined, asked = false) => {
+/** `before`: when the job has run before, and did not fail. */
+const run = async (instant: string, timezone: string | undefined, before?: string) => {
   vi.useFakeTimers({ now: new Date(instant), toFake: ['Date'] });
   const made: string[] = [];
   const find = (object: string, { where }: Query) => {
     if (object === 'psa_project') return [{ id: 'project' }];
     if (object === 'psa_project_member') return [{ id: 'staffing', person: 'one' }, { id: 'again', person: 'one' }];
-    return object === 'psa_person_week' && asked && !('person' in where) ? [{ id: 'week', person: 'somebody else' }] : [];
+    if (object !== 'sys_job_run' || !before || where.status !== 'success') return [];
+    const { $gte, $lte } = where.started_at as { $gte: string; $lte: string };
+    return before >= $gte && before <= $lte ? [{ id: 'run' }] : [];
   };
   const api = {
     object: (object: string) => ({
@@ -42,8 +45,12 @@ describe('the reminder on Monday', () => {
     expect(await run(instant, timezone)).toEqual(expected);
   });
 
-  it('later that Monday it makes up for a run that did not happen, and does not ask who joined since', async () => {
-    expect(await run('2026-03-09T15:00:00Z', 'UTC')).toEqual(['one 2026-03-02']);
-    expect(await run('2026-03-09T15:00:00Z', 'UTC', true)).toEqual([]);
+  it.each([
+    ['none before', undefined, ['one 2026-03-02']],
+    ['one at 8:45, which was too early', '2026-03-09T08:45:00.500Z', ['one 2026-03-02']],
+    ['one at 9:00, which asked everybody', '2026-03-09T09:00:00.500Z', []],
+    ['one at 14:45', '2026-03-09T14:45:00.500Z', []],
+  ])('at 15:00 it makes up for a run that did not happen, and does not ask who joined since: %s', async (_, before, expected) => {
+    expect(await run('2026-03-09T15:00:00.400Z', 'UTC', before)).toEqual(expected);
   });
 });

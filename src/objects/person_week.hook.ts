@@ -27,6 +27,7 @@ const personWeekState: Hook = {
       message: 'The person and the week cannot be changed. Create another one instead.',
       status: 400,
       reasons: {
+        nothing_chosen: { message: 'Tick Nothing to Book. Every other week comes here by itself.' },
         no_week: { message: 'Choose the week.' },
         has_hours: { message: 'There are hours in this week, so there was something to book. Delete them first if they are wrong.' },
         too_far: { message: 'This can be said for past weeks, this week and the next one.' },
@@ -34,7 +35,7 @@ const personWeekState: Hook = {
     },
     DUPLICATE_VALUE: { message: 'This week is there already. Open it, and choose Nothing to Book there.', status: 409 },
   },
-  description: 'Work out whether everything was submitted and who sees this week, and refuse Nothing to Book while the week has hours.',
+  description: 'Work out whether everything was submitted, and refuse Nothing to Book while the week has hours.',
   handler: async (ctx: HookContext) => {
     function refId(value: unknown): string {
       if (typeof value === 'string') return value;
@@ -49,8 +50,6 @@ const personWeekState: Hook = {
     const previous = (ctx.previous ?? {}) as Record<string, unknown>;
     const inserting = ctx.event === 'beforeInsert';
     const byPerson = Boolean(ctx.user?.id) && !ctx.session?.isSystem;
-    // `person_week_managers.hook.ts` has worked out the managers, and nothing else changes with them.
-    if (!inserting && !byPerson && 'managers' in input && !('all_submitted' in input)) return;
 
     const DAY = 86_400_000;
     const date = (value: unknown): string => (typeof value === 'string' ? value.slice(0, 10) : value instanceof Date ? value.toISOString().slice(0, 10) : '');
@@ -63,11 +62,24 @@ const personWeekState: Hook = {
     if (!given || !Number.isFinite(Date.parse(`${given}T00:00:00Z`))) throw fail('VALIDATION_FAILED', 'no_week');
     const monday = mondayOf(given);
     const sunday = plus(monday, 6);
-    if (!inserting && (('person' in input && refId(input.person) !== person) || ('week_start' in input && date(input.week_start) !== given))) {
+    if (!inserting && (('person' in input && refId(input.person) !== person) || ('week_start' in input && date(input.week_start) !== given)
+      || (byPerson && 'owner_id' in input && refId(input.owner_id) !== person))) {
       throw fail('VALIDATION_FAILED');
     }
 
     const [user] = await api.object('sys_user').find({ where: { id: person }, fields: ['id', 'name'], lockRows: true });
+    // First of all: whoever may not, must not learn whether the week is there.
+    const FOR_ALL = ['psa_delivery_lead', 'platform_admin', 'org_owner', 'org_admin'];
+    if (byPerson && ctx.user?.id !== person && !((ctx.session?.positions ?? []) as string[]).some((one) => FOR_ALL.includes(one))) {
+      const staffed = await api.object('psa_project_member').find({ where: { person }, fields: ['id', 'psa_project'] });
+      const [managed] = staffed.length === 0 ? [] : await api.object('psa_project').find({
+        where: { id: { $in: staffed.map((one) => refId(one.psa_project)) }, status: 'active', project_manager: ctx.user?.id },
+        fields: ['id'],
+        top: 1,
+      });
+      if (!managed) throw fail('FORBIDDEN');
+    }
+    if (byPerson && inserting && input.nothing_to_book !== true) throw fail('VALIDATION_FAILED', 'nothing_chosen');
     // While this waited for its turn, the row may have been made, or changed.
     const [row] = await api.object('psa_person_week').find({
       where: { person, week_start: monday },
@@ -75,17 +87,6 @@ const personWeekState: Hook = {
     });
     if (inserting && row) throw fail('DUPLICATE_VALUE');
     const before = row ?? {};
-
-    const staffed = await api.object('psa_project_member').find({ where: { person }, fields: ['id', 'psa_project'] });
-    const projects = staffed.length === 0 ? [] : await api.object('psa_project').find({
-      where: { id: { $in: staffed.map((one) => refId(one.psa_project)) }, status: 'active' },
-      fields: ['id', 'project_manager'],
-    });
-    const managers = projects.map((one) => refId(one.project_manager)).filter((id, i, all) => id !== '' && id !== person && all.indexOf(id) === i).sort();
-    if (byPerson && ctx.user?.id !== person && !managers.includes(ctx.user?.id ?? '')) {
-      const FOR_ALL = ['psa_delivery_lead', 'platform_admin', 'org_owner', 'org_admin'];
-      if (!((ctx.session?.positions ?? []) as string[]).some((one) => FOR_ALL.includes(one))) throw fail('FORBIDDEN');
-    }
 
     // Ordinary hours are above zero. A correction takes hours away: it says nothing about this week.
     const sheets = await api.object('psa_timesheet').find({
@@ -124,7 +125,6 @@ const personWeekState: Hook = {
     input.not_submitted = missing;
     // Asked for now and missing: `timesheet_reminder.flow.ts` tells the person, once.
     input.reminded_at = before.reminded_at ?? (missing && !before.checked_at ? checked : null);
-    input.managers = managers;
   },
 };
 

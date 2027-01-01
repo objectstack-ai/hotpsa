@@ -6,7 +6,7 @@ import { CUSTOMER_RIGHTS } from './customers.rights.js';
 import { PEOPLE_RIGHTS } from './people.rights.js';
 import { PROJECT_RIGHTS } from './projects.rights.js';
 import { RATE_RIGHTS } from './rates.rights.js';
-import { TIME_RIGHTS } from './time.rights.js';
+import { TIME_POLICIES, TIME_RIGHTS } from './time.rights.js';
 
 /**
  * Who may do what. Four sets, each handed out by the position of the same area in `src/positions`.
@@ -87,6 +87,7 @@ export const ProjectManagerSet = {
     ...COLLABORATION,
   },
   fields: { ...open(MONEY_FIELDS.bill), ...closed(MONEY_FIELDS.cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost) },
+  rowLevelSecurity: TIME_POLICIES.manager,
 };
 
 export const DeliveryLeadSet = {

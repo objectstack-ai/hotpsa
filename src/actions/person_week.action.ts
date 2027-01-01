@@ -4,7 +4,7 @@ import type { Action } from '@objectstack/spec/ui';
 import { P } from '@objectstack/spec';
 import { checkWeekScript } from '../jobs/check_week.js';
 
-/** Say that there was nothing to book: the same write, as the caller, as ticking the field. `person_week_state` refuses whoever may not. */
+/** Say that there was nothing to book: the same write, as the caller, as ticking the field. `person_week_state` refuses whoever may not: a project accountant reads all weeks, and has the buttons on their own alone. */
 export const NothingToBookAction: Action = {
   name: 'nothing_to_book',
   label: 'Nothing to Book',
@@ -14,7 +14,8 @@ export const NothingToBookAction: Action = {
   patch: { nothing_to_book: true },
   locations: ['record'],
   variant: 'primary',
-  visible: P`record.nothing_to_book != true && record.all_submitted != true && current_user.can("psa_person_week", "edit")`,
+  visible: P`record.nothing_to_book != true && record.all_submitted != true && (record.owner_id == current_user.id || current_user.positions.exists(p, p in
+    ["psa_project_manager", "psa_delivery_lead", "platform_admin", "org_owner", "org_admin"]))`,
   confirmText: 'Was there nothing to book for {{ record.name }} in this week, on any project?',
   successMessage: 'Nothing to book for {{ record.name }} in this week.',
   refreshAfter: true,
@@ -28,7 +29,8 @@ export const SomethingToBookAction: Action = {
   operation: 'update',
   patch: { nothing_to_book: false },
   locations: ['record'],
-  visible: P`record.nothing_to_book == true && current_user.can("psa_person_week", "edit")`,
+  visible: P`record.nothing_to_book == true && (record.owner_id == current_user.id || current_user.positions.exists(p, p in
+    ["psa_project_manager", "psa_delivery_lead", "platform_admin", "org_owner", "org_admin"]))`,
   successMessage: 'Hours of {{ record.name }} are asked for again.',
   refreshAfter: true,
 };
@@ -43,7 +45,7 @@ export const RemindForWeekAction: Action = {
   locations: ['list'],
   requiredPermissions: ['manage_platform_settings'],
   visible: P`"platform_admin" in current_user.positions`,
-  description: 'This happens by itself on Monday at 9. Start it by hand if no server ran on that day. It reminds everybody who has not submitted the hours of the week before, once.',
+  description: 'This happens by itself on Monday at 9. Start it by hand if no server ran on that day. It reminds everybody who has not submitted the hours of the week before, once. In a large company it stops before everybody was asked and says how many are left: start it again then.',
   params: [{ name: 'monday', label: 'Monday after the Week', type: 'date', required: true }],
   submitText: 'Ask',
   refusals: {
@@ -59,6 +61,6 @@ export const RemindForWeekAction: Action = {
       ${checkWeekScript('monday').source}`,
     timeoutMs: 30_000,
   },
-  successMessage: 'People asked: {{ result.asked }}.',
+  successMessage: 'People asked: {{ result.asked }}. Still to be asked: {{ result.left }}.',
   refreshAfter: true,
 };

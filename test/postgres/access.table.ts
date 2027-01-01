@@ -61,6 +61,8 @@ export interface Rights {
   delete?: true;
   /** What `src/security` says beside that, where the records that the object shares are not enough. */
   also?: { allowTransfer?: true; viewAllRecords?: true; modifyAllRecords?: true; readScope?: string; writeScope?: string };
+  /** Policies of the set that leave fewer records than `also` opens. */
+  only?: string[];
 }
 
 /** Somebody who works on a project that somebody manages. */
@@ -234,13 +236,16 @@ export const ACCESS: Record<string, ObjectAccess> = {
     fields: {
       everyone: [
         'name', 'person', 'week_start', 'not_submitted', 'all_submitted', 'nothing_to_book', 'nothing_set_by', 'missing_in_people', 'checked_at',
-        'reminded_at', 'managers',
+        'reminded_at',
       ],
     },
     rights: {
       member: { read: 'own', create: true, edit: 'own' },
-      manager: { read: 'project', create: true, edit: 'project' },
-      lead: { read: 'all', create: true, edit: 'all' },
+      manager: {
+        read: 'project', create: true, edit: 'project',
+        also: { readScope: 'org', writeScope: 'org' }, only: ['person == current_user.id', 'person in current_user.psa_my_team_ids'],
+      },
+      lead: { read: 'all', create: true, edit: 'all', also: { writeScope: 'org' } },
       // Reads those of the others. Their own week is theirs, as it is everybody's.
       finance: { read: 'all', create: true, edit: 'own' },
     },

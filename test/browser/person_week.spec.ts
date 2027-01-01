@@ -30,7 +30,7 @@ test('an administrator asks for a week by hand', async ({ page }) => {
   await dialog.locator('input').first().fill('2026-03-09');
   await dialog.getByRole('button', { name: 'Ask', exact: true }).click();
   // The team, and the manager, who is on the project too.
-  await expect(page.getByText('People asked: 5.')).toBeVisible();
+  await expect(page.getByText('People asked: 5. Still to be asked: 0.')).toBeVisible();
 });
 
 for (const [n, [screen, use]] of ([['a computer', {}], ['a phone', iPhone]] as const).entries()) {

@@ -4,7 +4,8 @@ import { FULL, OWN, WRITE } from './_levels.js';
 
 /**
  * What each of the sets may do with timesheets and time entries, and with the weeks of people. Everybody says for themselves that there was
- * nothing to book; for whom else, `person_week.hook.ts` decides.
+ * nothing to book; for whom else, `person_week.hook.ts` decides. A project manager reaches all weeks here, and `TIME_POLICIES` takes away those that
+ * are not theirs.
  */
 export const TIME_RIGHTS = {
   member: {
@@ -15,16 +16,27 @@ export const TIME_RIGHTS = {
   manager: {
     psa_timesheet: { ...FULL, ...OWN },
     psa_time_entry: FULL,
-    psa_person_week: { ...WRITE, ...OWN },
+    psa_person_week: { ...WRITE, readScope: 'org' as const, writeScope: 'org' as const },
   },
   lead: {
     psa_timesheet: { ...FULL, viewAllRecords: true },
     psa_time_entry: FULL,
-    psa_person_week: { ...WRITE, viewAllRecords: true },
+    psa_person_week: { ...WRITE, viewAllRecords: true, writeScope: 'org' as const },
   },
   finance: {
     psa_timesheet: { ...FULL, viewAllRecords: true },
     psa_time_entry: FULL,
     psa_person_week: { ...WRITE, viewAllRecords: true },
   },
+};
+
+/**
+ * Of the weeks of people a project manager reads and changes their own, and those of whoever is on an active project that they manage
+ * (`membershipKeys` of `psa_project`). One of the two is enough.
+ */
+export const TIME_POLICIES = {
+  manager: [
+    { name: 'psa_person_week_own', label: 'Their Own Weeks', object: 'psa_person_week', operation: 'all' as const, using: 'person == current_user.id' },
+    { name: 'psa_person_week_team', label: 'Weeks of Their Team', object: 'psa_person_week', operation: 'all' as const, using: 'person in current_user.psa_my_team_ids' },
+  ],
 };

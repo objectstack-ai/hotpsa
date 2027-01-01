@@ -17,22 +17,29 @@ interface Context {
  *
  * The job and the action carry the text of this function, so it uses nothing from outside itself.
  */
-async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number }> {
+async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number; left: number }> {
   const ref = (value: unknown): string => (typeof value === 'string' ? value : String((value as { id?: unknown } | null)?.id ?? ''));
   const unique = (ids: string[]): string[] => ids.filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
   const clock = new Intl.DateTimeFormat('en-CA', {
-    timeZone: ctx.timezone ?? 'UTC', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
+    timeZone: ctx.timezone ?? 'UTC', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
   }).formatToParts(new Date());
   const part = (type: string): string => clock.find((one) => one.type === type)?.value ?? '';
   const monday = asked || `${part('year')}-${part('month')}-${part('day')}`;
-  const hour = Number(part('hour'));
-  if (new Date(`${monday}T00:00:00Z`).getUTCDay() !== 1) return { asked: 0 };
+  if (new Date(`${monday}T00:00:00Z`).getUTCDay() !== 1) return { asked: 0, left: 0 };
   const week = new Date(Date.parse(`${monday}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+  const started = Date.now();
   if (!asked) {
-    if (hour < 9) return { asked: 0 };
-    // After that hour only a run that did not happen is made up for: who joins a project later this Monday is not asked for last week.
-    const [done] = hour === 9 ? [] : await ctx.api.object('psa_person_week').find({ where: { week_start: week, checked_at: { $ne: null } }, fields: ['id'], top: 1 });
-    if (done) return { asked: 0 };
+    const since9 = (Number(part('hour')) - 9) * 60 + Number(part('minute'));
+    if (since9 < 0) return { asked: 0, left: 0 };
+    // One run that asked everybody is enough: who joins a project later this Monday is not asked for last week. A run that failed or broke off is no such run.
+    const [done] = await ctx.api.object('sys_job_run').find({
+      where: {
+        job_name: 'psa_timesheet_reminder', status: 'success',
+        started_at: { $gte: new Date(started - (since9 + 1) * 60_000 + 1).toISOString(), $lte: new Date(started).toISOString() },
+      },
+      fields: ['id', 'started_at'],
+    });
+    if (done) return { asked: 0, left: 0 };
   }
 
   const projects = await ctx.api.object('psa_project').find({ where: { status: 'active' }, fields: ['id'] });
@@ -46,7 +53,11 @@ async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number }
   let count = 0;
   const failed: string[] = [];
   // One person at a time, so that nobody who books in this moment waits for all the others.
+  let left = people.length;
   for (const person of people) {
+    // Whoever pressed the button waits for the answer, and the platform gives an action 30 seconds.
+    if (asked && Date.now() - started > 15_000) break;
+    left -= 1;
     try {
       await ctx.api.transaction(async (tx) => {
         await tx.object('sys_user').find({ where: { id: person }, fields: ['id'], lockRows: true });
@@ -63,7 +74,7 @@ async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number }
     }
   }
   if (failed.length > 0) throw new Error(`The week from ${week} could not be checked for ${failed.length} of ${people.length} people. Those who are left are tried again by the next run.`);
-  return { asked: count };
+  return { asked: count, left };
 }
 
 /** `checkWeek` as the script of a job or an action. `monday`: an expression for the day it is started for. */
