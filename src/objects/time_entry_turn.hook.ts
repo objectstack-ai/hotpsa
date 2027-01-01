@@ -4,11 +4,11 @@ import type { BatchHookContext, Hook, HookContext } from '@objectstack/spec/data
 import type { HookApi } from './_hook-api.js';
 
 /**
- * The turn of a booking. Both hooks run as the system, since the person may not edit the staffing or the
+ * The turn of a booking. These hooks run as the system, since the person may not edit the staffing or the
  * project, and hold rows until the booking is saved, writing nothing to them.
  *
  * ⛔ Everybody holds staffing rows first, then timesheets, then projects, and of several the smaller id first,
- * so that no two wait for each other: these two, `time_entry_costing.hook.ts`, `timesheet_turn.hook.ts` and
+ * so that no two wait for each other: these, `time_entry_costing.hook.ts`, `timesheet_turn.hook.ts` and
  * `timesheet_approver.hook.ts`. The totals of a timesheet write in the same order.
  */
 
@@ -63,12 +63,32 @@ const timeEntryTurn: Hook = {
       found = await sheets(); // one of them may have been started while this waited
     }
     for (const sheet of found) if (wanted.some((one) => covers(sheet, one))) sheetIds.push(String(sheet.id));
+    const allProjects = new Set(projectIds);
     for (const id of [...new Set(sheetIds)].sort()) {
       const [held] = await api.object('psa_timesheet').find({ where: { id }, fields: ['id', 'owner_id', 'psa_project', 'period_start', 'period_end'], lockRows: true });
+      if (held) allProjects.add(refId(held.psa_project));
       const before = found.find((sheet) => sheet.id === id);
       if (before && wanted.some((one) => covers(before, one) && !(held && covers(held, one)))) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
     }
-    if (projectIds.length > 1) for (const id of projectIds.sort()) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+    // A new timesheet takes its project at once. Without one they are taken when the entries are in (`time_entry_projects_turn`), so that
+    // a long import keeps nobody else waiting until then.
+    if (starting.length > 0 && allProjects.size > 1) for (const id of [...allProjects].sort()) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+  },
+};
+
+/** `time_entry_projects_turn`: the projects of entries that came together, before the totals reach them. */
+const timeEntryProjectsTurn: Hook = {
+  name: 'time_entry_projects_turn',
+  object: 'psa_time_entry',
+  events: ['afterInsert'],
+  batch: true,
+  priority: 40,
+  runAs: 'system',
+  description: 'Let imports that book on several projects follow one another.',
+  handler: async (ctx: BatchHookContext<'psa_time_entry', 'afterInsert'>) => {
+    const api = ctx.api as unknown as HookApi | undefined;
+    const projectIds = [...new Set(ctx.records.map(({ result }) => String(result.psa_project ?? '')))].filter((id) => id !== '').sort();
+    if (api && projectIds.length > 1) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
   },
 };
 
@@ -115,4 +135,4 @@ const timeEntryMoveTurn: Hook = {
   },
 };
 
-export default [timeEntryTurn, timeEntryMoveTurn];
+export default [timeEntryTurn, timeEntryProjectsTurn, timeEntryMoveTurn];

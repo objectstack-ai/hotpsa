@@ -482,7 +482,11 @@ describe('nobody waits for somebody who waits for them', () => {
     // An import that names them in either order.
     for (const rows of [sheets, [...sheets].reverse()].map((ids) => ids.map((id) => line(on(id))))) {
       await takes(sheet(sheets[0]), [...sheets.slice(1).map(sheet), ...projects.map(project)], bring(rows));
+    }
+    let weeks = 0; // and one week without a timesheet
+    for (const rows of [entries, [...entries].reverse()].map((each) => each.map(line))) {
       await takes(project(projects[0]), [project(projects[1])], bring(rows));
+      await takes(project(projects[0]), [project(projects[1])], bring(rows.map((each, at) => (at === 1 ? { ...each, entry_date: `2026-05-${10 + 7 * weeks++}` } : each))));
     }
     // One of its projects alone is not held while it is at work.
     const one = entries.filter((each) => each.psa_project === projects[0]);
