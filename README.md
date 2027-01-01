@@ -37,8 +37,9 @@ pnpm dev
 ```
 
 Open `http://localhost:3000/_console/` and sign in as `admin@objectos.ai` / `admin123`, the development administrator.
-Sample customers, rate cards and projects are loaded on first start. To try staffing and time, add people in Setup, give them one of the
-positions above, and choose a project manager on a project.
+The first start loads a company at work, which takes about half a minute: eight made-up people, eight projects and eight weeks of hours, some of them
+waiting for approval. It prints the people to sign in as. They have the password of the administrator, and exist only under `pnpm dev`. An installed HotPSA
+brings sample customers, rate cards and projects, without people.
 
 ## Check a change
 

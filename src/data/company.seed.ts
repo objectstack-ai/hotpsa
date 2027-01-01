@@ -78,7 +78,7 @@ export const companyProjects = defineSeed(Project, {
   records: [
     {
       name: PROJECTS.clinic, kind: 'delivery', billing_type: 'fixed_fee', status: 'active', psa_customer: 'Northwind Health', project_manager: PRIYA,
-      description: 'Three clinics move to one way of planning shifts and rooms. Longer and dearer than planned.',
+      description: 'Three clinics move to one way of planning shifts and rooms.',
       planned_start: fromMonday(-56), planned_end: fromMonday(-3), actual_start: fromMonday(-56), planned_revenue: 36000,
     },
     {

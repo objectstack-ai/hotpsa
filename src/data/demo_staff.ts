@@ -19,8 +19,8 @@ export const demoStaff: DemoStaff[] = [
 
 /** Whom to sign in as first: printed when the server starts. */
 export const devLogins = [
-  { email: 'priya@hotpsa.example', label: 'manages projects; timesheets wait for her' },
-  { email: 'anna@hotpsa.example', label: 'books her own hours' },
+  { email: 'priya@hotpsa.example', label: 'manages projects; timesheets wait for approval' },
+  { email: 'anna@hotpsa.example', label: 'books hours' },
   { email: 'greta@hotpsa.example', label: 'leads delivery' },
   { email: 'farah@hotpsa.example', label: 'sees cost and margin' },
 ];
