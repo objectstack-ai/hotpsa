@@ -1,4 +1,4 @@
-// Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only with the HotPSA Exception.
+// Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 /** The part of `ctx.api` the hooks use. `where` is the one predicate key. */
 type Doc = Record<string, unknown>;
