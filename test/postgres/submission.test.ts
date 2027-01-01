@@ -144,6 +144,7 @@ describe('only the person changes their hours and their timesheet; the approver 
 
 describe('an administrator enters hours for somebody else on a timesheet that they created for them', () => {
   const week = { period_start: '2026-03-02', period_end: '2026-03-08' };
+  const KEPT = 'Only the person and whoever created a timesheet enter and change its hours. Ask them, or create a timesheet for the person and add the hours there. Somebody else then approves it.';
 
   test('not on one that the person created, and the answer says what to do', async () => {
     const project = await staffedProject(app, admin, team, 'Created by the person');
@@ -154,8 +155,7 @@ describe('an administrator enters hours for somebody else on a timesheet that th
     await nobodyChanges(who, entry.psa_timesheet, project.id, elsewhere.id, entry.id);
 
     const line = await post(admin, { psa_timesheet: entry.psa_timesheet, psa_project: project.id, entry_date: '2026-03-05', hours: 1 });
-    expect([line.status, line.code, line.message]).toEqual([403, 'FORBIDDEN',
-      'Only the person and whoever created a timesheet enter and change its hours. Ask them, or create a timesheet for the person and add the hours there. Somebody else then approves it.']);
+    expect([line.status, line.code, line.message]).toEqual([403, 'FORBIDDEN', KEPT]);
     const move = await patchSheet(admin, entry.psa_timesheet, { psa_project: elsewhere.id });
     expect([move.status, move.code, move.message]).toEqual([403, 'FORBIDDEN',
       'Only the person and whoever created a timesheet delete it, or change its person, project or period. Ask them, or create another timesheet for the person.']);
@@ -182,13 +182,11 @@ describe('an administrator enters hours for somebody else on a timesheet that th
     expectOk(await admin.user.call('DELETE', `/data/psa_time_entry/${wrong.id}`), 'delete');
     expect(record(await book(team[0], project.id, '2026-03-06', 2), 'the person adds theirs').psa_timesheet).toBe(sheet);
 
-    const [user] = await app.users(1);
-    const [member] = await app.database.query<{ id: string; organization_id: string; user_id: string }>(
-      `select m.id, m.organization_id, m.user_id from sys_member m join sys_user u on u.id = m.user_id where u.email = '${user.email}'`,
-    );
-    const promotion = { memberId: member.id, organizationId: member.organization_id, role: 'admin' };
-    expectOk(await app.owner.call('POST', '/auth/organization/update-member-role', promotion), 'make them an administrator');
-    await nobodyChanges([['other administrator', { user, id: member.user_id }]], sheet, project.id, elsewhere.id, entry.id);
+    const [user] = await app.users(1, 'admin_full_access');
+    const [other] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${user.email}'`);
+    await nobodyChanges([['other administrator', { user, id: other.id }]], sheet, project.id, elsewhere.id, entry.id);
+    const refused = await patchEntry({ user, id: other.id }, entry.id, { hours: 12 });
+    expect([refused.status, refused.code, refused.message]).toEqual([403, 'FORBIDDEN', KEPT]);
 
     expectOk(await submit(team[0], sheet), 'submit');
     expect((await decide(admin, sheet, 'approve')).status).toBe(403);
