@@ -217,6 +217,20 @@ describe('a timesheet that moves to another project', () => {
     expect(totals).toEqual([]);
   });
 
+  test('asks an entry that waited to go to another week to be loaded again', async () => {
+    const from = await staffedProject(app, manager, team, 'Another week from');
+    const to = await dearer('Another week to', team);
+    for (const [person, there] of [[team[0], false], [team[1], true]] as const) {
+      const entry = record(await book(person, from.id, '2026-03-04', 9), 'book');
+      if (there) expectOk(await book(person, from.id, '2026-03-12', 1), 'start the other week');
+      const sheet = entry.psa_timesheet as string;
+      const answers = await queued([sheet], [() => patchSheet(person, sheet, { psa_project: to.id }), () => patchEntry(person, entry.id, { entry_date: '2026-03-11' })]);
+      expect(answers.map((answer) => [answer.status, answer.code, answer.message]), there ? 'a week that is there' : 'a new week').toEqual([[200, undefined, undefined], [409, 'CONCURRENT_UPDATE',
+        'This time entry has just been changed somewhere else. Load it again, and repeat your change if it is still needed.']]);
+      expect(await entriesOf(`id = '${entry.id}'`)).toMatchObject([{ psa_project: to.id, psa_timesheet: sheet, cost_rate: 70, cost_amount: 630 }]);
+    }
+  });
+
   test('takes along hours that were booked while it waited, and hours that wait for it are at its new rates', async () => {
     const from = await staffedProject(app, manager, team, 'Waits from');
     const to = await dearer('Waits to', team);

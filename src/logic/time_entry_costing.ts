@@ -70,12 +70,14 @@ export async function costTimeEntry(ctx: HookContext): Promise<void> {
   const projectIds = held.map((one) => refId(one.psa_project)).filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
   if (projectIds.length > 1) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
   if (previous.id) {
-    // While this waited, the entry may have moved to a timesheet that is not held here.
+    // While this waited, the entry may have moved to a timesheet that is not held here. Or its timesheet went to another
+    // project, and where the entry is to move was found for the project before.
     const entry = await api.object('psa_time_entry').findOne({
       where: { id: previous.id },
       fields: ['id', 'psa_timesheet', 'psa_project', 'owner_id', 'entry_date', 'hours', 'cost_rate', 'bill_rate'],
     });
-    if (!entry || refId(entry.psa_timesheet) !== refId(previous.psa_timesheet)) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
+    const elsewhere = leaving !== undefined && refId(entry?.psa_project) !== refId(previous.psa_project);
+    if (!entry || refId(entry.psa_timesheet) !== refId(previous.psa_timesheet) || elsewhere) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
     stored = entry;
   }
   // Who created the timesheet for somebody else enters hours on it too, and the approval leaves them out.

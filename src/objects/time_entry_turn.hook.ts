@@ -100,6 +100,9 @@ const timeEntryMoveTurn: Hook = {
   events: ['beforeUpdate'],
   priority: 40,
   runAs: 'system',
+  refusals: {
+    CONCURRENT_UPDATE: { message: 'This time entry has just been changed somewhere else. Load it again, and repeat your change if it is still needed.', status: 409 },
+  },
   description: 'Let only one booking at a time start a person\'s week on a project, also when an entry moves there.',
   handler: async (ctx: HookContext) => {
     function refId(value: unknown): string {
@@ -132,6 +135,9 @@ const timeEntryMoveTurn: Hook = {
     if (await covered()) return; // started while this waited: `time_entry_costing.hook.ts` holds it before the projects
     const leaving = refId(previous.psa_timesheet);
     if (leaving) await api.object('psa_timesheet').find({ where: { id: leaving }, fields: ['id'], lockRows: true });
+    // While this waited, its timesheet may have gone to another project, which is not one of those that are taken here.
+    const entry = await api.object('psa_time_entry').findOne({ where: { id: previous.id }, fields: ['id', 'psa_project'] });
+    if (!entry || refId(entry.psa_project) !== from) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
     const projectIds = [from, projectId].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
     for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
   },
