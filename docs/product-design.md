@@ -123,7 +123,7 @@ A batch is a draft, locked, exported, invoiced or void. All but void are valid. 
 
 ## Overview (1.0)
 
-The first page of a delivery lead is a list of things to do, not charts without an action:
+A first version, with hours and projects, comes with 0.2: see [phase 2](phases/02/design.md). At 1.0 the first page of a delivery lead is above all a list of things to do:
 
 - projects whose forecast margin is below the target, only for those who see cost
 - people who are overbooked or free in the next four weeks, and open jobs

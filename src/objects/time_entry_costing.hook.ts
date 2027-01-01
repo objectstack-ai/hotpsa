@@ -15,8 +15,20 @@ const timeEntryCosting: Hook = {
   priority: 100,
   runAs: 'system',
   refusals: {
-    RECORD_LOCKED: { message: 'This timesheet has been submitted, so its hours cannot change. Send it back to Draft to correct them.', status: 409 },
-    CONCURRENT_UPDATE: { message: 'This time entry has just been changed somewhere else. Load it again, and repeat your change if it is still needed.', status: 409 },
+    RECORD_LOCKED: {
+      message: 'This timesheet has been submitted, so its hours cannot change. To correct them, recall it from its approval.',
+      status: 409,
+      reasons: {
+        approved: { message: 'This timesheet has been approved, so its hours stay as they are.' },
+      },
+    },
+    CONCURRENT_UPDATE: {
+      message: 'This time entry has just been changed somewhere else. Load it again, and repeat your change if it is still needed.',
+      status: 409,
+      reasons: {
+        timesheet: { message: 'The timesheet for these hours has just been changed somewhere else, so they were not saved. Save them again.' },
+      },
+    },
     VALIDATION_FAILED: {
       message: 'The date {{day}} is outside this timesheet\'s period ({{from}} – {{to}}).',
       status: 400,
@@ -32,7 +44,8 @@ const timeEntryCosting: Hook = {
       reasons: {
         named: { message: 'Hours can only be booked by people staffed on the project "{{project}}". Ask its project manager to add you.' },
         not_theirs: { message: 'Hours are entered and changed only by the person who worked them.' },
-        keeps_their_own: { message: 'Only the person and whoever created a timesheet enter and change its hours. Ask them, or create a timesheet for the person and add the hours there. Somebody else then approves it.' },
+        keeps_their_own: { message: 'Only the person and whoever created a timesheet enter and change its hours. Ask them, or choose New Timesheet for Somebody Else under Timesheets, and add the hours there. Somebody else then approves it.' },
+        stays: { message: 'These hours are on a timesheet that somebody else created for the person, so they cannot move to another one. Delete this entry, and enter the hours again where they belong.' },
       },
     },
   },
@@ -65,7 +78,8 @@ const timeEntryCosting: Hook = {
     const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
     const round2 = (v: number): number => Math.round(v * 100) / 100;
     const api = ctx.api as HookApi | undefined;
-    if (!api) return;
+    // Taken off a project that is being deleted: the platform keeps that project while it has timesheets, and says so.
+    if (!api || ctx.referentialFieldClear === true) return;
     const input = (ctx.input ?? {}) as Record<string, unknown>;
     const previous = (ctx.previous ?? {}) as Record<string, unknown>;
     const pick = (key: string): unknown => (key in input ? input[key] : previous[key]);
@@ -75,12 +89,8 @@ const timeEntryCosting: Hook = {
     if (!sheetId) return;
     const fromId = ctx.event === 'beforeUpdate' ? refId(previous.psa_timesheet) : '';
     const sheetIds = [sheetId, fromId].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
-    const named = await api.object('psa_timesheet').find({ where: { id: { $in: sheetIds } }, fields: ['id', 'psa_project'] });
-    // Holds the project and then the timesheet until this entry is saved, and writes nothing to them: a submission comes
-    // before it or after it. Everybody takes a staffing row first, then the project, then the timesheet
-    // (`time_entry_turn.hook.ts`, `timesheet_turn.hook.ts`), so that no two wait for each other.
-    const projectIds = named.map((one) => refId(one.psa_project)).filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
-    for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+    // Holds the timesheet until this entry is saved, and writes nothing to it: a submission comes before it or after it.
+    // An entry that moves holds both, and then their projects. ⛔ In the order that `time_entry_turn.hook.ts` names.
     const held: Record<string, unknown>[] = [];
     for (const id of sheetIds) {
       held.push(...await api.object('psa_timesheet').find({
@@ -90,26 +100,32 @@ const timeEntryCosting: Hook = {
       }));
     }
     const sheet = held.find((one) => one.id === sheetId);
-    if (!sheet) return;
+    if (!sheet) {
+      if (ctx.event === 'beforeDelete') return;
+      throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE', reason: 'timesheet' });
+    }
     const leaving = fromId !== sheetId ? held.find((one) => one.id === fromId) : undefined;
+    const projectIds = held.map((one) => refId(one.psa_project)).filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
+    if (projectIds.length > 1) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
     if (previous.id) {
       // While this waited, the entry may have moved to a timesheet that is not held here.
       const entry = await api.object('psa_time_entry').findOne({ where: { id: previous.id }, fields: ['id', 'psa_timesheet'] });
       if (!entry || refId(entry.psa_timesheet) !== refId(previous.psa_timesheet)) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
     }
-    // Who created the timesheet for somebody else enters hours on it too: the approval leaves them out, and would not know of anybody else.
+    // Who created the timesheet for somebody else enters hours on it too, and the approval leaves them out.
     const mine = (one: Record<string, unknown>): boolean => [refId(one.owner_id), refId(one.entered_by)].includes(ctx.user?.id ?? '');
     if (byPerson && !ctx.session?.isSystem && [sheet, leaving].some((one) => one && !mine(one))) {
       const ADMIN_IDENTITIES = ['platform_admin', 'org_owner', 'org_admin'];
       const byAdmin = ((ctx.session?.positions ?? []) as string[]).some((one) => ADMIN_IDENTITIES.includes(one));
       throw Object.assign(new Error(), { code: 'FORBIDDEN', reason: byAdmin ? 'keeps_their_own' : 'not_theirs' });
     }
-    if (byPerson && [sheet.status, leaving?.status].some((s) => s === 'submitted' || s === 'approved')) {
-      throw refuse(
-        'This timesheet has been submitted, so its hours cannot change. Send it back to Draft to correct them.',
-        'RECORD_LOCKED',
-        409,
-      );
+    const states = [sheet.status, leaving?.status];
+    if (byPerson && states.includes('approved')) throw Object.assign(new Error(), { code: 'RECORD_LOCKED', reason: 'approved' });
+    if (byPerson && states.includes('submitted')) throw Object.assign(new Error(), { code: 'RECORD_LOCKED' });
+    // Hours stay with who entered them, so that the approval goes on leaving them out.
+    const creator = refId(leaving?.entered_by);
+    if (byPerson && creator && creator !== refId(leaving?.owner_id) && creator !== refId(sheet.entered_by)) {
+      throw Object.assign(new Error(), { code: 'FORBIDDEN', reason: 'stays' });
     }
     if (ctx.event === 'beforeDelete' || ctx.event === 'beforeRestore') return;
 
