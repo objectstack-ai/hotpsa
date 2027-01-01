@@ -139,9 +139,10 @@ export const spawnServer = (directory: string, artifact: string, origin: string,
 /**
  * Builds the app a config file describes and starts it the way a customer runs it: the built
  * artifact alone, in production mode, on an empty PostgreSQL database of its own. `into`: the config file of
- * a server that runs already, into which an administrator installs the app, as from the marketplace.
+ * a server that runs already, into which an administrator installs the app, as from the marketplace. `settings`: more
+ * environment variables of the server.
  */
-export const startApp = async (configFile: string, { into }: { into?: string } = {}): Promise<RunningApp> => {
+export const startApp = async (configFile: string, { into, settings }: { into?: string; settings?: Record<string, string> } = {}): Promise<RunningApp> => {
   // Outside the repository: the server reads an objectstack.config.ts it finds where it is started.
   const home = await mkdtemp(join(tmpdir(), 'hotpsa-test-'));
   const artifact = join(home, 'objectstack.json');
@@ -158,7 +159,7 @@ export const startApp = async (configFile: string, { into }: { into?: string } =
     const servers = new Map<string, ChildProcess>();
     const serve = async (directory: string, artifact: string) => {
       const origin = `http://localhost:${await freePort()}`;
-      const server = spawnServer(directory, artifact, origin, { ...secrets, OS_DATABASE_URL: database.url });
+      const server = spawnServer(directory, artifact, origin, { ...secrets, OS_DATABASE_URL: database.url, ...settings });
       servers.set(origin, server);
       if (server.pid) cleanup.add('processGroup', server.pid);
       for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) => (log += chunk));

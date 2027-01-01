@@ -8,9 +8,9 @@ import { Project } from '../objects/project.object.js';
 import { RateCard } from '../objects/rate_card.object.js';
 
 /**
- * Sample rows with made-up companies. Staffing and time are not seeded: both name
- * users, and a new install has none but its administrator. So no project has a manager
- * yet, and none is Active.
+ * Sample rows with made-up companies. A new installation has no user but its administrator, so these projects have no manager yet,
+ * and none is Active. `pnpm dev` has demo accounts, and loads a company at work in their place (`company.seed.ts`). A server
+ * with NODE_ENV=development does not load these projects either.
  */
 export const customers = defineSeed(Customer, {
   mode: 'ignore',
@@ -45,6 +45,7 @@ export const rateCards = defineSeed(RateCard, {
 });
 
 export const projects = defineSeed(Project, {
+  env: ['prod', 'test'],
   mode: 'ignore',
   externalId: 'name',
   records: [
