@@ -2,7 +2,7 @@
 
 import { FULL, READ, WRITE } from './_levels.js';
 
-/** What each of the three sets may do with customers and their contacts. */
+/** What each of the sets may do with customers and their contacts. */
 export const CUSTOMER_RIGHTS = {
   member: {
     psa_customer: READ,
@@ -15,5 +15,9 @@ export const CUSTOMER_RIGHTS = {
   lead: {
     psa_customer: { ...FULL, viewAllRecords: true, modifyAllRecords: true },
     psa_contact: FULL,
+  },
+  finance: {
+    psa_customer: READ,
+    psa_contact: READ,
   },
 };
