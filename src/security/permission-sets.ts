@@ -1,9 +1,11 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { FULL, READ } from './_levels.js';
-import { SeePeopleCost, SeePrice } from './capabilities.js';
+import { SeePeopleCost, SeePrice, SeeProjectCost } from './capabilities.js';
 import { CUSTOMER_RIGHTS } from './customers.rights.js';
 import { PEOPLE_RIGHTS } from './people.rights.js';
+import { PROJECT_COST_ACCESS } from './project_cost.access.js';
+import { PROJECT_COST_RIGHTS } from './project_cost.rights.js';
 import { PROJECT_RIGHTS } from './projects.rights.js';
 import { RATE_RIGHTS } from './rates.rights.js';
 import { TIME_RIGHTS } from './time.rights.js';
@@ -21,7 +23,7 @@ import { TIME_RIGHTS } from './time.rights.js';
  * (`capabilities.ts`), and the set hands that out.
  */
 
-/** Money. `bill`: what the customer pays. `cost`: what people cost, and what follows from it. */
+/** Money. `bill`: what the customer pays. `cost`: what people cost. `project_cost`: what a project costs, and its margin. */
 const MONEY_FIELDS = {
   bill: [
     'psa_rate_card.bill_rate',
@@ -32,9 +34,16 @@ const MONEY_FIELDS = {
   cost: [
     'psa_rate_card.cost_rate',
     'psa_time_entry.cost_rate', 'psa_time_entry.cost_amount',
-    'psa_timesheet.total_cost',
-    'psa_project.actual_labor_cost', 'psa_project.gross_margin', 'psa_project.gross_margin_percent',
+    'psa_timesheet.total_cost', 'psa_timesheet.project_cost',
   ],
+  project_cost: ['psa_project_cost.actual_labor_cost', 'psa_project_cost.gross_margin', 'psa_project_cost.gross_margin_percent'],
+};
+
+/** The sum over hours whose own cost stays closed to them. The mark and the management of the project decide whose it is. */
+const TOTAL_ALONE = {
+  'psa_project_cost.actual_labor_cost': {
+    readable: true, editable: true, rollupSourceUnreadableReason: 'Who sees cost reads that of a project, and not that of a person, a timesheet or an hour.',
+  },
 };
 
 /** What is known of a person beside the name. Of the positions, Finance alone knows who sees cost. */
@@ -64,63 +73,70 @@ export const ProjectMemberSet = {
     ...CUSTOMER_RIGHTS.member,
     ...PEOPLE_RIGHTS.member,
     ...PROJECT_RIGHTS.member,
+    ...PROJECT_COST_RIGHTS.member,
     ...RATE_RIGHTS.member,
     ...TIME_RIGHTS.member,
     ...COLLABORATION,
   },
-  fields: closed(MONEY_FIELDS.bill, MONEY_FIELDS.cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost),
+  fields: closed(MONEY_FIELDS.bill, MONEY_FIELDS.cost, MONEY_FIELDS.project_cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost),
 };
 
 export const ProjectManagerSet = {
   name: 'psa_project_manager',
   label: 'Project Manager',
   description: 'Opens and runs projects, staffs them at a rate card, and approves the team\'s timesheets. Reaches the projects they own, manage or are staffed on, with their prices and without cost.',
-  systemPermissions: [SeePrice.name],
+  systemPermissions: [SeePrice.name, SeeProjectCost.name],
   objects: {
     ...exported({
       ...CUSTOMER_RIGHTS.manager,
       ...PEOPLE_RIGHTS.manager,
       ...PROJECT_RIGHTS.manager,
+      ...PROJECT_COST_RIGHTS.manager,
       ...RATE_RIGHTS.manager,
       ...TIME_RIGHTS.manager,
     }),
     ...COLLABORATION,
   },
-  fields: { ...open(MONEY_FIELDS.bill), ...closed(MONEY_FIELDS.cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost) },
+  rowLevelSecurity: PROJECT_COST_ACCESS.manager,
+  fields: { ...open(MONEY_FIELDS.bill, MONEY_FIELDS.project_cost), ...TOTAL_ALONE, ...closed(MONEY_FIELDS.cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost) },
 };
 
 export const DeliveryLeadSet = {
   name: 'psa_delivery_lead',
   label: 'Project Director',
   description: 'Reads every project and timesheet with its prices and without cost, edits every project, approves the project managers\' own time, and keeps the people and the prices on the rate cards.',
-  systemPermissions: [SeePrice.name],
+  systemPermissions: [SeePrice.name, SeeProjectCost.name],
   objects: {
     ...exported({
       ...CUSTOMER_RIGHTS.lead,
       ...PEOPLE_RIGHTS.lead,
       ...PROJECT_RIGHTS.lead,
+      ...PROJECT_COST_RIGHTS.lead,
       ...RATE_RIGHTS.lead,
       ...TIME_RIGHTS.lead,
     }),
     ...COLLABORATION,
   },
-  fields: { ...open(MONEY_FIELDS.bill, PERSON_FIELDS.kept), ...closed(MONEY_FIELDS.cost, PERSON_FIELDS.sees_cost) },
+  rowLevelSecurity: PROJECT_COST_ACCESS.lead,
+  fields: { ...open(MONEY_FIELDS.bill, MONEY_FIELDS.project_cost, PERSON_FIELDS.kept), ...TOTAL_ALONE, ...closed(MONEY_FIELDS.cost, PERSON_FIELDS.sees_cost) },
 };
 
 export const FinanceSet = {
   name: 'psa_finance',
   label: 'Project Accountant',
   description: 'Reads every project and timesheet with its prices, cost and margin, keeps the people and the rate cards, and decides who sees cost.',
-  systemPermissions: [SeePrice.name, SeePeopleCost.name],
+  systemPermissions: [SeePrice.name, SeePeopleCost.name, SeeProjectCost.name],
   objects: {
     ...exported({
       ...CUSTOMER_RIGHTS.finance,
       ...PEOPLE_RIGHTS.finance,
       ...PROJECT_RIGHTS.finance,
+      ...PROJECT_COST_RIGHTS.finance,
       ...RATE_RIGHTS.finance,
       ...TIME_RIGHTS.finance,
     }),
     ...COLLABORATION,
   },
-  fields: open(MONEY_FIELDS.bill, MONEY_FIELDS.cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost),
+  rowLevelSecurity: PROJECT_COST_ACCESS.finance,
+  fields: open(MONEY_FIELDS.bill, MONEY_FIELDS.cost, MONEY_FIELDS.project_cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost),
 };

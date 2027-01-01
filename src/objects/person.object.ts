@@ -19,6 +19,10 @@ export const Person = ObjectSchema.create({
 
   ownership: 'org',
   sharingModel: 'public_read_write',
+  // Who sees the cost of projects, as `src/security/project_cost.access.ts` asks for it on each read.
+  membershipKeys: {
+    psa_cost_readers: { userField: 'user', valueField: 'organization_id', filter: 'sees_cost == true && active == true' },
+  },
   nameField: 'name',
   highlightFields: ['user', 'weekly_hours', 'active', 'sees_cost'],
 

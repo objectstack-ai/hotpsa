@@ -1,15 +1,14 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { ObjectSchema, Field } from '@objectstack/spec/data';
-import { F, P, cel } from '@objectstack/spec';
+import { P, cel } from '@objectstack/spec';
 import { PROJECT_BILLING_TYPE_OPTIONS, PROJECT_KIND_OPTIONS, PROJECT_STATUS_OPTIONS } from './_options.js';
-import { SeePeopleCost, SeePrice } from '../security/capabilities.js';
+import { SeePrice } from '../security/capabilities.js';
 
 /**
  * A piece of work the delivery team runs for a customer, or internally.
  *
- * Cost and margin are never typed: they sum the APPROVED timesheets, whose entries
- * carry the rates copied from the rate card when the hours were written.
+ * ⛔ Nothing that tells its cost stands here: that is in a record beside it, which fewer people read (`project_cost.object.ts`).
  *
  * Who manages a project and who is on it stands in the staffing rows. `project_manager` and
  * `team_members` are copies of it, kept by `project_member.hook.ts`; the sharing rules read them.
@@ -23,11 +22,12 @@ export const Project = ObjectSchema.create({
   pluralLabel: 'Projects',
   icon: 'briefcase',
   color: 'teal',
-  description: 'A customer engagement the delivery team runs, with its staffing, time, cost and margin',
+  description: 'A customer engagement the delivery team runs, with its staffing and time',
 
   sharingModel: 'private',
+  userActions: { transfer: false },
   nameField: 'name',
-  highlightFields: ['psa_customer', 'kind', 'status', 'project_manager', 'planned_revenue', 'gross_margin'],
+  highlightFields: ['psa_customer', 'kind', 'status', 'project_manager', 'planned_revenue'],
 
   fieldGroups: [
     { key: 'identity',   label: 'Project',     icon: 'briefcase' },
@@ -49,9 +49,9 @@ export const Project = ObjectSchema.create({
       label: 'Project Owner',
       group: 'team',
       system: true,
-      readonly: false,
-      showOnCreate: false,
-      trackHistory: true,
+      readonly: true,
+      hidden: true,
+      description: 'The project manager, copied here (`project_owner.hook.ts`).',
     }),
 
     project_number: Field.autonumber({
@@ -137,22 +137,7 @@ export const Project = ObjectSchema.create({
       group: 'financials',
       requiredPermissions: [SeePrice.name],
       min: 0,
-      description: 'What the customer pays for this project. Gross margin is measured against it.',
-    }),
-
-    actual_labor_cost: Field.summary({
-      label: 'Labor Cost',
-      group: 'financials',
-      requiredPermissions: [SeePeopleCost.name],
-      scale: 2,
-      readonly: true,
-      summaryOperations: {
-        object: 'psa_timesheet',
-        field: 'total_cost',
-        function: 'sum',
-        relationshipField: 'psa_project',
-        filter: { status: 'approved' },
-      },
+      description: 'What the customer pays for this project. Its margin is measured against it.',
     }),
 
     billable_labor_amount: Field.summary({
@@ -168,26 +153,6 @@ export const Project = ObjectSchema.create({
         relationshipField: 'psa_project',
         filter: { status: 'approved' },
       },
-    }),
-
-    gross_margin: Field.formula({
-      label: 'Gross Margin',
-      group: 'financials',
-      requiredPermissions: [SeePeopleCost.name],
-      returnType: 'currency',
-      scale: 2,
-      expression: F`coalesce(record.planned_revenue, 0) - coalesce(record.actual_labor_cost, 0)`,
-    }),
-
-    gross_margin_percent: Field.formula({
-      label: 'Gross Margin %',
-      group: 'financials',
-      requiredPermissions: [SeePeopleCost.name],
-      returnType: 'percent',
-      max: 100,
-      scale: 1,
-      percentDisplay: 'plain',
-      expression: F`coalesce(record.planned_revenue, 0) > 0 ? (record.planned_revenue - coalesce(record.actual_labor_cost, 0)) * 100 / record.planned_revenue : null`,
     }),
 
     team_members: Field.lookup('sys_user', {

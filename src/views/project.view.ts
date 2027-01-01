@@ -20,7 +20,6 @@ export const ProjectViews = defineView({
       { field: 'status', width: 120 },
       { field: 'project_manager', width: 160 },
       { field: 'planned_end', width: 120, sortable: true },
-      { field: 'actual_labor_cost', width: 140, align: 'right' },
     ],
     sort: [{ field: 'project_number', order: 'desc' }],
     pagination: { pageSize: 50 },
@@ -33,7 +32,7 @@ export const ProjectViews = defineView({
       label: 'My Projects',
       userActions: { editInline: true },
       data: { provider: 'object', object: 'psa_project' },
-      columns: ['name', 'psa_customer', 'kind', 'status', 'planned_end', 'planned_revenue', 'actual_labor_cost'],
+      columns: ['name', 'psa_customer', 'kind', 'status', 'planned_end', 'planned_revenue'],
       filter: [
         { field: 'project_manager', operator: 'equals', value: '{current_user_id}' },
       ],
@@ -46,7 +45,7 @@ export const ProjectViews = defineView({
       label: 'Active Projects',
       userActions: { editInline: true },
       data: { provider: 'object', object: 'psa_project' },
-      columns: ['name', 'psa_customer', 'project_manager', 'planned_end', 'planned_revenue', 'actual_labor_cost'],
+      columns: ['name', 'psa_customer', 'project_manager', 'planned_end', 'planned_revenue'],
       filter: [
         { field: 'status', operator: 'equals', value: 'active' },
       ],

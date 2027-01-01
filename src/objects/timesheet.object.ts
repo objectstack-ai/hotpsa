@@ -54,6 +54,15 @@ export const Timesheet = ObjectSchema.create({
       required: true,
     }),
 
+    project_cost: Field.lookup('psa_project_cost', {
+      label: 'Project Margin',
+      group: 'basic',
+      requiredPermissions: [SeePeopleCost.name],
+      readonly: true,
+      hidden: true,
+      description: "The project's record of cost, which sums the approved timesheets.",
+    }),
+
     period_start: Field.date({ label: 'Period Start', group: 'basic', required: true }),
     period_end: Field.date({ label: 'Period End', group: 'basic', required: true }),
 
