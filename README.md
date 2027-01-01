@@ -40,7 +40,8 @@ Open `http://localhost:3000/_console/` and sign in as `admin@objectos.ai` / `adm
 Finance, so it sees prices, cost and margin. The first start loads a company at work, which takes about half a minute: eight made-up people, eight projects
 and eight weeks of hours, some of them waiting for approval. It prints four people to sign in as. All have the password of the administrator, and exist
 only under `pnpm dev`. What you change stays at the next start, except the staffing of a project manager, whose rate card, share and *Billable* are set
-again. An installed HotPSA brings sample customers, rate cards and projects, without people.
+again. An installed HotPSA brings sample customers, rate cards and projects, without people. A server with
+`NODE_ENV=development` leaves the projects out.
 
 ## Check a change
 

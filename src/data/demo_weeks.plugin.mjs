@@ -34,7 +34,6 @@ const decideWeeks = async (ctx) => {
 export default {
   name: 'app.objectstack.hotpsa.demo-weeks',
   version: '1.0.0',
-  dependencies: ['plugin.app.app.objectstack.hotpsa'],
   init: async () => {},
   start: async (ctx) => {
     ctx.hook('app:seeded', async () => {

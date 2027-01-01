@@ -109,8 +109,6 @@ export default defineStack({
   // For `pnpm dev` alone: made-up people with accounts, the rows that show them at work, and a plugin that lets them submit the
   // weeks that wait for approval. `objectstack build` leaves `demoStaff` and `devPlugins` out. So no installation holds these
   // rows, whatever its NODE_ENV: in `data` above, `env` would keep them out of production only.
-  // The weeks come first in the list: they name this app as what they depend on, which starts it, and its hooks, before the
-  // rows are loaded.
   demoStaff,
   devLogins,
   devPlugins: [

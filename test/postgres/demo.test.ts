@@ -178,9 +178,9 @@ describe('the demo of `pnpm dev`', () => {
 
 /** As on the marketplace: what is built holds no demo accounts, so it brings the projects without people. */
 describe.each([
-  ['in production', {}],
-  ['on a staging server', { NODE_ENV: 'staging' }], // a name the platform does not know: there it loads rows of every `env`
-])('the built app, without demo accounts, %s', (_, settings: Record<string, string>) => {
+  ['in production', {}, ''],
+  ['on a staging server', { NODE_ENV: 'staging' }, '[SeedLoader] Cannot determine the runtime environment'], // a name the platform does not know: there it loads rows of every `env`
+])('the built app, without demo accounts, %s', (_, settings: Record<string, string>, unknownName) => {
   let app: RunningApp;
   beforeAll(async () => {
     app = await startApp('objectstack.config.ts', { settings });
@@ -193,6 +193,7 @@ describe.each([
         (select count(*)::int from psa_timesheet) as weeks, (select count(*)::int from psa_time_entry) as entries,
         (select count(*)::int from psa_project) as projects, (select count(*)::int from psa_customer) as customers, (select count(*)::int from psa_rate_card) as cards`);
     expect(rows).toEqual({ users: 1, people: 0, staffing: 0, weeks: 0, entries: 0, projects: 4, customers: 3, cards: 5 });
-    expect(app.serverLog()).not.toMatch(/\[Seeder\].*(dropped|error)|\[SeedLoader\] Cannot (?!determine the runtime environment)|demo weeks/i);
+    const log = app.serverLog().replaceAll(unknownName, '');
+    expect(log).not.toMatch(/\[Seeder\].*(dropped|error)|\[SeedLoader\] Cannot|demo weeks/i);
   });
 });

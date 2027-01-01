@@ -9,8 +9,8 @@ import { RateCard } from '../objects/rate_card.object.js';
 
 /**
  * Sample rows with made-up companies. A new installation has no user but its administrator, so these projects have no manager yet,
- * and none is Active. `pnpm dev` has demo accounts, and loads a company at work in their place (`company.seed.ts`). So does no
- * server that runs with NODE_ENV=development: an installation there brings the customers and rate cards alone.
+ * and none is Active. `pnpm dev` has demo accounts, and loads a company at work in their place (`company.seed.ts`). A server
+ * with NODE_ENV=development does not load these projects either.
  */
 export const customers = defineSeed(Customer, {
   mode: 'ignore',
