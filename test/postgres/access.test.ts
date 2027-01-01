@@ -21,6 +21,21 @@ let who: Record<Position, Person>;
 let quartz: Place;
 const records: Record<string, Record<Where, string>> = {};
 
+const id = async (sql: string) => {
+  const rows = await app.database.query<{ id: string }>(sql);
+  expect(rows, sql).toHaveLength(1);
+  return rows[0].id;
+};
+const newcomer = async () => {
+  const [user] = await app.users(1);
+  return { user, id: await id(`select id from sys_user where email = '${user.email}'`) };
+};
+/** A project, as the place of each one on its team. */
+const at = async (name: string, manager: Person, team: Person[]) => {
+  const { id: project } = await staffedProject(app, manager, team, name);
+  return team.map((person): Place => ({ project, manager, person, finance: who.finance, id, newcomer }));
+};
+
 beforeAll(async () => {
   app = await startApp('objectstack.config.ts');
   const [manager, other] = await people(app, 2, 'psa_project_manager');
@@ -29,19 +44,6 @@ beforeAll(async () => {
   const [finance] = await people(app, 1, 'psa_finance');
   who = { member, manager, lead, finance };
 
-  const id = async (sql: string) => {
-    const rows = await app.database.query<{ id: string }>(sql);
-    expect(rows, sql).toHaveLength(1);
-    return rows[0].id;
-  };
-  const newcomer = async () => {
-    const [user] = await app.users(1);
-    return { user, id: await id(`select id from sys_user where email = '${user.email}'`) };
-  };
-  const at = async (name: string, manager: Person, team: Person[]) => {
-    const { id: project } = await staffedProject(app, manager, team, name);
-    return team.map((person): Place => ({ project, manager, person, finance, id, newcomer }));
-  };
   const [ofMember, ofColleague] = await at('Quartz', manager, [member, colleague]);
   const [ofBasalt] = await at('Basalt', other, [stranger]);
   quartz = ofMember;
@@ -215,13 +217,50 @@ test('no refusal tells a delivery lead what a rate card costs', async () => {
   }
 });
 
-describe('somebody with several rights reads what any of them opens', () => {
-  const readsAs = async (user: User, held: Position[]) => {
-    for (const object of NAMES) checkFields(object, record(expectOk(await user.call('GET', `/data/${object}/${records[object].member}`), object)), held, held.join(' and '));
-  };
-  const alsoHolds = async (person: Person, position: Position) =>
-    expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: person.id, position: POSITIONS[position].position }), 'assign');
+const readsAs = async (user: User, held: Position[], recordOf = (object: string) => records[object].member) => {
+  for (const object of NAMES) checkFields(object, record(expectOk(await user.call('GET', `/data/${object}/${recordOf(object)}`), object)), held, held.join(' and '));
+};
+const alsoHolds = async (person: Person, position: Position) =>
+  expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: person.id, position: POSITIONS[position].position }), 'assign');
 
+describe('a project that one runs, and on which another project manager works', () => {
+  let place: Place;
+  let guest: Person;
+  const made: Record<string, string> = {};
+  beforeAll(async () => {
+    const [both, other] = await people(app, 2, 'psa_project_manager');
+    const [colleague] = await people(app, 1, 'psa_team_member');
+    await alsoHolds(both, 'member');
+    guest = other;
+    [place] = await at('Onyx', both, [colleague, guest]);
+    for (const object of NAMES) made[object] = await ACCESS[object].record(place);
+  });
+
+  test('member and manager read there what a project manager reads', () => readsAs(place.manager.user, ['member', 'manager'], (object) => made[object]));
+
+  test('the other one reads the project, and changes nothing on it', async () => {
+    const { user } = guest;
+    const { project } = place;
+    for (const object of ['psa_project', 'psa_project_member']) {
+      checkFields(object, record(expectOk(await user.call('GET', `/data/${object}/${made[object]}`), object)), ['manager'], 'a project of somebody else');
+    }
+    for (const [method, path, body] of [
+      ['PATCH', `psa_project/${project}`, { description: 'Changed' }],
+      ['PATCH', `psa_project/${project}`, { owner_id: guest.id }],
+      ['POST', 'psa_project_member', { psa_project: project, person: (await newcomer()).id, responsibility: 'consultant' }],
+      ['PATCH', `psa_project_member/${made.psa_project_member}`, { allocation_percent: 50 }],
+      ['DELETE', `psa_project_member/${made.psa_project_member}`],
+      ['GET', `psa_timesheet/${made.psa_timesheet}`],
+      ['PATCH', `psa_timesheet/${made.psa_timesheet}`, { status: 'approved' }],
+      ['GET', `psa_time_entry/${made.psa_time_entry}`],
+    ] as [string, string, Row?][]) {
+      const answer = await user.call(method, `/data/${path}`, body);
+      expect.soft(isRefused(answer), `${method} ${path} ${JSON.stringify(body)}: ${answer.status} ${answer.code} ${answer.message}`).toBe(true);
+    }
+  });
+});
+
+describe('somebody with several rights reads what any of them opens', () => {
   test.each([
     ['member', 'finance'],
     ['manager', 'finance'],
@@ -239,8 +278,14 @@ describe('somebody with several rights reads what any of them opens', () => {
     const [user] = await app.users(1, 'admin_full_access');
     await readsAs(user, ['finance']);
     const [{ id }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${user.email}'`);
+    // The platform's own set gives an administrator no vote on editing a field that a position closes. The listing says what to do about it.
+    const setsCost = async () => (await user.call('PATCH', `/data/psa_rate_card/${records.psa_rate_card.member}`, { cost_rate: 51 })).status;
+    expect(await setsCost()).toBe(200);
     await alsoHolds({ user, id }, 'member');
     await readsAs(user, ['finance']);
+    expect(await setsCost()).toBe(403);
+    await alsoHolds({ user, id }, 'finance');
+    expect(await setsCost()).toBe(200);
   });
 });
 

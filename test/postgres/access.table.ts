@@ -30,6 +30,16 @@ export type Group = keyof typeof READERS;
 /** Who takes what they read out as a file. */
 export const EXPORTERS: Position[] = ['manager', 'lead', 'finance'];
 
+/**
+ * The objects of the platform that every position may use, and how. ⛔ Most others keep what records of the app hold, in columns that no rule on a
+ * field of the app closes: a run of a flow has the cost of a timesheet in it. One is added only after reading it over HTTP as a team member.
+ */
+export const COLLABORATION = {
+  sys_attachment: { allowRead: true, allowCreate: true, allowDelete: true },
+  sys_comment: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true },
+  sys_activity: { allowRead: true },
+};
+
 /** What the platform adds to every record. */
 export const PLATFORM_FIELDS = [
   'id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'organization_id', 'owner_id', 'owning_company_id', 'queue',
@@ -44,6 +54,8 @@ export interface Rights {
   create?: true;
   edit?: Reach;
   delete?: true;
+  /** What `src/security` says beside that, where the records that the object shares are not enough. */
+  also?: { allowTransfer?: true; viewAllRecords?: true; modifyAllRecords?: true; readScope?: string; writeScope?: string };
 }
 
 /** Somebody who works on a project that somebody manages. */
@@ -79,7 +91,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
     rights: {
       member: { read: 'all' },
       manager: { read: 'all', create: true, edit: 'project' },
-      lead: { read: 'all', create: true, edit: 'all', delete: true },
+      lead: { read: 'all', create: true, edit: 'all', delete: true, also: { viewAllRecords: true, modifyAllRecords: true } },
       finance: { read: 'all' },
     },
     record: ({ id, project }) => id(`select psa_customer as id from psa_project where id = '${project}'`),
@@ -127,8 +139,8 @@ export const ACCESS: Record<string, ObjectAccess> = {
     },
     rights: {
       member: { read: 'project' },
-      manager: { read: 'project', create: true, edit: 'project' },
-      lead: { read: 'all', create: true, edit: 'all' },
+      manager: { read: 'project', create: true, edit: 'project', also: { allowTransfer: true } },
+      lead: { read: 'all', create: true, edit: 'all', also: { allowTransfer: true } },
       finance: { read: 'all' },
     },
     record: async ({ project }) => project,
@@ -160,8 +172,8 @@ export const ACCESS: Record<string, ObjectAccess> = {
     rights: {
       member: { read: 'all' },
       manager: { read: 'all' },
-      lead: { read: 'all', edit: 'all' },
-      finance: { read: 'all', create: true, edit: 'all', delete: true },
+      lead: { read: 'all', edit: 'all', also: { writeScope: 'org' } },
+      finance: { read: 'all', create: true, edit: 'all', delete: true, also: { viewAllRecords: true, modifyAllRecords: true } },
     },
     record: ({ id, project }) => id(`select distinct rate_card as id from psa_project_member where psa_project = '${project}'`),
     values: async () => ({ name: 'Another card', seniority: 'senior', unit: 'hour', bill_rate: 100, cost_rate: 50 }),

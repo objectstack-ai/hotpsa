@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import config from './objectstack.config.js';
-import { ACCESS, allFields, EXPORTERS, fieldsFor, POSITIONS, unknownField, type Position } from './test/postgres/access.table';
+import { ACCESS, allFields, COLLABORATION, EXPORTERS, fieldsFor, POSITIONS, unknownField, type Position } from './test/postgres/access.table';
 
 /**
  * What `src/security` declares, compared with the table of who may see what. It runs in a second and says what is missing. That the running app
@@ -10,8 +10,11 @@ import { ACCESS, allFields, EXPORTERS, fieldsFor, POSITIONS, unknownField, type 
 type Bits = Record<string, any>;
 const objects = config.objects as unknown as { name: string; sharingModel: string; fields: Record<string, { readonly?: boolean }> }[];
 const sets = config.permissions as unknown as { name: string; objects: Record<string, Bits>; fields: Record<string, Bits> }[];
+const handedOut = config.positions as unknown as { name: string; permissionSets: string[] }[];
 const positions = Object.keys(POSITIONS) as Position[];
 const setOf = (position: Position) => sets.find((set) => set.name === POSITIONS[position].set)!;
+/** What a set that says nothing would say. A right that is not here, such as one to purge, is not given to anybody. */
+const NOTHING = { allowCreate: false, allowRead: false, allowEdit: false, allowDelete: false, allowTransfer: false, viewAllRecords: false, modifyAllRecords: false };
 
 describe('the table of who may see what', () => {
   it('holds every object of the app, and every field of each', () => {
@@ -30,22 +33,32 @@ describe('the table of who may see what', () => {
   });
 });
 
+it('the positions and the permission sets are those of the table, and each position hands out its own set', () => {
+  const given = Object.fromEntries(handedOut.map(({ name, permissionSets }) => [name, permissionSets]));
+  expect(given, 'src/positions/index.ts').toEqual(Object.fromEntries(Object.values(POSITIONS).map(({ position, set }) => [position, [set]])));
+  expect(handedOut.length, 'src/positions/index.ts').toBe(positions.length);
+  expect(sets.map((set) => set.name).sort(), 'src/security/index.ts').toEqual(Object.values(POSITIONS).map(({ set }) => set).sort());
+});
+
 describe.each(positions)('the permission set of %s', (position) => {
   const set = setOf(position);
 
   it('allows on each object what the table allows, and no more', () => {
     for (const { name, sharingModel } of objects) {
-      const bits = set.objects[name];
-      const rights = ACCESS[name].rights[position];
-      expect(
-        { create: bits.allowCreate, read: bits.allowRead, edit: bits.allowEdit, delete: bits.allowDelete, export: bits.allowExport ?? false },
-        `${set.name} on ${name}`,
-      ).toEqual({ create: !!rights.create, read: true, edit: !!rights.edit, delete: !!rights.delete, export: EXPORTERS.includes(position) });
-      // Whose records it reaches is said, and not left to what the platform takes when nothing is said.
-      if (sharingModel !== 'private') continue;
-      const reach = bits.viewAllRecords ? 'all' : bits.readScope;
-      expect(reach, `whose records ${set.name} reads of ${name}`).toBe(rights.read === 'all' ? 'all' : 'own');
+      const { create, read, edit, delete: remove, also } = ACCESS[name].rights[position];
+      // Whose records of a private object it reaches is said, and not left to what the platform takes when nothing is said.
+      const reach = sharingModel !== 'private' ? {} : read === 'all' ? { viewAllRecords: true } : { readScope: 'own' };
+      expect({ allowExport: false, ...set.objects[name] }, `${set.name} on ${name}`).toEqual({
+        ...NOTHING, allowCreate: !!create, allowRead: true, allowEdit: !!edit, allowDelete: !!remove, allowExport: EXPORTERS.includes(position), ...reach, ...also,
+      });
     }
+  });
+
+  it('opens of the platform what the table names, and gives no right of another kind', () => {
+    expect(Object.keys(set.objects).sort(), `the objects in ${set.name}`).toEqual([...Object.keys(ACCESS), ...Object.keys(COLLABORATION)].sort());
+    for (const [name, rights] of Object.entries(COLLABORATION)) expect(set.objects[name], `${set.name} on ${name}`).toEqual({ ...NOTHING, ...rights });
+    const { name, label, description, objects, fields, ...rest } = set as Bits;
+    expect(rest, `what else ${name} gives`).toEqual({ isDefault: false });
   });
 
   it('says for every field that is not for everybody whether it opens it', () => {
@@ -57,6 +70,8 @@ describe.each(positions)('the permission set of %s', (position) => {
         else expect(said, `${set.name} on ${name}.${field}`).toEqual({ readable: open.includes(field), editable: open.includes(field) });
       }
     }
+    const known = objects.flatMap(({ name }) => allFields(name).map((field) => `${name}.${field}`));
+    expect(Object.keys(set.fields).filter((field) => !known.includes(field)), `fields in ${set.name} that no object has`).toEqual([]);
   });
 });
 

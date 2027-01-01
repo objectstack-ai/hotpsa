@@ -4,7 +4,7 @@
 
 There is a new position, **Finance**. It reads every project and timesheet with cost and margin, and keeps the rate cards. Give it to those who may know what people cost.
 
-**Everybody else loses sight of cost and margin with this update**, project managers and delivery leads too. Give somebody the position Finance before you update, or only administrators will see them. In a later version Finance can let single people see the cost and the margin of their projects.
+**Everybody else loses sight of cost and margin with this update**, project managers and delivery leads too. Give somebody the position Finance right after the update: until then only administrators see cost and margin. An administrator who also holds Project Manager, Delivery Lead or Project Team Member needs Finance too before they can enter cost or set *Sees Cost*. In a later version Finance can let single people see the cost and the margin of their projects.
 
 - A team member no longer sees prices: no bill rate, no amount to bill and no planned revenue.
 - A delivery lead changes the prices on a rate card, and no longer adds or deletes one: that is for Finance, because a card needs a cost. HotPSA no longer refuses a price below the cost, because the message would give the cost away.
