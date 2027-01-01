@@ -16,7 +16,7 @@ export const SeePrice = defineCapability({
 export const SeePeopleCost = defineCapability({
   name: 'psa.see_people_cost',
   label: 'See What People Cost',
-  description: 'Needed to see cost and margin, beside a permission set that opens those fields. The position Project Accountant gives both. Sees Cost on a person is something else: ticking that does not give this.',
+  description: 'Needed to see what people cost (cost rates, and the cost of hours and timesheets), beside a permission set that opens those fields. The position Project Accountant gives both. Sees Cost on a person is something else: ticking that does not give this.',
   scope: 'org',
 });
 /** The cost and the margin of a project. Which projects is decided by who manages them, and by the mark *Sees Cost* of a person. */

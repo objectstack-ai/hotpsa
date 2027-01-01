@@ -5,7 +5,7 @@
 A new project has its project manager from the start. Its form asks for the project manager and proposes whoever fills it in, if they hold the position Project Manager. Saving puts that person on the staffing. So the project is among their projects at once, and the team's hours go to them for approval.
 
 - The form of a new project is short: name, kind, customer, project manager, billing type, contract value and the planned dates. Everything else is there when you edit the project. *Planned Revenue* is now called *Contract Value*, and *Lock Time* stands under *Plan*.
-- To hand a project over, choose somebody else under *Project Manager* when you edit it. They take the place on the staffing, and the one before is taken off the project. Somebody who should stay on the team has to be added again under *Project Members*. Who created the project stays its owner and still sees it, until you change the owner.
+- To hand a project over, choose somebody else under *Project Manager* when you edit it. They take the place on the staffing, and the one before is taken off the project. Somebody who should stay on the team has to be added again under *Project Members*. Whoever managed or created the project before no longer sees it, unless they are on its team or see every project.
 - The staffing still works as before, and the project follows it. The last project manager cannot be taken off an Active project: add or choose the next one first.
 - A project cannot be set to Active, or created as Active, without a project manager.
 - A delivery project needs a billing type.

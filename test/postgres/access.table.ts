@@ -171,7 +171,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
 
   psa_project_cost: {
     fields: {
-      everyone: ['name', 'psa_project', 'project_manager', 'checked_on'],
+      everyone: ['name', 'psa_project', 'project_manager'],
       project_cost: ['actual_labor_cost', 'gross_margin', 'gross_margin_percent'],
     },
     // Of people who are marked with *Sees Cost*. What becomes of the others is in `project-cost.test.ts`.
@@ -183,7 +183,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
     },
     record: ({ id, project }) => id(`select id from psa_project_cost where psa_project = '${project}'`),
     values: async ({ project }) => ({ psa_project: project }),
-    change: { checked_on: '2026-01-01' },
+    change: { name: 'Changed' },
   },
 
   psa_project_member: {

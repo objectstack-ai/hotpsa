@@ -11,7 +11,8 @@ type Flow = Automation.Flow;
  * and the amounts are worked out where they are stored.
  *
  * Who reads the margin of a project follows each change at once (`project_cost.object.ts`). The run puts right what was changed past the
- * app: saving a record with the day makes `project_cost_copies` take the project's manager anew, and the platform share it anew.
+ * app: a margin that is saved without a manager is given that of its project by `project_cost_copies`, and the platform shares it anew. Where
+ * nothing was wrong, nothing changes, and the history gets no line.
  */
 export const NightlyFlow: Flow = {
   name: 'nightly',
@@ -21,7 +22,7 @@ export const NightlyFlow: Flow = {
   status: 'active',
   runAs: 'system',
   variables: [
-    { name: 'day', type: 'date', isInput: true, isOutput: false },
+    { name: 'day', type: 'date', isInput: true, isOutput: true },
     { name: 'margins', type: 'list', isInput: false, isOutput: false },
     { name: 'missed', type: 'list', isInput: false, isOutput: false, defaultValue: [] },
   ],
@@ -31,7 +32,7 @@ export const NightlyFlow: Flow = {
       id: 'choose_day',
       type: 'assignment',
       label: 'Today, unless a day is given',
-      config: { assignments: { day: cel`has(vars.day) && vars.day != null && vars.day != "" ? vars.day : today()` } },
+      config: { assignments: { day: cel`has(vars.day) && vars.day != null && vars.day != "" ? vars.day : isoDate(today())` } },
     },
     {
       id: 'find_margins',
@@ -59,7 +60,7 @@ export const NightlyFlow: Flow = {
                       id: 'check_margin',
                       type: 'update_record',
                       label: 'Take its manager anew',
-                      config: { objectName: 'psa_project_cost', filter: { id: cel`margin.id` }, fields: { checked_on: cel`vars.day` } },
+                      config: { objectName: 'psa_project_cost', filter: { id: cel`margin.id` }, fields: { project_manager: null } },
                     },
                   ],
                   edges: [],
@@ -80,7 +81,7 @@ export const NightlyFlow: Flow = {
       id: 'check_missed',
       type: 'update_record',
       label: 'Once more; what fails now, fails the run',
-      config: { objectName: 'psa_project_cost', filter: { id: { $in: cel`vars.missed` } }, fields: { checked_on: cel`vars.day` } },
+      config: { objectName: 'psa_project_cost', filter: { id: { $in: cel`vars.missed` } }, fields: { project_manager: null } },
     },
     { id: 'end', type: 'end', label: 'End' },
   ],
@@ -104,9 +105,12 @@ export const NightlyByHandFlow: Flow = {
   status: 'active',
   runAs: 'user',
   requiredPermissions: ['setup.write'],
-  successMessage: 'The nightly run is done.',
+  successMessage: 'The nightly run is done for {{ done.day }}.',
   errorMessage: 'The nightly run did not finish. Its steps are under Setup, in the run history of Nightly Run.',
-  variables: [{ name: 'day', type: 'date', isInput: true, isOutput: false }],
+  variables: [
+    { name: 'day', type: 'date', isInput: true, isOutput: false },
+    { name: 'done', type: 'object', isInput: false, isOutput: false },
+  ],
   nodes: [
     { id: 'start', type: 'start', label: 'Start' },
     {
@@ -123,7 +127,7 @@ export const NightlyByHandFlow: Flow = {
       id: 'run',
       type: 'subflow',
       label: 'Nightly Run',
-      config: { flowName: 'nightly', input: { day: cel`has(vars.day) ? vars.day : null` } },
+      config: { flowName: 'nightly', outputVariable: 'done', input: { day: cel`has(vars.day) ? vars.day : null` } },
     },
     { id: 'end', type: 'end', label: 'End' },
   ],

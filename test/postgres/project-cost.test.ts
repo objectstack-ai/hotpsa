@@ -183,6 +183,21 @@ describe('each change opens or closes the cost on the next read', () => {
   });
 });
 
+test('a share that is left over, or that somebody makes by hand, opens the cost to nobody', async () => {
+  const [manager, other, unmarked] = await people(app, 3, MANAGER);
+  await marked(manager, other);
+  const cost = await costOf((await staffedProject(app, manager, [], 'Juniper')).id);
+  for (const person of [other, unmarked]) {
+    const shared = await app.database.query(`
+      insert into sys_record_share (id, object_name, record_id, recipient_type, recipient_id, access_level, source, organization_id)
+      select 'left_over_' || '${person.id}', object_name, record_id, recipient_type, '${person.id}', access_level, 'manual', organization_id
+      from sys_record_share where record_id = '${cost}' and recipient_id = '${manager.id}' returning id`);
+    expect(shared).toHaveLength(1);
+    await expectNothing(person, 'Juniper');
+  }
+  await expectSees(manager, 'Juniper');
+});
+
 test('whoever made the project, or its first booking, reads its cost no more than others do', async () => {
   const [maker, manager] = await people(app, 2, MANAGER);
   const [lead] = await people(app, 1, DIRECTOR);
@@ -316,24 +331,45 @@ describe('the nightly run', () => {
   /** Somebody writes into the database that another one manages a project, and lets that one read it instead of its manager. */
   const spoil = async (name: string) => {
     const { id } = await one(`select id from psa_project_cost where name = '${name}'`);
-    await app.database.query(`update psa_project_cost set project_manager = '${wrong.id}', name = 'Spoilt', checked_on = null where id = '${id}'`);
+    await app.database.query(`update psa_project_cost set project_manager = '${wrong.id}', name = name || ' (spoilt)' where id = '${id}'`);
     expect(await app.database.query(`update sys_record_share set recipient_id = '${wrong.id}' where record_id = '${id}' and recipient_id = '${manager.id}' returning id`)).toHaveLength(1);
     return id as string;
   };
-  const kept = (id: string) => one(`select name, project_manager, owner_id, checked_on::date::text as day from psa_project_cost where id = '${id}'`);
+  const kept = (id: string) => one(`select name, project_manager, owner_id from psa_project_cost where id = '${id}'`);
 
   test('puts a list right that was changed by hand, for the day that it is given or for today', async () => {
     for (const day of ['2026-05-01', undefined]) {
       const id = await spoil('Heath');
       await expectNothing(manager, 'Heath');
       expect(await doors(wrong, 'Heath')).toContain('record');
-      await nightly(day);
+      const done = await nightly(day);
       await expectNothing(wrong, 'Heath');
       await expectSees(manager, 'Heath');
       await expectSees(director, 'Heath');
+      expect(await kept(id)).toEqual({ name: 'Heath', project_manager: manager.id, owner_id: null });
       const today = (await one(`select (now() at time zone 'utc')::date::text as today`)).today;
-      expect(await kept(id)).toEqual({ name: 'Heath', project_manager: manager.id, owner_id: null, day: day ?? today });
+      expect(done.successMessage).toBe(`The nightly run is done for ${day ?? today}.`);
     }
+  });
+
+  test('does not take back a hand-over that it meets', async () => {
+    const [before, after] = await people(app, 2, MANAGER);
+    await marked(before, after);
+    const { id } = await staffedProject(app, before, [], 'Iris');
+    const cost = await costOf(id);
+    let change!: Promise<Answer>;
+    let night!: Promise<Row>;
+    // The cost is held, so that the hand-over has begun and waits when the run comes to the project.
+    await app.database.atOnce(async (database) => {
+      await database.query(`select id from psa_project_cost where id = '${cost}' for update`);
+      change = handOver(before, id, after);
+      await new Promise((done) => setTimeout(done, 1_500));
+      night = nightly();
+      await new Promise((done) => setTimeout(done, 4_000));
+    });
+    expectOk(await change, 'hand over');
+    await night;
+    expect(await kept(cost)).toMatchObject({ project_manager: after.id });
   });
 
   test('is started by an administrator alone', async () => {
@@ -357,18 +393,20 @@ describe('the nightly run', () => {
   });
 
   test('goes on after a project that fails, and says that the run failed', async () => {
+    let bad = '';
     const origin = await app.startAnother('test/postgres/failing-margin.config.ts');
     try {
-      const [good, broken] = [await spoil('Heath'), (await one(`select id from psa_project_cost where name = 'Broken Heath'`)).id];
+      const [broken, good] = [await spoil('Broken Heath'), await spoil('Heath')];
       const started = expectOk(await app.owner.at(origin).call('POST', '/automation/nightly_by_hand/trigger', {}), 'start').data;
       const answer = await app.owner.at(origin).call('POST', `/automation/nightly_by_hand/runs/${started.runId}/resume`, { inputs: { day: '2026-05-02' } });
+      bad = broken;
       expect(answer.ok && answer.data?.success !== false, JSON.stringify(answer.data)).toBe(false);
-      expect(await kept(good)).toMatchObject({ project_manager: manager.id, day: '2026-05-02' });
-      expect((await kept(broken)).day).not.toBe('2026-05-02');
+      expect(await kept(good)).toMatchObject({ project_manager: manager.id });
+      expect(await kept(broken)).toMatchObject({ project_manager: wrong.id });
     } finally {
       await app.kill(origin);
     }
-    await nightly('2026-05-03');
-    expect((await kept((await one(`select id from psa_project_cost where name = 'Broken Heath'`)).id)).day).toBe('2026-05-03');
+    await nightly();
+    expect(await kept(bad)).toMatchObject({ name: 'Broken Heath', project_manager: manager.id });
   });
 });

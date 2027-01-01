@@ -45,13 +45,14 @@ export const Project = ObjectSchema.create({
   ],
 
   fields: {
+    // Kept by `project_owner.hook.ts`.
     owner_id: Field.lookup('sys_user', {
       label: 'Project Owner',
       group: 'team',
       system: true,
       readonly: true,
       hidden: true,
-      description: 'The project manager, copied here (`project_owner.hook.ts`).',
+      description: 'The project manager, copied here.',
     }),
 
     project_number: Field.autonumber({

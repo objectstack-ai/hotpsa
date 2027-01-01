@@ -63,15 +63,6 @@ export const ProjectCost = ObjectSchema.create({
       description: 'Who manages the project, copied here.',
     }),
 
-    checked_on: Field.date({
-      label: 'Checked On',
-      group: 'basic',
-      readonly: true,
-      // Otherwise every night would be a line in the history of every project.
-      fieldHistory: false,
-      description: 'The day for which the nightly run last went over this record.',
-    }),
-
     actual_labor_cost: Field.summary({
       label: 'Labor Cost',
       group: 'financials',

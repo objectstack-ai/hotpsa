@@ -72,7 +72,7 @@ export const Person = ObjectSchema.create({
       defaultValue: false,
       trackHistory: true,
       description:
-        'Set by a project accountant only. Whoever sees the cost of a project can work out what a person costs, at once where one person alone does a job.',
+        'Lets a project manager see the cost and the margin of the projects they manage, and a project director those of every project. Set by a project accountant only. Whoever sees the cost of a project can work out what a person costs, at once where one person alone does a job.',
     }),
   },
 

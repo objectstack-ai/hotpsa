@@ -84,7 +84,7 @@ export const ProjectMemberSet = {
 export const ProjectManagerSet = {
   name: 'psa_project_manager',
   label: 'Project Manager',
-  description: 'Opens and runs projects, staffs them at a rate card, and approves the team\'s timesheets. Reaches the projects they own, manage or are staffed on, with their prices and without cost.',
+  description: 'Opens and runs projects, staffs them at a rate card, and approves the team\'s timesheets. Reaches the projects they manage or are staffed on, with their prices. Sees cost and margin only of the projects they manage, and only with Sees Cost.',
   systemPermissions: [SeePrice.name, SeeProjectCost.name],
   objects: {
     ...exported({
@@ -104,7 +104,7 @@ export const ProjectManagerSet = {
 export const DeliveryLeadSet = {
   name: 'psa_delivery_lead',
   label: 'Project Director',
-  description: 'Reads every project and timesheet with its prices and without cost, edits every project, approves the project managers\' own time, and keeps the people and the prices on the rate cards.',
+  description: 'Reads every project and timesheet with its prices, edits every project, sees cost and margin only with Sees Cost, approves the project managers\' own time, and keeps the people and the prices on the rate cards.',
   systemPermissions: [SeePrice.name, SeeProjectCost.name],
   objects: {
     ...exported({

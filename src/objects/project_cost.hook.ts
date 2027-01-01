@@ -28,7 +28,7 @@ const projectCostCopies: Hook = {
     const input = ctx.input as Record<string, unknown> | undefined;
     if (!api || !input) return;
     // A new sum of the hours touches none of it.
-    if (ctx.event === 'beforeUpdate' && !['owner_id', 'name', 'psa_project', 'project_manager', 'checked_on'].some((key) => key in input)) return;
+    if (ctx.event === 'beforeUpdate' && !['owner_id', 'name', 'psa_project', 'project_manager'].some((key) => key in input)) return;
     const previous = (ctx.previous ?? {}) as Record<string, unknown>;
     const id = refId('psa_project' in input ? input.psa_project : previous.psa_project);
     // Holds the project until this is saved: a change of its manager comes either before it or after it, and is never overwritten.

@@ -10,6 +10,7 @@ After you install it, HotPSA appears in the list of apps as *Projects & Time*.
 
 - **Customers and contacts**: a short list of who the work is for.
 - **Projects**: presales, delivery or internal work, from draft to closed.
+- **Project margins**: what each project has cost so far and what is left of its contract value, for those who may see it.
 - **Staffing**: who works on a project, in what responsibility, at which rate.
 - **People**: who works for you, and their hours a week.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
@@ -21,9 +22,9 @@ Give each person one of these positions after you install HotPSA:
 
 | Position | Can |
 | --- | --- |
-| Project Accountant | read every project and timesheet, see cost and margin, keep the people and the rate cards |
-| Project Director | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards; cost and margin stay hidden |
-| Project Manager | open and staff projects, approve their team's time, see prices; cost and margin stay hidden |
+| Project Accountant | read every project and timesheet, see cost and margin, keep the people and the rate cards, and decide who else sees cost |
+| Project Director | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards; cost and margin only with *Sees Cost* |
+| Project Manager | open and staff projects, approve their team's time, see prices; cost and margin only of the projects they manage, and only with *Sees Cost* |
 | Project Team Member | read the projects they are staffed on and book their own time; prices, cost and margin stay hidden |
 
 ## Start in four steps
@@ -33,6 +34,8 @@ Give each person one of these positions after you install HotPSA:
 2. Invite your people, and give each one a position from the table above. An administrator without one sees no prices, cost or margin.
    Before you add rate cards of your own, give yourself the position Project Accountant: without it the form does not show both rates, and a new card cannot be saved.
    An administrator who holds one of the other positions also needs Project Accountant to set *Sees Cost* on a person.
+   To let a project manager or a project director see cost and margin, add them under *People* and tick *Sees Cost*. Whoever sees the cost of a project
+   can work out what a person costs, at once where one person alone does a job.
 3. Open a project, choose its project manager, and add the people who work on it, each with a rate card.
 4. Ask one of them to book a day and submit the week, and approve it in the Inbox.
 
