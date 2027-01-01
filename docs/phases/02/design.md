@@ -63,6 +63,7 @@ What is built after the release finds customers' data in place: a field that is 
 | `psa_project_month`, new, under a retainer | month, hours, hours included, hours over |
 | `psa_month_cost`, new, under `psa_project_cost`, one for each month of a retainer | cost of the hours over |
 | `psa_expense`, new | project, person, date, what for, amount, rebilled or not, state, approver |
+| `psa_rate_change`, new | each Correct Rate: job, price before and after, from which day, why, by whom, how many entries and hours took the new price |
 | `psa_cost_change`, new | each time Finance recalculates cost: whose hours, from when, why, by whom, how many entries got another cost, and what those cost before and after |
 | `psa_person_week`, new | person, week, whether everything was submitted, *nothing to book* and who set it. The list *Not Submitted* reads it |
 | `psa_settings`, new, one row | *time is closed through* (a day), *an estimate is old after* (14 days) |
@@ -79,6 +80,8 @@ Finance is a new position. Cost is opened person by person: Finance ticks **sees
 | Own hours and expenses | yes | yes | yes | yes |
 | Approve hours and expenses | no | of the projects they manage, never their own | all, never their own | no |
 | Bill rates, contract value, earned, revenue when it is done, expenses of a project | no | of the projects they reach | all | all |
+| Run Correct Rate | no | on the projects they manage | all | no |
+| `psa_rate_change`; written by Correct Rate alone | no | reads those of the projects they reach | reads all | reads all |
 | Estimate the hours left | no | of the projects they manage | all | reads |
 | Cost and margin of a project and of its jobs | no | **with *sees cost***, of the projects they manage | **with *sees cost***, all | all |
 | Cost of a person; cost on an entry or a timesheet; usual cost of a job; cost of an hour for the budget; `psa_cost_change` | no | no | no | reads and writes |
@@ -105,14 +108,14 @@ Finance is a new position. Cost is opened person by person: Finance ticks **sees
 2. **Cost** is the person's cost on the day worked. Without one it is the usual cost of the job, and the entry says *usual cost*. Without that either, the cost stays empty and the entry says
    *none*. It is never taken as zero.
 3. **Price** is the job's bill rate, and cost is that of rule 2, when the entry is first saved. Both are taken again when its job, project or day changes. Nothing else changes them, but for Recalculate Cost and Correct Rate. Prices that begin on a day come with 0.3.
-   **Correct Rate** is for a rate that was typed wrongly. On the job, the project's manager or a delivery lead names the wrong price and the right one, with a reason. Ordinary hours of that job that are not submitted and carry the wrong price take the right one, also on a closed
-   day; so does the job, if it still has the wrong one. It can be run again. Submitted and approved hours are sent back first; where a day is closed they wait for 0.3. A correction (rule 10) keeps the price of its entry. Before, after, reason and person are kept. Editing the
+   **Correct Rate** is for a rate that was typed wrongly. On the job, the project's manager or a delivery lead names the wrong price and the right one, with a reason, and sees how many hours of which days it will change before they say yes: on earlier days the old price may have been right. They can leave out the hours before a day. Ordinary hours of that job that are not submitted and carry the wrong price take the right one, also on a closed
+   day; so does the job, if it still has the wrong one. It can be run again. Submitted hours are rejected first, which a closed day allows. Approved hours are sent back first; on a closed day Finance sets an earlier day for as long as that takes (rule 7). A correction (rule 10) follows the entry that it corrects, whatever its own state. What was done is kept in `psa_rate_change`. Editing the
    rate of the job, up or down, leaves all hours as they are.
 4. Every entry keeps its price, also when it is not billable. Whether it counts as revenue follows from the project's billing type, the job's *billable* and the entry's *Not billable* as they are now. Changing one of the first two
    changes all hours so far, and the page says so before it is saved. On an entry *billable* can only be switched off.
 5. The cost and the amount of an entry are rounded to the cent. So are amounts that are worked out from them, at the end. Shares, averages and months are not rounded on the way. Hours included are shown to two decimals, percentages to one.
 6. Somebody may book on an Unconfirmed project. That counts as cost.
-7. **Time is closed through** a day that Finance sets, yesterday at the latest. Up to it no hours or expenses are added, changed, moved or deleted. What was entered before can still be submitted, approved or rejected, so a week is not stuck because a month
+7. **Time is closed through** a day that Finance sets, yesterday at the latest. Up to it no hours or expenses are added, changed, moved or deleted, but for the price by Correct Rate (rule 3). What was entered before can still be submitted, approved or rejected, so a week is not stuck because a month
    ends in it. Before closing, Finance sees what is still draft or submitted up to that day. To change a rejected entry on a closed day, Finance sets an earlier day for as long as it takes; the page names the days that open again and asks once. The history shows each change.
 8. Only the person themselves submits their hours and expenses (but for rule 10). For somebody who is inactive, the project's manager or a delivery lead submits what is still draft, and somebody else approves it. **The approver** is who manages the project when they are submitted. When the manager changes, what is waiting goes to the new one, and the old one loses access to it.
    A delivery lead may decide any of them, and is the one asked when the person manages the project. Nobody approves what is their own, or what they entered for somebody else. If nobody is left, an administrator for whom that holds is asked.
@@ -131,7 +134,7 @@ Finance is a new position. Cost is opened person by person: Finance ticks **sees
 13. The project manager enters the hours left for each job. HotPSA keeps done + hours left as the **expected total**, and the day. From then on, hours left = expected total − done, at least zero: new hours
     come out of it by themselves.
 14. Without an estimate, hours left = budget hours − done, at least zero, and the job says *Not estimated*. With or without one, a correction leaves the hours left as they are: the hours that it takes away are not still to be done. Who moves hours to another day of the same job by a correction enters the hours left again.
-    A job with neither budget hours nor an estimate says **Estimate missing**: nobody knows what is left, and that is not zero. Zero can be entered, as budget hours and as hours left.
+    An active job with neither budget hours nor an estimate, on a project that is neither over nor cancelled, says **Estimate missing**: nobody knows what is left, and that is not zero. Zero can be entered, as budget hours and as hours left.
     On a fixed fee this is a warning, and the job stands on *Estimates to Update*. On other projects it only says *No forecast*, warns nobody and stands on no list: many of them have no budget, and need none.
 15. When done is above the expected total, the job says *Used up*. Otherwise, when the estimate is more than 14 days old and hours were added since, it says *Out of date*. Both stand on the project manager's list *Estimates to Update*.
 16. **When a project is over or cancelled,** hours left are zero, and of the expenses only the approved and submitted ones count, no longer their budget. Who completes a retainer before its contract ends is asked for the day on which it ended; that
@@ -149,7 +152,7 @@ Finance is a new position. Cost is opened person by person: Finance ticks **sees
     | Non-billable | 0 | 0 |
 
     The hours of every job count in the share of a fixed fee, also those that are not billable. With none done and none left, nothing is earned before the project is over.
-    **While an active job has neither** budget hours nor an estimate (rule 14) and the project is neither over nor cancelled, the project says so too, in its own page, in *Projects* and in *Project Margins*; the page names the job. It then shows no cost left, no cost when done, no revenue when it is done and no forecast margin, whatever its kind, and a fixed fee shows no *earned*. What is known stays, as far as rules 24 and 25 allow: cost so far, and what time and materials or a retainer earned. The fee and the contract value that stand
+    **While a job says *Estimate missing*** (rule 14), the project says so too, in its own page, in *Projects* and in *Project Margins*; the page names the job. It then shows no cost left, no cost when done, no revenue when it is done and no forecast margin, whatever its kind, and a fixed fee shows no *earned*. What is known stays, as far as rules 24 and 25 allow: cost so far, and what time and materials or a retainer earned. The fee and the contract value that stand
     now count for the whole contract. A monthly fee that changes on the way is a new project until 0.3, and the page says so.
 19. **Months** are counted by the day: of each calendar month, the days of the contract in it ÷ the days of that month. *So far* ends with today, and never after the end of the contract. A retainer needs both dates.
 20. **Rebilled expenses** are added to both columns, for every kind of contract: the approved ones to *earned*, and the larger of budget and approved + submitted to the forecast. They do not count toward the cap. A switch for that comes with billing, in 0.3.
@@ -166,17 +169,17 @@ Finance is a new position. Cost is opened person by person: Finance ticks **sees
 
 ### Notices
 
-28. The project manager is told once when done reaches 80 %, and once when it reaches 100 %, of the budget hours. When one booking passes both, only the second is sent.
-29. Once when the forecast margin falls below the target, and again only after it was back above it. It goes to the manager of that project and the delivery leads, and only to those who see its cost. It names the project and no number. An empty forecast margin is on neither side: nothing is sent, and the side on which it stood is kept.
+28. The project manager is told once when done reaches 80 %, and once when it reaches 100 %, of the budget hours. Done counts here only the hours of jobs that have budget hours; so does the share on a dashboard and on the page, which names the hours outside the budget beside it. When one booking passes both, only the second is sent.
+29. Once when the forecast margin falls below the target, and again only after it was back above it. It goes to the manager of that project and the delivery leads, and only to those who see its cost. It names the project and no number. An empty forecast margin is on neither side: nothing is sent, and for the next notice the side on which it stood before counts. Lists and dashboards do not go by that side: there the project says *Estimate missing* or *Cost incomplete*, and never *below target*.
 30. On Monday at 9, in the company's time zone, the people who are active, on a project under way, and have not submitted everything of last week are reminded. A list *Not Submitted* shows a project manager who it is.
     Who did not work chooses *Nothing to book this week* in My Week; the manager of a project under way that they are on, or a delivery lead, can do it for them. It holds for the whole week and all projects, says who set it, and can be set for the coming week. It can be set only
-    while the week has no hours, and the person can take it away; hours booked after all take it away as well. Who is marked stands on no list, is not reminded and is not counted on a dashboard.
+    while the week has no ordinary hours, and the person can take it away; ordinary hours booked after all take it away as well. A correction in that week does neither. Who is marked stands on no list, is not reminded and is not counted on a dashboard.
 31. The marks of rules 14, 15 and 24, and on which side of 80 %, 100 % and the target a project stands, are stored, because the platform does not filter on a formula. They are worked out again when hours, estimates, expenses, cost or the contract
     change, and every night. What follows from the target stands in `psa_project_cost`.
 32. The hours of one person on one day are at most 24 over all projects, also when two windows save at once. A day after the Sunday of the current week is refused. How far back hours may go is decided by closing days (rule 7). Corrections are not limited.
     Somebody inactive is put on no job and books no hours.
-33. **The budget as it was agreed**: when a project is confirmed for the first time, its contract value, its cap and the budget hours of each job are kept beside the current ones, and nobody changes them. Where the two differ, the page shows both: *450 h, originally 400*. A job that is added later has none, and the page says *originally none*.
-    A project that is created or imported as confirmed counts as confirmed then. Opening it again keeps the first values. Who sees the current values sees these. Who may change the current ones stays as it is.
+33. **The budget as it was agreed**: when a project is confirmed for the first time, its contract value, its cap and the budget hours of each job are kept beside the current ones, and nobody changes them. Where the two differ, the page shows both: *450 h, originally 400*. For a job that is added on that same day, the budget hours it is given first are kept; so are a contract value and a cap that are first entered on that day. A job added later has none, and the page says *originally none*.
+    A project that is created or imported as confirmed counts as confirmed on that day, which leaves time to add its jobs. Opening it again keeps the first values. Who sees the current values sees these. Who may change the current ones stays as it is.
 
 ## Screens
 
