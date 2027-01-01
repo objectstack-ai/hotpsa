@@ -87,7 +87,7 @@ export const ProjectManagerSet = {
 export const DeliveryLeadSet = {
   name: 'psa_delivery_lead',
   label: 'Delivery Lead',
-  description: 'Reads every project and timesheet with its prices and without cost, and keeps the people and the prices on the rate cards.',
+  description: 'Reads every project and timesheet with its prices and without cost, edits every project, approves the project managers\' own time, and keeps the people and the prices on the rate cards.',
   objects: {
     ...exported({
       ...CUSTOMER_RIGHTS.lead,

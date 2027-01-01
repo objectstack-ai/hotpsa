@@ -182,7 +182,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
 
   psa_timesheet: {
     fields: {
-      everyone: ['name', 'psa_project', 'period_start', 'period_end', 'status', 'approver', 'total_hours', 'billable_hours', 'notes'],
+      everyone: ['name', 'psa_project', 'period_start', 'period_end', 'status', 'approver', 'entered_by', 'total_hours', 'billable_hours', 'notes'],
       price: ['total_bill_amount'],
       finance: ['total_cost'],
     },

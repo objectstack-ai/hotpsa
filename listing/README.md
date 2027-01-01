@@ -21,7 +21,7 @@ Give each person one of these positions after you install HotPSA:
 | Position | Can |
 | --- | --- |
 | Finance | read every project and timesheet, see cost and margin, keep the people and the rate cards |
-| Delivery Lead | read and edit every project, keep the people and the prices on the rate cards; cost and margin stay hidden |
+| Delivery Lead | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards; cost and margin stay hidden |
 | Project Manager | open and staff projects, approve their team's time, see prices; cost and margin stay hidden |
 | Project Team Member | read the projects they are staffed on and book their own time; prices, cost and margin stay hidden |
 
@@ -31,14 +31,14 @@ Give each person one of these positions after you install HotPSA:
    No sample people or hours are added, and without sample data every list starts empty.
 2. Invite your people, and give each one a position from the table above. An administrator who also holds one of the other positions needs Finance too before they
    can enter cost or set *Sees Cost*.
-3. Open a project and add the people who work on it, each with a rate card.
+3. Open a project, choose its project manager, and add the people who work on it, each with a rate card.
 4. Ask one of them to book a day and submit the week, and approve it in the Inbox.
 
 HotPSA needs no credentials and connects to no outside service.
 
 ## Good to know
 
-- *Gross margin* is the planned revenue less the cost so far. While a project is still running it reads too high, so do not rely on it before the project ends.
+- *Gross margin* is the contract value less the cost so far. While a project is still running it reads too high, so do not rely on it before the project ends.
 - Invoices, tax and payments stay in your accounting software.
 
 ## Licence and help

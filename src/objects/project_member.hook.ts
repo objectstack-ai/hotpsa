@@ -7,9 +7,39 @@ import type { HookApi } from './_hook-api.js';
  * Staffing rules: keep the project's Team and Project Manager in step, one row per person
  * per project, and the person's name copied as the row's title.
  *
- * The team sync runs as the system because both project fields are read-only to people.
+ * The staffing is where it stands who manages a project; the project holds a copy. A manager
+ * chosen on the project arrives here as a staffing row (`project_staffing.hook.ts`).
+ * The turn and the sync run as the system: whoever staffs a project need not be able to edit it.
  * A hook body runs with no module scope, so each one declares its own helpers.
  */
+const projectStaffingTurn: Hook = {
+  name: 'project_staffing_turn',
+  object: 'psa_project_member',
+  events: ['beforeInsert', 'beforeUpdate', 'beforeDelete'],
+  priority: 50,
+  runAs: 'system',
+  description: 'Let only one change at a time decide who is on a project, so that none of them overlooks another.',
+  handler: async (ctx: HookContext) => {
+    function refId(value: unknown): string {
+      if (typeof value === 'string') return value;
+      if (value && typeof value === 'object' && typeof (value as Record<string, unknown>).id === 'string') {
+        return String((value as Record<string, unknown>).id);
+      }
+      return '';
+    }
+    const api = ctx.api as HookApi | undefined;
+    const input = (ctx.input ?? {}) as Record<string, unknown>;
+    if (!api) return;
+    if (ctx.event === 'beforeUpdate' && !('person' in input) && !('psa_project' in input) && !('responsibility' in input)) return;
+    const previous = (ctx.previous ?? {}) as Record<string, unknown>;
+    const ids = [refId(input.psa_project), refId(previous.psa_project)].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
+    // Holds the project until this change is saved, and writes nothing to it. The next one waits here.
+    // The staffing row comes first, as in a booking (`time_entry_turn.hook.ts`), so that the two never wait for each other.
+    if (previous.id) await api.object('psa_project_member').find({ where: { id: previous.id }, fields: ['id'], lockRows: true });
+    for (const id of ids) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+  },
+};
+
 const projectTeamSync: Hook = {
   name: 'project_team_sync',
   object: 'psa_project_member',
@@ -26,7 +56,7 @@ const projectTeamSync: Hook = {
       return '';
     }
     const api = ctx.api as HookApi | undefined;
-    if (!api) return;
+    if (!api || ctx.referentialCascadeDelete) return; // the project itself is being deleted
     const input = (ctx.input ?? {}) as Record<string, unknown>;
     const previous = (ctx.previous ?? {}) as Record<string, unknown>;
     const projectIds = [refId(input.psa_project), refId(previous.psa_project)]
@@ -40,11 +70,7 @@ const projectTeamSync: Hook = {
       });
       members.sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')));
       const team: string[] = [];
-      let manager = '';
-      for (const m of members) {
-        const person = refId(m.person);
-        if (!manager && person && m.responsibility === 'project_manager') manager = person;
-      }
+      const managers = members.filter((m) => m.responsibility === 'project_manager').map((m) => refId(m.person)).filter((id) => id !== '');
       for (const m of members) {
         const person = refId(m.person);
         if (person && team.indexOf(person) < 0) team.push(person);
@@ -55,10 +81,13 @@ const projectTeamSync: Hook = {
         fields: ['id', 'team_members', 'project_manager'],
       });
       if (!project) continue;
+      // Of several, the one who manages it now stays, and otherwise it is the first.
+      const current = refId(project.project_manager);
+      const manager = managers.indexOf(current) >= 0 ? current : managers[0] ?? '';
       const held = (Array.isArray(project.team_members) ? project.team_members : [])
         .map((v: unknown) => refId(v)).filter((v: string) => v !== '').sort();
       const sameTeam = held.length === team.length && held.every((v: string, i: number) => v === team[i]);
-      const sameManager = refId(project.project_manager) === manager;
+      const sameManager = current === manager;
       if (sameTeam && sameManager) continue;
       await api.object('psa_project').update(
         { id: projectId, team_members: team, project_manager: manager || null },
@@ -160,4 +189,4 @@ const projectMemberPersonName: Hook = {
   },
 };
 
-export default [projectTeamSync, projectMemberUnique, projectMemberPersonName];
+export default [projectStaffingTurn, projectTeamSync, projectMemberUnique, projectMemberPersonName];

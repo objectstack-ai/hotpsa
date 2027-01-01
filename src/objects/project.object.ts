@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { ObjectSchema, Field } from '@objectstack/spec/data';
-import { F, P } from '@objectstack/spec';
+import { F, P, cel } from '@objectstack/spec';
 import { PROJECT_BILLING_TYPE_OPTIONS, PROJECT_KIND_OPTIONS, PROJECT_STATUS_OPTIONS } from './_options.js';
 
 /**
@@ -9,8 +9,12 @@ import { PROJECT_BILLING_TYPE_OPTIONS, PROJECT_KIND_OPTIONS, PROJECT_STATUS_OPTI
  *
  * Cost and margin are never typed: they sum the APPROVED timesheets, whose entries
  * carry the rates copied from the rate card when the hours were written.
- * `project_manager` and `team_members` are kept from the staffing rows by
- * `project_member.hook.ts`; the sharing rules read them.
+ *
+ * Who manages a project and who is on it stands in the staffing rows. `project_manager` and
+ * `team_members` are copies of it, kept by `project_member.hook.ts`; the sharing rules read them.
+ * Choosing a manager here writes the staffing (`project_staffing.hook.ts`), and the copy follows.
+ *
+ * `showOnCreate: false` keeps the form of a new project to what is known on the first day.
  */
 export const Project = ObjectSchema.create({
   name: 'psa_project',
@@ -26,7 +30,6 @@ export const Project = ObjectSchema.create({
 
   fieldGroups: [
     { key: 'identity',   label: 'Project',     icon: 'briefcase' },
-    { key: 'provenance', label: 'Customer',    icon: 'building' },
     { key: 'plan',       label: 'Plan',        icon: 'calendar' },
     { key: 'financials', label: 'Financials',  icon: 'dollar-sign' },
     { key: 'team',       label: 'Team',        icon: 'users', collapse: 'collapsed' },
@@ -46,6 +49,7 @@ export const Project = ObjectSchema.create({
       group: 'team',
       system: true,
       readonly: false,
+      showOnCreate: false,
       trackHistory: true,
     }),
 
@@ -69,17 +73,33 @@ export const Project = ObjectSchema.create({
       options: PROJECT_KIND_OPTIONS.map((o) => (o.value === 'delivery' ? { ...o, default: true } : o)),
     }),
 
+    psa_customer: Field.lookup('psa_customer', {
+      label: 'Customer',
+      group: 'identity',
+      requiredWhen: P`!has(record.kind) || record.kind != "internal"`,
+      description: 'Who the work is for. Only an internal project may leave it empty.',
+    }),
+
+    project_manager: Field.lookup('sys_user', {
+      label: 'Project Manager',
+      group: 'identity',
+      defaultValue: cel`'psa_project_manager' in current_user.positions ? current_user.id : null`,
+      description: 'Approves the time on the project, which cannot become Active without one. Choosing somebody else takes the one before off the staffing.',
+    }),
+
     billing_type: Field.select({
       label: 'Billing Type',
       group: 'identity',
+      requiredWhen: P`record.kind == "delivery"`,
       options: PROJECT_BILLING_TYPE_OPTIONS,
-      description: 'How the customer pays for the work.',
+      description: 'How the customer pays for the work. Only a delivery project needs it.',
     }),
 
     status: Field.select({
       label: 'Status',
       group: 'identity',
-      required: true,
+      requiredWhen: P`true`, // `required` and `showOnCreate: false` do not go together
+      showOnCreate: false,
       trackHistory: true,
       options: PROJECT_STATUS_OPTIONS.map((o) => (o.value === 'draft' ? { ...o, default: true } : o)),
     }),
@@ -87,28 +107,32 @@ export const Project = ObjectSchema.create({
     description: Field.textarea({
       label: 'Description',
       group: 'identity',
-    }),
-
-    psa_customer: Field.lookup('psa_customer', {
-      label: 'Customer',
-      group: 'provenance',
-      requiredWhen: P`!has(record.kind) || record.kind != "internal"`,
-      description: 'Who the work is for. Only an internal project may leave it empty.',
+      showOnCreate: false,
     }),
 
     source_project: Field.lookup('psa_project', {
       label: 'Won From',
-      group: 'provenance',
+      group: 'identity',
+      showOnCreate: false,
       description: 'For a delivery project: the presales project it was won from.',
     }),
 
     planned_start: Field.date({ label: 'Planned Start', group: 'plan' }),
     planned_end: Field.date({ label: 'Planned End', group: 'plan' }),
-    actual_start: Field.date({ label: 'Actual Start', group: 'plan' }),
-    actual_end: Field.date({ label: 'Actual End', group: 'plan' }),
+    actual_start: Field.date({ label: 'Actual Start', group: 'plan', showOnCreate: false }),
+    actual_end: Field.date({ label: 'Actual End', group: 'plan', showOnCreate: false }),
+
+    time_entry_locked: Field.boolean({
+      label: 'Lock Time',
+      group: 'plan',
+      showOnCreate: false,
+      defaultValue: false,
+      trackHistory: true,
+      description: 'While ticked, no timesheet on this project can be submitted. Drafts can still be written.',
+    }),
 
     planned_revenue: Field.currency({
-      label: 'Planned Revenue',
+      label: 'Contract Value',
       group: 'financials',
       min: 0,
       description: 'What the customer pays for this project. Gross margin is measured against it.',
@@ -142,14 +166,6 @@ export const Project = ObjectSchema.create({
       },
     }),
 
-    time_entry_locked: Field.boolean({
-      label: 'Lock Time',
-      group: 'financials',
-      defaultValue: false,
-      trackHistory: true,
-      description: 'While ticked, no timesheet on this project can be submitted. Drafts can still be written.',
-    }),
-
     gross_margin: Field.formula({
       label: 'Gross Margin',
       group: 'financials',
@@ -166,13 +182,6 @@ export const Project = ObjectSchema.create({
       scale: 1,
       percentDisplay: 'plain',
       expression: F`coalesce(record.planned_revenue, 0) > 0 ? (record.planned_revenue - coalesce(record.actual_labor_cost, 0)) * 100 / record.planned_revenue : null`,
-    }),
-
-    project_manager: Field.lookup('sys_user', {
-      label: 'Project Manager',
-      group: 'team',
-      readonly: true,
-      description: 'The person staffed on this project as its project manager.',
     }),
 
     team_members: Field.lookup('sys_user', {

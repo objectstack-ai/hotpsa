@@ -4,7 +4,8 @@ import { P } from '@objectstack/spec';
 import type { NavigationItemInput } from '@objectstack/spec/ui';
 
 /**
- * Who can be the approver of a timesheet: the project manager stamped on it, or an administrator when nobody else is left.
+ * Who can be asked to decide a timesheet: whoever manages the project, a delivery lead when it is that person's own or nobody manages
+ * the project, and an administrator when no delivery lead is left.
  * It keeps a menu entry out of the way of the others and protects nothing: what they may read is `src/security`.
  */
 const CAN_BE_APPROVER = P`current_user.positions.exists(p, p in

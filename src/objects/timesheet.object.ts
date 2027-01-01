@@ -68,6 +68,14 @@ export const Timesheet = ObjectSchema.create({
       label: 'Approver',
       group: 'basic',
       readonly: true,
+      description: 'The project manager when it was submitted. Empty when a delivery lead is asked instead.',
+    }),
+
+    entered_by: Field.lookup('sys_user', {
+      label: 'Entered By',
+      group: 'basic',
+      readonly: true,
+      description: 'Who created this timesheet. Neither they nor the person whose hours these are can approve it.',
     }),
 
     total_hours: Field.summary({

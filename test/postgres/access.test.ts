@@ -247,6 +247,7 @@ describe('a project that one runs, and on which another project manager works', 
     for (const [method, path, body] of [
       ['PATCH', `psa_project/${project}`, { description: 'Changed' }],
       ['PATCH', `psa_project/${project}`, { owner_id: guest.id }],
+      ['PATCH', `psa_project/${project}`, { project_manager: guest.id }],
       ['POST', 'psa_project_member', { psa_project: project, person: (await newcomer()).id, responsibility: 'consultant' }],
       ['PATCH', `psa_project_member/${made.psa_project_member}`, { allocation_percent: 50 }],
       ['DELETE', `psa_project_member/${made.psa_project_member}`],

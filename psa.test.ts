@@ -50,8 +50,9 @@ beforeAll(async () => {
   outsider = await person('outsider@psa.test', 'Omar Outsider', 'psa_team_member');
   customer = await insert('psa_customer', { name: 'Test Customer' }, manager.token);
   card = await insert('psa_rate_card', { name: 'Test Day Card', seniority: 'senior', unit: 'day', cost_rate: 400, bill_rate: 800 }, finance.token);
-  project = await insert('psa_project', { name: 'Test Rollout', psa_customer: customer.id, kind: 'delivery', planned_revenue: 10000 }, manager.token);
-  await insert('psa_project_member', { psa_project: project.id, person: manager.id, responsibility: 'project_manager', rate_card: card.id }, manager.token);
+  project = await insert('psa_project', { name: 'Test Rollout', psa_customer: customer.id, kind: 'delivery', billing_type: 'time_and_materials', planned_revenue: 10000 }, manager.token);
+  const [managing] = await stack.rows('psa_project_member', { psa_project: project.id });
+  await update('psa_project_member', { id: managing!.id, rate_card: card.id }, manager.token);
   await insert('psa_project_member', { psa_project: project.id, person: consultant.id, responsibility: 'consultant', rate_card: card.id }, manager.token);
   await update('psa_project', { id: project.id, status: 'active' }, manager.token);
 }, 120_000);
@@ -60,7 +61,7 @@ afterAll(async () => { await stack?.stop(); });
 
 describe('projects', () => {
   it('need a customer, unless they are internal', async () => {
-    await expect(insert('psa_project', { name: 'No customer', kind: 'delivery' }, manager.token)).rejects.toThrow();
+    await expect(insert('psa_project', { name: 'No customer', kind: 'delivery', billing_type: 'fixed_fee' }, manager.token)).rejects.toThrow(/Customer/);
     expect((await insert('psa_project', { name: 'Internal', kind: 'internal' }, manager.token)).id).toBeTruthy();
   });
 
@@ -105,7 +106,7 @@ describe('time', () => {
     const b = await row('psa_time_entry', (await bookDay('2026-03-06', 2)).id);
     expect(b.psa_timesheet).toBe(a.psa_timesheet);
     expect(await row('psa_timesheet', a.psa_timesheet)).toMatchObject({
-      period_start: '2026-03-02', period_end: '2026-03-08', owner_id: consultant.id, approver: manager.id, status: 'draft', total_hours: 6,
+      period_start: '2026-03-02', period_end: '2026-03-08', owner_id: consultant.id, entered_by: consultant.id, approver: null, status: 'draft', total_hours: 6,
     });
     expect(a).toMatchObject({ cost_rate: 50, cost_amount: 200, bill_rate: 100, bill_amount: 400 });
   });
@@ -119,6 +120,7 @@ describe('time', () => {
     const sheet = entry.psa_timesheet as string;
     const before = Number((await row('psa_project', project.id)).actual_labor_cost ?? 0);
     await update('psa_timesheet', { id: sheet, status: 'submitted' }, consultant.token);
+    expect((await row('psa_timesheet', sheet)).approver).toBe(manager.id);
     await expect(update('psa_time_entry', { id: entry.id, hours: 6 }, consultant.token)).rejects.toThrow();
     expect(Number((await row('psa_project', project.id)).actual_labor_cost ?? 0)).toBe(before);
     expect(await decide(sheet, consultant.token, 'approve'), 'nobody approves their own').not.toBe(200);
@@ -149,11 +151,11 @@ describe('time', () => {
     await expect(update('psa_timesheet', { id: sheet, status: 'approved' }, manager.token)).rejects.toThrow();
   });
 
-  it('sends a manager\'s own hours to an administrator', async () => {
+  it('sends a manager\'s own hours to a delivery lead', async () => {
     const entry = await row('psa_time_entry', (await bookDay('2026-04-01', 2, manager)).id);
     await update('psa_timesheet', { id: entry.psa_timesheet, status: 'submitted' }, manager.token);
     expect(await decide(entry.psa_timesheet, manager.token, 'approve')).not.toBe(200);
-    expect(await decide(entry.psa_timesheet, admin, 'approve')).toBe(200);
+    expect(await decide(entry.psa_timesheet, lead.token, 'approve')).toBe(200);
   });
 
   it('cannot be submitted on a locked project, nor booked on a cancelled one', async () => {

@@ -9,8 +9,9 @@ HotPSA is made for small and mid-size IT services and consulting firms. It is pr
 ## What it does today
 
 - **Customers and contacts**: a short list of who the work is for.
-- **Projects**: presales, delivery or internal, from Draft to Closed, with planned revenue, labor cost and gross margin.
-- **Staffing**: who works on a project, in what responsibility, at which rate card. The project's manager and team follow from it.
+- **Projects**: presales, delivery or internal, from Draft to Closed, with contract value, labor cost and gross margin.
+- **Staffing**: who works on a project, in what responsibility, at which rate card. The project manager is chosen on the
+  project, which puts them on the staffing; a project cannot be Active without one.
 - **People**: who works here, their hours a week, and a mark that only Finance sets: who is to see cost and margin. Nothing reads the mark yet.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
 - **Time**: book hours by project and day; the week's timesheet is created for you. The project manager approves it in
@@ -19,14 +20,14 @@ HotPSA is made for small and mid-size IT services and consulting firms. It is pr
 | Position | Can |
 | --- | --- |
 | Finance | read every project and timesheet with cost and margin, keep the people and the rate cards, decide who sees cost |
-| Delivery Lead | read and edit every project, keep the people and the prices on the rate cards, without cost or margin |
+| Delivery Lead | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards, without cost or margin |
 | Project Manager | open and staff projects, approve their team's time, see prices, without cost or margin |
 | Project Team Member | read the projects they are staffed on and book their own time, without prices, cost or margin |
 
 ## Not here yet
 
 Budgets, tasks and project plans, project expenses, a to-bill list, dashboards, languages other than English, and a
-connection to HotCRM. Gross margin is planned revenue less the cost so far, so it reads too high until a project ends. When a user is renamed, their staffing rows show the old name until each row is saved again.
+connection to HotCRM. Gross margin is the contract value less the cost so far, so it reads too high until a project ends. When a user is renamed, their staffing rows show the old name until each row is saved again.
 
 ## Run it
 
@@ -36,8 +37,8 @@ pnpm dev
 ```
 
 Open `http://localhost:3000/_console/` and sign in as `admin@objectos.ai` / `admin123`, the development administrator.
-Sample customers, rate cards and projects are loaded on first start. To try staffing and time, add people in Setup and
-give them one of the positions above.
+Sample customers, rate cards and projects are loaded on first start. To try staffing and time, add people in Setup, give them one of the
+positions above, and choose a project manager on a project.
 
 ## Check a change
 

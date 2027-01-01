@@ -9,8 +9,14 @@ type FlowEdge = Flow['edges'][number];
 /**
  * Timesheet approval: the project manager stamped as approver decides from the Inbox.
  *
- * The flow writes the status itself after the decision. Nobody approves their own hours:
- * with no one else on the slate an administrator is asked. A recall returns it to Draft.
+ * The flow writes the status itself after the decision. Nobody approves their own hours or
+ * those they entered for somebody else: then the delivery leads are asked, and with none of
+ * them left an administrator. A recall returns it to Draft.
+ *
+ * PLATFORM-GAP objectstack-ai/objectstack#47724: an app cannot hand a waiting request to
+ * somebody else, so after a change of manager it stays with the old one until it is recalled or reassigned.
+ * PLATFORM-GAP objectstack-ai/objectstack#47725: a delivery lead cannot decide a request
+ * without being asked, so they decide only those that come to them.
  */
 const RECALLED = {
   approver_review: P`has(vars.approver_review) && has(vars.approver_review.decision) && vars.approver_review.decision == "recall"`,
@@ -37,7 +43,10 @@ const approverReview = (label: string): FlowNode => ({
     restorePriorValues: false,
     approvers: [{ type: 'field', value: 'approver' }],
     excludeSubmitter: true,
-    onEmptyApprovers: 'admin_rescue',
+    excludeUsersInFields: ['owner_id', 'entered_by'],
+    // With no delivery lead left either, the platform asks the administrators.
+    onEmptyApprovers: 'fallback',
+    fallbackApprovers: [{ type: 'position', value: 'psa_delivery_lead' }],
     behavior: 'first_response',
     lockRecord: true,
   },
@@ -64,7 +73,7 @@ const closingEdges: FlowEdge[] = [
 export const TimesheetApprovalFlow: Flow = {
   name: 'timesheet_approval',
   label: 'Timesheet Approval',
-  description: 'When a timesheet is submitted: the project manager stamped as its approver approves or rejects it from their Inbox.',
+  description: 'When a timesheet is submitted: the project manager approves or rejects it from their Inbox, or a delivery lead when it is the project manager\'s own.',
   type: 'record_change',
   status: 'active',
   runAs: 'system',
@@ -76,7 +85,7 @@ export const TimesheetApprovalFlow: Flow = {
       label: 'Start (timesheet submitted)',
       config: { objectName: 'psa_timesheet', triggerType: 'record-after-write', condition: SUBMITTED_NOW },
     },
-    approverReview('Project Manager Review'),
+    approverReview('Timesheet Review'),
     ...closing('psa_timesheet'),
   ],
   edges: [

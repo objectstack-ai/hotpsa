@@ -4,7 +4,7 @@
 export const DeliveryLead = {
   name: 'psa_delivery_lead',
   label: 'Delivery Lead',
-  description: 'Leads delivery: reads every project with its prices, and keeps the people and the prices on the rate cards.',
+  description: 'Leads delivery: reads and edits every project with its prices, approves the project managers\' own time, and keeps the people and the prices on the rate cards.',
   permissionSets: ['psa_delivery_lead'],
 };
 export const ProjectManager = {
