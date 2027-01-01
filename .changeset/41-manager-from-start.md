@@ -13,7 +13,7 @@ A new project has its project manager from the start. Its form asks for the proj
 
 What to know before you update:
 
-- A project that is Active without a project manager stays so and can still be opened and saved. Its hours go to the delivery leads until you choose one. To find such projects, open *Active Projects* and look for an empty *Project Manager*. The same holds for a delivery project without a billing type.
+- A project that is Active without a project manager stays so and can still be opened and saved. Its hours go to the project directors until you choose one. To find such projects, open *Active Projects* and look for an empty *Project Manager*. The same holds for a delivery project without a billing type.
 - A project manager who is put on the staffing this way has no rate card yet. Their hours cost nothing until you give them one: *Staffing*, view *No Rate Card*.
 - An integration that creates projects has to send `billing_type` for a delivery project. If it signs in as somebody who holds the position Project Manager and sends no `project_manager`, or an explicit `null`, that person becomes the manager. To leave it open, take the person off the staffing afterwards, while the project is a draft. If it also adds the project manager to the staffing itself, that second step is now refused, because the person is there already.
 - The sample projects of a new installation are drafts, because nobody manages them yet.

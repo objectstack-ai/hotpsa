@@ -2,6 +2,7 @@
 
 Run client projects in one place: who works on them, the hours they book, and who approves those hours. HotPSA is made for small and
 mid-size IT services and consulting firms that keep this in spreadsheets today. It works on its own, with no CRM needed.
+After you install it, HotPSA appears in the list of apps as *Projects & Time*.
 
 > **Beta.** Try it with the sample data or one real project first. The user interface is in English.
 
@@ -20,8 +21,8 @@ Give each person one of these positions after you install HotPSA:
 
 | Position | Can |
 | --- | --- |
-| Finance | read every project and timesheet, see cost and margin, keep the people and the rate cards |
-| Delivery Lead | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards; cost and margin stay hidden |
+| Project Accountant | read every project and timesheet, see cost and margin, keep the people and the rate cards |
+| Project Director | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards; cost and margin stay hidden |
 | Project Manager | open and staff projects, approve their team's time, see prices; cost and margin stay hidden |
 | Project Team Member | read the projects they are staffed on and book their own time; prices, cost and margin stay hidden |
 
@@ -29,7 +30,7 @@ Give each person one of these positions after you install HotPSA:
 
 1. Install HotPSA, with its sample data if you want to look around first: three customers with contacts, a set of rate cards and a few projects.
    No sample people or hours are added, and without sample data every list starts empty.
-2. Invite your people, and give each one a position from the table above. An administrator who also holds one of the other positions needs Finance too before they
+2. Invite your people, and give each one a position from the table above. An administrator who also holds one of the other positions needs Project Accountant too before they
    can enter cost or set *Sees Cost*.
 3. Open a project, choose its project manager, and add the people who work on it, each with a rate card.
 4. Ask one of them to book a day and submit the week, and approve it in the Inbox.

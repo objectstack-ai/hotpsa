@@ -10,7 +10,7 @@ import { TimeMenu } from './time.menu.js';
 /** The app and its menu. Each group of the menu is a `*.menu.ts` file beside this one. */
 export const PsaApp = App.create({
   name: 'psa',
-  label: 'HotPSA',
+  label: 'Projects & Time',
   description: 'Customers, projects, the people staffed on them, their time, and the margin that results',
   icon: 'briefcase',
   branding: { primaryColor: '#0F766E' },

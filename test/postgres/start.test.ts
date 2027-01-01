@@ -9,7 +9,7 @@ afterAll(() => app?.stop());
 
 test('the built app starts on an empty database, and who is not signed in gets nothing', async () => {
   const { data } = await app.owner.call('GET', '/meta/app/psa');
-  expect((data.item ?? data).label).toBe('HotPSA');
+  expect((data.item ?? data).label).toBe('Projects & Time');
   expect((await fetch(`${app.origin}/api/v1/meta/app/psa`)).status).toBe(401);
   expect((await fetch(`${app.origin}/api/v1/data/psa_project`)).status).toBe(401);
 });

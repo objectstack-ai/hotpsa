@@ -28,7 +28,7 @@ export const ProjectManagerEditSharingRule = {
 /** The delivery lead edits every project. An edit share never opens delete: a project is closed or cancelled. */
 export const DeliveryLeadEditSharingRule = {
   name: 'delivery_lead_edit',
-  label: 'Projects — Delivery Lead',
+  label: 'Projects — Project Director',
   object: 'psa_project',
   type: 'criteria' as const,
   condition: P`record.id != ""`,
