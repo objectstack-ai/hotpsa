@@ -29,6 +29,32 @@ test('a week that is filled in all at once lands on one timesheet', async () => 
   expect(sheets.map((sheet) => [sheet.owner_id, Number(sheet.total_hours)]).sort()).toEqual(team.map((person) => [person.id, 40]).sort());
 });
 
+test('a timesheet made by hand in the same moment as a booking is not a second one', async () => {
+  const project = await staffedProject(app, manager, team, 'By hand');
+  const week = { psa_project: project.id, period_start: '2026-03-02', period_end: '2026-03-08' };
+  await Promise.all(team.flatMap((person) => [person.user.call('POST', '/data/psa_timesheet', week), book(person, project.id, '2026-03-04', 8)]));
+  const owners = (await sheetsOf(project.id)).map((sheet) => sheet.owner_id).sort();
+  expect(owners).toEqual(team.map((person) => person.id).sort());
+});
+
+test('bookings do not undo what the manager changes on the staffing in the same moment', async () => {
+  const mondays = Array.from({ length: 12 }, (_, week) => new Date(Date.UTC(2026, 2, 2 + 7 * week)).toISOString().slice(0, 10));
+  // One round alone misses the fault often: six people, one after the other, each with twelve new weeks at once.
+  const project = await staffedProject(app, manager, team, 'Not billed');
+  const rows = await app.database.query<{ id: string; person: string }>(`select id, person from psa_project_member where psa_project = '${project.id}'`);
+  for (const person of team) {
+    const { id } = rows.find((row) => row.person === person.id)!;
+    const bookings = mondays.map((day) => book(person, project.id, day, 1));
+    await new Promise((done) => setTimeout(done, 40)); // the bookings are waiting for each other
+    expectOk(await manager.user.call('PATCH', `/data/psa_project_member/${id}`, { is_billable: false }), 'not billable');
+    for (const answer of await Promise.all(bookings)) expectOk(answer, 'book');
+  }
+  const kept = await app.database.query<{ is_billable: boolean }>(
+    `select is_billable from psa_project_member where psa_project = '${project.id}' and person <> '${manager.id}'`,
+  );
+  expect(kept.map((row) => row.is_billable)).toEqual(Array(6).fill(false));
+});
+
 test('timesheets that are approved in the same moment all count toward the project, once', async () => {
   const project = await staffedProject(app, manager, team, 'One moment');
   for (const person of team) expectOk(await book(person, project.id, '2026-03-04', 5), 'book');

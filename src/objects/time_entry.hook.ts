@@ -197,15 +197,16 @@ const timeEntryTurn: Hook = {
       top: 1,
     });
     if (covering.length > 0) return;
-    // Writing the staffing row unchanged holds it until this booking is saved. The next booking
-    // waits here, and then finds the timesheet this one made.
+    // Writing the staffing row holds it until this booking is saved. The next booking waits here,
+    // and then finds the timesheet this one made. ⛔ The write names no field: a value read before
+    // the wait would undo what a manager changed meanwhile.
     const staffing = await api.object('psa_project_member').find({
       where: { psa_project: projectId, person: owner },
-      fields: ['id', 'is_billable'],
+      fields: ['id'],
       top: 1,
     });
     const own = staffing[0];
-    if (own) await api.object('psa_project_member').update({ id: String(own.id), is_billable: own.is_billable }, { where: { id: own.id } });
+    if (own) await api.object('psa_project_member').update({ id: String(own.id) }, { where: { id: own.id } });
   },
 };
 

@@ -69,7 +69,8 @@ what the owner is asked, this file holds for this repository.
 - Anything two people can do at once is tested that way against the running app on PostgreSQL, with [`test/kit`](test/kit/README.md): `bootStack` runs
   in-process SQLite, which serialises writers and hides the failure. A change to a screen is walked through in a browser as the position that does the
   work, and not as the administrator.
-- **Every PR adds a changeset** (`pnpm changeset`), written for the customer's administrator, or an empty one when nothing ships to users.
+- **Every PR adds a changeset** (`pnpm changeset`), written for the customer's administrator, or an empty one (`--empty`) when nothing ships to users. The
+  release PR that `pnpm changeset:version` makes adds an empty one too.
 - **The required checks of `main`** are *Verify*, *On PostgreSQL*, *In a browser* and *Changeset*. ⛔ A job is not renamed without changing the rule of
   the branch with it.
 - ⛔ Nothing is copied or translated from another PSA product: no code, text, test data or list of tables and fields. What it does for its users may be
