@@ -12,7 +12,7 @@ it('describes this app, in the form the marketplace takes', () => {
   const parsed = TemplateManifestSchema.safeParse(listing);
   expect(parsed.error?.issues).toBeUndefined();
   expect(MarketplaceBusinessFunctionsSchema.safeParse(listing.businessFunctions).success).toBe(true);
-  expect(listing.manifestId).toBe('app.objectstack.hotpsa');
+  expect(listing.manifestId).toBe('ai.objectstack.hotpsa');
   expect(config.manifest?.id).toBe(listing.manifestId);
   expect(config.manifest?.version).toBe(pkg.version);
 });

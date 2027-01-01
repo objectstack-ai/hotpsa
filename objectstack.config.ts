@@ -32,7 +32,7 @@ const exportsOf = <M extends object>(barrel: M): M[keyof M][] => Object.values(b
 // (onEnable, functions, the collections) belong here as named exports.
 export default defineStack({
   manifest: {
-    id: 'app.objectstack.hotpsa',
+    id: 'ai.objectstack.hotpsa',
     namespace: 'psa',
     version: pkg.version,
     type: 'app',

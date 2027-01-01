@@ -1,7 +1,7 @@
 {
   "$schema": "https://schemas.objectstack.dev/template-manifest.json",
   "namespace": "psa",
-  "manifestId": "app.objectstack.hotpsa",
+  "manifestId": "ai.objectstack.hotpsa",
   "displayName": "HotPSA",
   "description": "Run client projects in one place: who works on them, the hours they book, and who approves those hours. For small and mid-size IT services and consulting firms.",
   "businessFunctions": ["project"],
