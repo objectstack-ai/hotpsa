@@ -7,6 +7,7 @@ import * as sharingRules from './src/sharing/index.js';
 import * as views from './src/views/index.js';
 import * as actions from './src/actions/index.js';
 import * as flows from './src/flows/index.js';
+import * as jobs from './src/jobs/index.js';
 import * as dashboards from './src/dashboards/index.js';
 import * as apps from './src/apps/index.js';
 import * as skills from './src/skills/index.js';
@@ -92,6 +93,7 @@ export default defineStack({
   views: exportsOf(views),
   actions: exportsOf(actions),
   flows: exportsOf(flows),
+  jobs: exportsOf(jobs),
   dashboards: exportsOf(dashboards),
   apps: exportsOf(apps),
   skills: exportsOf(skills),

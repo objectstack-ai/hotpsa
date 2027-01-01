@@ -7,7 +7,7 @@ import { PEOPLE_RIGHTS } from './people.rights.js';
 import { PROJECT_RIGHTS } from './projects.rights.js';
 import { RATE_RIGHTS } from './rates.rights.js';
 import { SETTINGS_RIGHTS } from './settings.rights.js';
-import { TIME_RIGHTS } from './time.rights.js';
+import { TIME_POLICIES, TIME_RIGHTS } from './time.rights.js';
 
 /**
  * Who may do what. Four sets, each handed out by the position of the same area in `src/positions`.
@@ -90,6 +90,7 @@ export const ProjectManagerSet = {
     ...COLLABORATION,
   },
   fields: { ...open(MONEY_FIELDS.bill), ...closed(MONEY_FIELDS.cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost) },
+  rowLevelSecurity: TIME_POLICIES.manager,
 };
 
 export const DeliveryLeadSet = {
@@ -109,6 +110,7 @@ export const DeliveryLeadSet = {
     ...COLLABORATION,
   },
   fields: { ...open(MONEY_FIELDS.bill, PERSON_FIELDS.kept), ...closed(MONEY_FIELDS.cost, PERSON_FIELDS.sees_cost) },
+  rowLevelSecurity: TIME_POLICIES.lead,
 };
 
 export const FinanceSet = {
@@ -128,4 +130,5 @@ export const FinanceSet = {
     ...COLLABORATION,
   },
   fields: open(MONEY_FIELDS.bill, MONEY_FIELDS.cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost),
+  rowLevelSecurity: TIME_POLICIES.finance,
 };

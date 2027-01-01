@@ -15,7 +15,7 @@ const CLOSED = {
  * Each of these hooks holds the row of the settings until the change is saved. So hours are saved before time is closed, or they wait
  * and are refused. That row is the same for the whole company, so it is asked for last, when the hours are stored: an import keeps
  * the others waiting for its last step alone. ⛔ Everybody holds staffing rows first, then timesheets, then projects, of several the
- * smaller id first, and then the settings: these hooks, and `send_back.action.ts`.
+ * smaller id first, and then the settings: these hooks, and `send_back.action.ts`. Only the user row of a person comes after them (`person_week.hook.ts`).
  */
 
 /** `time_entry_closed_day_new`: new hours, all of one save or import together. */

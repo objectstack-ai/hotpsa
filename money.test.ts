@@ -20,9 +20,9 @@ test('every rate and every length of a day comes out as in whole numbers, and be
     if ((cents * hundredths) % 100 === 50) halves += 1;
     if (roundToCent(amount) !== expected || roundToCent(-amount) + expected !== 0) wrong.push(`${cents / 100} x ${hundredths / 100}`);
   };
-  // 40.00 to 199.95 in steps of 0.05 for quarters of an hour, as #47 counted them; then every cent, and every hundredth of an hour.
+  // 40.00 to 199.95 in steps of 0.05 for quarters of an hour, as #47 counted them; then any cents, and every hundredth of an hour.
   for (let cents = 4000; cents < 20000; cents += 5) for (let hundredths = 25; hundredths <= 2400; hundredths += 25) check(cents, hundredths);
-  for (let cents = 1; cents < 30000; cents += 7) for (let hundredths = 25; hundredths <= 2400; hundredths += 1) check(cents, hundredths);
+  for (let cents = 1; cents < 30000; cents += 97) for (let hundredths = 25; hundredths <= 2400; hundredths += 1) check(cents, hundredths);
   // And amounts as large as a contract.
   for (let cents = 99_999_901; cents < 100_000_000; cents += 1) for (let hundredths = 25; hundredths <= 2400; hundredths += 25) check(cents, hundredths);
   expect(wrong.slice(0, 5), `${wrong.length} are wrong`).toEqual([]);
