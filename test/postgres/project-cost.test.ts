@@ -337,6 +337,12 @@ describe('the nightly run', () => {
   };
   const kept = (id: string) => one(`select name, project_manager, owner_id from psa_project_cost where id = '${id}'`);
 
+  test('is waiting for the night', () => {
+    const log = app.serverLog();
+    expect(log).toMatch(/flow\(s\) +\d+ bound to triggers/);
+    expect(log).not.toMatch(/'nightly'.*NOT bound/); // what the platform says when the schedule does not run
+  });
+
   test('puts a list right that was changed by hand, for the day that it is given or for today', async () => {
     for (const day of ['2026-05-01', undefined]) {
       const id = await spoil('Heath');
