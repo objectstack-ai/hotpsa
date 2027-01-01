@@ -5,12 +5,14 @@ import { openAs } from './sign-in';
 
 let app: RunningApp;
 let manager: Person;
+let finance: Person;
 let member: Person;
 let project: { id: string };
 test.beforeAll(async () => {
   test.setTimeout(180_000);
   app = await startApp('objectstack.config.ts');
   [manager] = await people(app, 1, 'psa_project_manager');
+  [finance] = await people(app, 1, 'psa_finance');
   [member] = await people(app, 1, 'psa_team_member');
   project = await staffedProject(app, manager, [member], 'Harbor Rollout');
 });
@@ -21,10 +23,17 @@ for (const [screen, use] of [['a computer', {}], ['a phone', iPhone]] as const) 
   test.describe(`on ${screen}`, () => {
     test.use(use);
 
-    test('the project manager sees the margin of a project', async ({ page }) => {
-      await openAs(page, app, manager.user, `psa_project/record/${project.id}`);
+    test('Finance sees the margin of a project', async ({ page }) => {
+      await openAs(page, app, finance.user, `psa_project/record/${project.id}`);
       await expect(page.getByText('Harbor Rollout').first()).toBeVisible();
       await expect(page.getByText('Gross Margin').first()).toBeVisible();
+    });
+
+    test('the project manager sees what the customer pays, and neither cost nor margin', async ({ page }) => {
+      await openAs(page, app, manager.user, `psa_project/record/${project.id}`);
+      await expect(page.getByText('Harbor Rollout').first()).toBeVisible();
+      await expect(page.getByText('Contract Value').first()).toBeVisible();
+      await expect(page.getByText(/Gross Margin|Labor Cost/)).toHaveCount(0);
     });
 
     test('a team member opens the same project and sees no money', async ({ page }) => {

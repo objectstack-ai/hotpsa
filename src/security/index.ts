@@ -1,1 +1,1 @@
-export { ProjectMemberSet, ProjectManagerSet, DeliveryLeadSet } from './permission-sets.js';
+export { ProjectMemberSet, ProjectManagerSet, DeliveryLeadSet, FinanceSet } from './permission-sets.js';

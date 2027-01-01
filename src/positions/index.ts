@@ -4,7 +4,7 @@
 export const DeliveryLead = {
   name: 'psa_delivery_lead',
   label: 'Delivery Lead',
-  description: 'Leads delivery: reads every project with its cost and margin, and keeps the rate cards.',
+  description: 'Leads delivery: reads and edits every project with its prices, approves the project managers\' own time, and keeps the people and the prices on the rate cards.',
   permissionSets: ['psa_delivery_lead'],
 };
 export const ProjectManager = {
@@ -18,4 +18,10 @@ export const ProjectTeamMember = {
   label: 'Project Team Member',
   description: 'A consultant: books time on the projects they are staffed on.',
   permissionSets: ['psa_project_member'],
+};
+export const Finance = {
+  name: 'psa_finance',
+  label: 'Finance',
+  description: 'Reads every project with its cost and margin, keeps the rate cards and the people, and decides who sees cost.',
+  permissionSets: ['psa_finance'],
 };

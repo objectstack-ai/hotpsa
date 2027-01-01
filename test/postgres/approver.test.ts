@@ -100,6 +100,19 @@ describe('the approver is who manages the project when the hours are submitted',
   });
 });
 
+test('after a change of manager the previous one can hand the request on to the new one', async () => {
+  const project = await staffedProject(app, before, team, 'Handed on');
+  const id = await week(team[0], project.id);
+  expectOk(await submit(team[0].user, id), 'submit');
+  const [request] = await asked(id);
+  await changed(project.id);
+  expectOk(await before.user.call('POST', `/approvals/requests/${request.id}/reassign`, { to: after.id }), 'hand on');
+  expect((await asked(id)).map((one) => one.people)).toEqual([[after.id]]);
+  expect((await sheet(id)).approver).toBe(before.id);
+  expectOk(await decide(after.user, request.id, 'approve'), 'approve');
+  expect((await sheet(id)).status).toBe('approved');
+});
+
 test('a week that is submitted in the call that makes it goes to the project manager', async () => {
   const project = await staffedProject(app, before, team, 'Made submitted');
   const made = { psa_project: project.id, period_start: '2026-03-02', period_end: '2026-03-08', status: 'submitted' };

@@ -82,7 +82,7 @@ export const RateCard = ObjectSchema.create({
       label: 'Internal',
       group: 'basic',
       defaultValue: false,
-      description: 'An internal card may bill below cost, or not at all.',
+      description: 'For work that no customer is billed for.',
     }),
 
     effective_from: Field.date({ label: 'Effective From', group: 'basic' }),
@@ -90,13 +90,6 @@ export const RateCard = ObjectSchema.create({
   },
 
   validations: [
-    {
-      name: 'rate_card_bill_not_below_cost',
-      type: 'script',
-      severity: 'error',
-      message: 'Bill Rate may not be below Cost Rate unless the card is Internal.',
-      condition: P`has(record.bill_rate) && record.bill_rate != null && has(record.cost_rate) && record.cost_rate != null && record.bill_rate < record.cost_rate && !(has(record.is_internal) && record.is_internal == true)`,
-    },
     {
       name: 'rate_card_dates',
       type: 'script',

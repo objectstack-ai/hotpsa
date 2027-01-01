@@ -11,7 +11,7 @@ type Person = { token: string; id: string };
 
 let stack: VerifyStack;
 let admin: string;
-let lead: Person, manager: Person, consultant: Person, outsider: Person;
+let finance: Person, lead: Person, manager: Person, consultant: Person, outsider: Person;
 let customer: Rec, card: Rec, project: Rec;
 
 const insert = (object: string, doc: Rec, as: string): Promise<Rec> => stack.hooks.run(object, 'insert', doc, { as });
@@ -44,11 +44,12 @@ beforeAll(async () => {
   stack = await bootStack(config, { automation: true });
   admin = await stack.signIn();
   lead = await person('lead@psa.test', 'Lena Lead', 'psa_delivery_lead');
+  finance = await person('finance@psa.test', 'Fiona Finance', 'psa_finance');
   manager = await person('pm@psa.test', 'Paul Manager', 'psa_project_manager');
   consultant = await person('consultant@psa.test', 'Cora Consultant', 'psa_team_member');
   outsider = await person('outsider@psa.test', 'Omar Outsider', 'psa_team_member');
   customer = await insert('psa_customer', { name: 'Test Customer' }, manager.token);
-  card = await insert('psa_rate_card', { name: 'Test Day Card', seniority: 'senior', unit: 'day', cost_rate: 400, bill_rate: 800 }, lead.token);
+  card = await insert('psa_rate_card', { name: 'Test Day Card', seniority: 'senior', unit: 'day', cost_rate: 400, bill_rate: 800 }, finance.token);
   project = await insert('psa_project', { name: 'Test Rollout', psa_customer: customer.id, kind: 'delivery', billing_type: 'time_and_materials', planned_revenue: 10000 }, manager.token);
   const [managing] = await stack.rows('psa_project_member', { psa_project: project.id });
   await update('psa_project_member', { id: managing!.id, rate_card: card.id }, manager.token);
@@ -78,12 +79,19 @@ describe('projects', () => {
     expect((await served(outsider, 'psa_project', project.id)).status).not.toBe(200);
   });
 
-  it('show their margin to the manager and hide it from the consultant', async () => {
-    expect((await served(manager, 'psa_project', project.id)).record).toHaveProperty('gross_margin');
+  it('show their margin to Finance, the prices also to the manager and the delivery lead, and no money to the consultant', async () => {
+    expect((await served(finance, 'psa_project', project.id)).record).toMatchObject({ planned_revenue: 10000, gross_margin: 10000 });
+    for (const who of [manager, lead]) {
+      const read = (await served(who, 'psa_project', project.id)).record;
+      expect(read.planned_revenue).toBe(10000);
+      for (const f of ['actual_labor_cost', 'gross_margin', 'gross_margin_percent']) expect(read, f).not.toHaveProperty(f);
+      expect((await served(who, 'psa_rate_card', card.id)).record).not.toHaveProperty('cost_rate');
+    }
     const seen = (await served(consultant, 'psa_project', project.id)).record;
     expect(seen.name).toBe('Test Rollout');
     for (const f of ['planned_revenue', 'actual_labor_cost', 'billable_labor_amount', 'gross_margin']) expect(seen, f).not.toHaveProperty(f);
-    expect((await served(consultant, 'psa_rate_card', card.id)).record).not.toHaveProperty('cost_rate');
+    const cardSeen = (await served(consultant, 'psa_rate_card', card.id)).record;
+    for (const f of ['cost_rate', 'bill_rate']) expect(cardSeen, f).not.toHaveProperty(f);
   });
 
   it('are edited by the delivery lead, and not by a team member', async () => {
@@ -125,10 +133,10 @@ describe('time', () => {
 
   it('keeps the rate it was booked at when the rate card changes', async () => {
     const entry = await bookDay('2026-03-18', 1);
-    await update('psa_rate_card', { id: card.id, cost_rate: 480 }, lead.token);
+    await update('psa_rate_card', { id: card.id, cost_rate: 480 }, finance.token);
     await update('psa_time_entry', { id: entry.id, hours: 2 }, consultant.token);
     expect((await row('psa_time_entry', entry.id)).cost_amount).toBe(100);
-    await update('psa_rate_card', { id: card.id, cost_rate: 400 }, lead.token);
+    await update('psa_rate_card', { id: card.id, cost_rate: 400 }, finance.token);
   });
 
   it('goes back to Draft on a recall, and can be corrected after a rejection', async () => {
