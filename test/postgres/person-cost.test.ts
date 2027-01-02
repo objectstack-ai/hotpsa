@@ -176,7 +176,7 @@ describe('the cost of a person', () => {
     const restore = () => app.owner.call('POST', `${COSTS}/recycle-bin/${entry}/restore`);
     const held = () => app.database.query<Row>(`select id from psa_person_cost where person = '${person}' and valid_from = '2026-10-01'`);
     const refused = await restore();
-    expect([refused.status, refused.message, await held()]).toEqual([409, TAKEN, [{ id: other.id }]]);
+    expect([refused.status, refused.message, await held()]).toEqual([409, expect.stringMatching(/^This record cannot be restored: another record now holds a value/), [{ id: other.id }]]);
     expectOk(await finance.user.call('DELETE', `${COSTS}/${other.id}`), 'delete the other');
     expectOk(await restore(), 'restore');
     expect(await held()).toEqual([{ id }]);

@@ -9,7 +9,9 @@
 - Hours take the cost when they are booked, and again when their project, job or day changes. **Adding, changing or deleting a cost changes no hours that are booked already.** Working them out again comes with a later version, so enter a new cost before hours of its days are booked.
 - A person has one cost for a day. A second one is refused, also when two people save it at the same moment.
 
-**Where no cost is known, HotPSA says so.** Hours without a cost have none, which is not 0.00. Then the total cost of their timesheet is empty. Once such hours are submitted, *Project Margins* ticks *Cost Incomplete* for the project, and its labor cost and its margin are empty, until the hours are rejected, sent back or taken back. Before, the project showed the cost of the other hours as if it were all. To avoid it, give every rate card a usual cost, or every person a cost of their own.
+**Where no cost is known, HotPSA says so.** Hours without a cost have none, which is not 0.00. Then the total cost of their timesheet is empty. Once such hours are submitted, *Project Margins* ticks *Cost Incomplete* for the project, and its labor cost and its margin are empty. Before, the project showed the cost of the other hours as if it were all. To avoid it, give every rate card a usual cost, or every person a cost of their own.
+
+To put it right, first enter the missing cost. Then have the timesheet rejected, or sent back if it is approved already, and its person deletes the hours that say *None*, enters them again and submits the week.
 
 To find these projects, filter *Project Margins* by *Cost Incomplete*. To find the hours, a project accountant filters *All Time Entries* by *Cost Comes From*.
 
