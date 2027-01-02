@@ -79,7 +79,7 @@ describe('the cost of an hour', () => {
   test('is that of the new day when the entry moves, and stays with any other change', async () => {
     const [, ben] = team;
     const { id } = await projectAt('Moved', [ben], 50);
-    await addCost(ben, '2026-02-01', 80);
+    const { id: february } = await addCost(ben, '2026-02-01', 80);
     await addCost(ben, '2026-04-01', 90);
     const entry = await book(ben, id, '2026-03-31', 10);
     const change = async (values: Row) => {
@@ -90,7 +90,8 @@ describe('the cost of an hour', () => {
     // To another week, and before the first cost of this person.
     expect(await change({ entry_date: '2026-01-31' })).toEqual(['usual', 50, 500]);
     expect(await change({ entry_date: '2026-02-01' })).toEqual(['person', 80, 800]);
-    await addCost(ben, '2026-01-15', 85);
+    // The cost of that day is another one by now, and the entry keeps what it took.
+    expectOk(await finance.user.call('PATCH', `${COSTS}/${february}`, { cost_rate: 85 }), 'another cost');
     expect(await change({ hours: 1.5, notes: 'Shorter', not_billable: true })).toEqual(['person', 80, 120]);
     // Nobody writes it, and nothing that somebody sends along is kept.
     await finance.user.call('PATCH', `/data/psa_time_entry/${entry.id}`, { cost_source: 'none', cost_rate: 1, cost_amount: 1 });
