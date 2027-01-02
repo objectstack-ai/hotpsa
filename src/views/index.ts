@@ -3,6 +3,8 @@ export { ContactViews } from './contact.view.js';
 export { PersonViews } from './person.view.js';
 export { ProjectViews } from './project.view.js';
 export { ProjectCostViews } from './project_cost.view.js';
+export { ProjectJobViews } from './project_job.view.js';
+export { JobCostViews } from './job_cost.view.js';
 export { ProjectMemberViews } from './project_member.view.js';
 export { RateCardViews } from './rate_card.view.js';
 export { TimesheetViews } from './timesheet.view.js';

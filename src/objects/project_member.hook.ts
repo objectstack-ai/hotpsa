@@ -5,7 +5,7 @@ import type { HookApi } from './_hook-api.js';
 
 /**
  * Staffing rules: keep the project's Team and Project Manager in step, one row per person
- * per project, and the person's name copied as the row's title.
+ * and job on a project, and the person's name copied as the row's title.
  *
  * The staffing is where it stands who manages a project; the project holds a copy. A manager
  * chosen on the project arrives here as a staffing row (`project_staffing.hook.ts`).
@@ -30,7 +30,7 @@ const projectStaffingTurn: Hook = {
     const api = ctx.api as HookApi | undefined;
     const input = (ctx.input ?? {}) as Record<string, unknown>;
     if (!api) return;
-    if (ctx.event === 'beforeUpdate' && !('person' in input) && !('psa_project' in input) && !('responsibility' in input)) return;
+    if (ctx.event === 'beforeUpdate' && !('person' in input) && !('psa_project' in input) && !('psa_project_job' in input) && !('responsibility' in input)) return;
     const previous = (ctx.previous ?? {}) as Record<string, unknown>;
     const ids = [refId(input.psa_project), refId(previous.psa_project)].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
     // Holds the project until this change is saved, and writes nothing to it. The next one waits here.
@@ -103,9 +103,13 @@ const projectMemberUnique: Hook = {
   events: ['beforeInsert', 'beforeUpdate'],
   priority: 100,
   refusals: {
-    DUPLICATE_VALUE: { message: 'This person is already staffed on this project. Change their existing staffing row instead of adding another.', status: 409 },
+    DUPLICATE_VALUE: {
+      message: 'This person is already on this job. Change their existing staffing row instead of adding another.',
+      status: 409,
+      reasons: { without_job: { message: 'This person is already staffed on this project without a job. Choose a job in their existing staffing row, or in this one.' } },
+    },
   },
-  description: 'Refuse a second staffing row for the same person on the same project.',
+  description: 'Refuse a second staffing row for the same person on the same job.',
   handler: async (ctx: HookContext) => {
     function refuse(
       message: string,
@@ -133,22 +137,22 @@ const projectMemberUnique: Hook = {
     const api = ctx.api as HookApi | undefined;
     const input = ctx.input as Record<string, unknown> | undefined;
     if (!api || !input) return;
-    if (ctx.event === 'beforeUpdate' && !('person' in input) && !('psa_project' in input)) return;
+    if (ctx.event === 'beforeUpdate' && !('person' in input) && !('psa_project' in input) && !('psa_project_job' in input)) return;
     const previous = (ctx.previous ?? {}) as Record<string, unknown>;
     const projectId = refId('psa_project' in input ? input.psa_project : previous.psa_project);
     const personId = refId('person' in input ? input.person : previous.person);
+    const jobId = refId('psa_project_job' in input ? input.psa_project_job : previous.psa_project_job);
     if (!projectId || !personId) return;
     const rows = await api.object('psa_project_member').find({
       where: { psa_project: projectId, person: personId },
-      fields: ['id'],
-      top: 2,
+      fields: ['id', 'psa_project_job'],
     });
-    if (rows.some((r) => r.id !== previous.id)) {
-      throw refuse(
-        'This person is already staffed on this project. Change their existing staffing row instead of adding another.',
+    if (rows.some((r) => r.id !== previous.id && refId(r.psa_project_job) === jobId)) {
+      throw Object.assign(refuse(
+        'This person is already on this job. Change their existing staffing row instead of adding another.',
         'DUPLICATE_VALUE',
         409,
-      );
+      ), jobId ? {} : { reason: 'without_job' });
     }
   },
 };

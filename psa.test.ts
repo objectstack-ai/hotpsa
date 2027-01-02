@@ -12,7 +12,7 @@ type Person = { token: string; id: string };
 let stack: VerifyStack;
 let admin: string;
 let finance: Person, lead: Person, manager: Person, consultant: Person, outsider: Person;
-let customer: Rec, card: Rec, project: Rec;
+let customer: Rec, card: Rec, project: Rec, job: Rec;
 
 const insert = (object: string, doc: Rec, as: string): Promise<Rec> => stack.hooks.run(object, 'insert', doc, { as });
 const update = (object: string, doc: Rec, as: string): Promise<Rec> => stack.hooks.run(object, 'update', doc, { as });
@@ -50,11 +50,13 @@ beforeAll(async () => {
   consultant = await person('consultant@psa.test', 'Cora Consultant', 'psa_team_member');
   outsider = await person('outsider@psa.test', 'Omar Outsider', 'psa_team_member');
   customer = await insert('psa_customer', { name: 'Test Customer' }, manager.token);
-  card = await insert('psa_rate_card', { name: 'Test Day Card', seniority: 'senior', unit: 'day', cost_rate: 400, bill_rate: 800 }, finance.token);
+  card = await insert('psa_rate_card', { name: 'Consultant', cost_rate: 50, bill_rate: 100 }, finance.token);
   project = await insert('psa_project', { name: 'Test Rollout', psa_customer: customer.id, kind: 'delivery', billing_type: 'time_and_materials', planned_revenue: 10000 }, manager.token);
+  for (const { id: user } of [manager, consultant]) await insert('psa_person', { user }, finance.token);
+  job = await insert('psa_project_job', { psa_project: project.id, rate_card: card.id }, manager.token);
   const [managing] = await stack.rows('psa_project_member', { psa_project: project.id });
-  await update('psa_project_member', { id: managing!.id, rate_card: card.id }, manager.token);
-  await insert('psa_project_member', { psa_project: project.id, person: consultant.id, responsibility: 'consultant', rate_card: card.id }, manager.token);
+  await update('psa_project_member', { id: managing!.id, psa_project_job: job.id }, manager.token);
+  await insert('psa_project_member', { psa_project: project.id, person: consultant.id, responsibility: 'consultant', psa_project_job: job.id }, manager.token);
   await update('psa_project', { id: project.id, status: 'active' }, manager.token);
 }, 120_000);
 
@@ -70,8 +72,8 @@ describe('projects', () => {
     const p = await row('psa_project', project.id);
     expect(p.project_manager).toBe(manager.id);
     expect([...p.team_members].sort()).toEqual([manager.id, consultant.id].sort());
-    await expect(insert('psa_project_member', { psa_project: project.id, person: consultant.id, responsibility: 'architect' }, manager.token))
-      .rejects.toThrow(/already staffed/);
+    await expect(insert('psa_project_member', { psa_project: project.id, person: consultant.id, responsibility: 'architect', psa_project_job: job.id }, manager.token))
+      .rejects.toThrow(/already/);
   });
 
   it('are seen by their team and the delivery lead, and by nobody else', async () => {
@@ -106,7 +108,7 @@ describe('projects', () => {
 });
 
 describe('time', () => {
-  it('finds or creates the week\'s timesheet, and costs a day card at eight hours', async () => {
+  it('finds or creates the week\'s timesheet, and costs it as its job says', async () => {
     const a = await row('psa_time_entry', (await bookDay('2026-03-04', 4)).id); // a Wednesday
     const b = await row('psa_time_entry', (await bookDay('2026-03-06', 2)).id);
     expect(b.psa_timesheet).toBe(a.psa_timesheet);
@@ -135,12 +137,14 @@ describe('time', () => {
     expect(Number((await row('psa_project', project.id)).billable_labor_amount)).toBe(500);
   });
 
-  it('keeps the rate it was booked at when the rate card changes', async () => {
+  it('keeps the rates it was booked at when the rate card and the job change', async () => {
     const entry = await bookDay('2026-03-18', 1);
-    await update('psa_rate_card', { id: card.id, cost_rate: 480 }, finance.token);
+    await update('psa_rate_card', { id: card.id, cost_rate: 60 }, finance.token);
+    await update('psa_project_job', { id: job.id, bill_rate: 120 }, manager.token);
     await update('psa_time_entry', { id: entry.id, hours: 2 }, consultant.token);
-    expect((await row('psa_time_entry', entry.id)).cost_amount).toBe(100);
-    await update('psa_rate_card', { id: card.id, cost_rate: 400 }, finance.token);
+    expect(await row('psa_time_entry', entry.id)).toMatchObject({ cost_amount: 100, bill_amount: 200 });
+    await update('psa_rate_card', { id: card.id, cost_rate: 50 }, finance.token);
+    await update('psa_project_job', { id: job.id, bill_rate: 100 }, manager.token);
   });
 
   it('goes back to Draft on a recall, and can be corrected after a rejection', async () => {

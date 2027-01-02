@@ -8,7 +8,11 @@ export interface HookObjectApi {
   find: (q: { where?: Doc; fields?: string[]; orderBy?: { field: string; order: 'asc' | 'desc' }[]; top?: number; lockRows?: boolean }) => Promise<Doc[]>;
   findOne: (q: { where?: Doc; fields?: string[] }) => Promise<Doc | null>;
   insert: (doc: Doc) => Promise<unknown>;
-  update: (doc: Doc & { id: string }, options: { where: Doc }) => Promise<unknown>;
+  update: {
+    (doc: Doc & { id: string }, options: { where: Doc }): Promise<unknown>;
+    /** The same values for all records that match. */
+    (doc: Doc, options: { where: Doc; multi: true }): Promise<unknown>;
+  };
   /** Many records, each with values of its own. Each runs its hooks and rules, and one refusal refuses all. */
   updateEach: (list: { where: Doc & { id: string }; data: Doc }[]) => Promise<unknown>;
   delete: (options: { where: Doc }) => Promise<unknown>;

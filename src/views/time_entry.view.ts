@@ -16,6 +16,7 @@ export const TimeEntryViews = defineView({
       { field: 'entry_date', width: 120, link: true, pinned: 'left' },
       { field: 'owner_id', width: 160 },
       { field: 'psa_project', width: 220 },
+      { field: 'psa_project_job', width: 180 },
       { field: 'hours', width: 100, align: 'right', summary: 'sum' },
       { field: 'is_billable', width: 100, align: 'center' },
       { field: 'psa_timesheet', width: 280 },
@@ -35,7 +36,9 @@ export const TimeEntryViews = defineView({
       columns: [
         { field: 'entry_date', width: 130, link: true, pinned: 'left' },
         { field: 'psa_project', width: 220 },
+        { field: 'psa_project_job', width: 180 },
         { field: 'hours', width: 100, align: 'right', summary: 'sum' },
+        { field: 'not_billable', width: 110, align: 'center' },
         { field: 'is_billable', width: 100, align: 'center' },
         { field: 'notes', width: 300 },
       ],
@@ -58,7 +61,9 @@ export const TimeEntryViews = defineView({
       columns: [
         { field: 'entry_date', width: 130, link: true, pinned: 'left' },
         { field: 'psa_project', width: 220 },
+        { field: 'psa_project_job', width: 180 },
         { field: 'hours', width: 100, align: 'right', summary: 'sum' },
+        { field: 'not_billable', width: 110, align: 'center' },
         { field: 'is_billable', width: 100, align: 'center' },
         { field: 'notes', width: 300 },
       ],

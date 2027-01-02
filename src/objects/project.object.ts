@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { ObjectSchema, Field } from '@objectstack/spec/data';
-import { P, cel } from '@objectstack/spec';
+import { F, P, cel } from '@objectstack/spec';
 import { PROJECT_BILLING_TYPE_OPTIONS, PROJECT_KIND_OPTIONS, PROJECT_STATUS_OPTIONS } from './_options.js';
 import { SeePrice } from '../security/capabilities.js';
 
@@ -37,9 +37,10 @@ export const Project = ObjectSchema.create({
   ],
 
   relatedLists: [
-    { list: 'psa_project_member', columns: ['person', 'responsibility', 'rate_card', 'allocation_percent', 'start_date', 'end_date', 'is_billable'] },
+    { list: 'psa_project_job', columns: ['name', 'bill_rate', 'is_billable', 'budget_hours', 'original_budget_hours', 'active'] },
+    { list: 'psa_project_member', columns: ['person', 'psa_project_job', 'responsibility', 'allocation_percent', 'start_date', 'end_date'] },
     { list: 'psa_timesheet', columns: ['name', 'owner_id', 'period_start', 'period_end', 'status', 'total_hours', 'total_cost'] },
-    { list: 'psa_time_entry', columns: ['entry_date', 'hours', 'is_billable', 'notes'] },
+    { list: 'psa_time_entry', columns: ['entry_date', 'psa_project_job', 'hours', 'is_billable', 'notes'] },
     { list: 'psa_project', columns: ['project_number', 'name', 'kind', 'status'] },
     '*',
   ],
@@ -94,7 +95,7 @@ export const Project = ObjectSchema.create({
       group: 'identity',
       requiredWhen: P`record.kind == "delivery"`,
       options: PROJECT_BILLING_TYPE_OPTIONS,
-      description: 'How the customer pays for the work. Only a delivery project needs it.',
+      description: 'How the customer pays for the work. Only a delivery project needs it. Without one, and on a non-billable project, no hour is billable. Changing it changes all hours, also those of before.',
     }),
 
     status: Field.select({
@@ -119,6 +120,14 @@ export const Project = ObjectSchema.create({
       description: 'For a delivery project: the presales project it was won from.',
     }),
 
+    // Kept by `project_terms.hook.ts`.
+    confirmed_on: Field.date({
+      label: 'Confirmed On',
+      group: 'plan',
+      readonly: true,
+      description: 'The day on which the project was confirmed for the first time. What was agreed by the end of that day is kept beside the current values.',
+    }),
+
     planned_start: Field.date({ label: 'Planned Start', group: 'plan' }),
     planned_end: Field.date({ label: 'Planned End', group: 'plan' }),
     actual_start: Field.date({ label: 'Actual Start', group: 'plan', showOnCreate: false }),
@@ -141,19 +150,49 @@ export const Project = ObjectSchema.create({
       description: 'What the customer pays for this project. Its margin is measured against it.',
     }),
 
-    billable_labor_amount: Field.summary({
-      label: 'Billable Labor',
+    original_contract_value: Field.currency({
+      label: 'Original Value',
+      group: 'financials',
+      requiredPermissions: [SeePrice.name],
+      readonly: true,
+      description: 'The contract value on the day on which the project was confirmed.',
+    }),
+
+    billing_cap: Field.currency({
+      label: 'Billing Cap',
+      group: 'financials',
+      requiredPermissions: [SeePrice.name],
+      min: 0,
+      visibleWhen: P`record.billing_type == "time_and_materials"`,
+      description: 'The most that the customer pays for the hours, whatever is booked.',
+    }),
+
+    original_billing_cap: Field.currency({
+      label: 'Original Cap',
+      group: 'financials',
+      requiredPermissions: [SeePrice.name],
+      readonly: true,
+      visibleWhen: P`record.billing_type == "time_and_materials"`,
+      description: 'The billing cap on the day on which the project was confirmed.',
+    }),
+
+    jobs_approved_amount: Field.summary({
+      label: 'Approved Amount of the Jobs',
       group: 'financials',
       requiredPermissions: [SeePrice.name],
       scale: 2,
       readonly: true,
-      summaryOperations: {
-        object: 'psa_timesheet',
-        field: 'total_bill_amount',
-        function: 'sum',
-        relationshipField: 'psa_project',
-        filter: { status: 'approved' },
-      },
+      hidden: true,
+      summaryOperations: { object: 'psa_project_job', field: 'approved_amount', function: 'sum', relationshipField: 'psa_project' },
+    }),
+
+    billable_labor_amount: Field.currency({
+      label: 'Billable Labor',
+      group: 'financials',
+      requiredPermissions: [SeePrice.name],
+      readonly: true,
+      expression: F`record.billing_type == null || record.billing_type == "non_billable" ? 0 : coalesce(record.jobs_approved_amount, 0)`,
+      description: 'The approved hours on billable jobs at their prices. Nothing while the project is not billable or has no billing type.',
     }),
 
     team_members: Field.lookup('sys_user', {
@@ -177,7 +216,7 @@ export const Project = ObjectSchema.create({
       type: 'state_machine',
       severity: 'error',
       message:
-        'This status change is not allowed. A project moves Draft → Active → Completed → Closed; Active and On Hold switch back and forth, a completed project can be reopened, and an open project can be Cancelled.',
+        'This status change is not allowed. A project moves Unconfirmed → Active → Completed → Closed; Active and On Hold switch back and forth, a completed project can be reopened, and an open project can be Cancelled.',
       field: 'status',
       initialStates: ['draft', 'active'],
       transitions: {

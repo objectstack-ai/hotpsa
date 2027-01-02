@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp, type User } from '../kit/app';
-import { people, staffedProject, type Person } from '../kit/people';
+import { inPeople, people, staffedProject, type Person } from '../kit/people';
 
 /** Who is asked on Monday for the hours of last week, and who says that there was nothing to book (rule 30 of the design). */
 type Row = Record<string, any>;
@@ -28,9 +28,9 @@ const weekOf = async (person: Person, week = WEEK): Promise<Row | undefined> =>
      from psa_person_week where person = '${person.id}' and week_start::date = '${week}'`,
   ))[0];
 const ask = (user: User, monday = MONDAY) => user.action('psa_person_week', 'remind_for_week', { monday });
-const member = async (inPeople = true) => {
+const member = async (known = true) => {
   const [person] = await people(app, 1, 'psa_team_member');
-  if (inPeople) await finance.user.create('psa_person', { user: person.id });
+  if (known) await inPeople(app, person);
   return person;
 };
 const nothing = (by: Person, person: Person, week = WEEK) => by.user.call('POST', WEEKS, { person: person.id, week_start: week, nothing_to_book: true });
@@ -55,8 +55,10 @@ describe('on Monday', () => {
   beforeAll(async () => {
     for (const name of ['done', 'draft', 'none', 'inactive', 'idle', 'rejected', 'half', 'free'] as const) who[name] = await member();
     who.unknown = await member(false);
-    const { idle, ...staffed } = who;
+    const { idle, unknown, ...staffed } = who;
     project = (await staffedProject(app, manager, Object.values(staffed), 'Monday')).id;
+    // Nobody is put on a job before they are in People, and this one is on the team without one.
+    await manager.user.create('psa_project_member', { psa_project: project, person: unknown.id, responsibility: 'consultant' });
     second = (await staffedProject(app, other, [who.half], 'Second')).id;
     const held = (await staffedProject(app, manager, [idle], 'On hold')).id;
     expectOk(await manager.user.call('PATCH', `/data/psa_project/${held}`, { status: 'on_hold' }), 'hold');

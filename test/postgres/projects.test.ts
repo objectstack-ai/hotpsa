@@ -1,10 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp } from '../kit/app';
-import { people, rateCard, type Person } from '../kit/people';
+import { addJob, inPeople, people, putOnJob, type Person } from '../kit/people';
 
 let app: RunningApp;
 let customer: { id: string };
-let card: { id: string };
 let lead: Person;
 let managers: Person[];
 let member: Person;
@@ -16,8 +15,8 @@ beforeAll(async () => {
   managers = await people(app, 6, 'psa_project_manager');
   [member] = await people(app, 1, 'psa_team_member');
   customer = await lead.user.create('psa_customer', { name: 'Harbor' });
-  card = await rateCard(app, 'Hourly');
   old = await lead.user.create('psa_project', { name: 'From before', psa_customer: customer.id, kind: 'delivery', status: 'active' });
+  for (const person of [...managers, member]) await inPeople(app, person);
   const upgraded = await app.startAnother('objectstack.config.ts');
   await app.kill(app.origin);
   const moved = ({ user, id }: Person): Person => ({ user: user.at(upgraded), id });
@@ -32,15 +31,21 @@ const delivery = (name: string, more = {}) => ({ name, psa_customer: customer.id
 const make = (person: Person, values: object) => person.user.call('POST', '/data/psa_project', values);
 const change = (person: Person, project: string, values: object) => person.user.call('PATCH', `/data/psa_project/${project}`, values);
 const staff = (person: Person, project: string, who: Person, responsibility: string) =>
-  person.user.call('POST', '/data/psa_project_member', { psa_project: project, person: who.id, responsibility, rate_card: card.id });
+  person.user.call('POST', '/data/psa_project_member', { psa_project: project, person: who.id, responsibility });
+/** Puts people on a job of a project, so that they can book there. */
+const onAJob = async (project: string, ...those: Person[]) => {
+  const job = await addJob(app, lead, project, `Job ${project}`);
+  for (const person of those) await putOnJob(app, lead, project, person, job);
+  return job;
+};
 const kept = async (id: string) =>
   (await app.database.query<{ status: string; project_manager: string | null; team_members: string[] | null }>(
     `select status, project_manager, team_members from psa_project where id = '${id}'`,
   ))[0];
 /** Who is on the staffing, and as what. */
 const staffing = async (id: string) => {
-  const rows = await app.database.query<{ id: string; person: string; responsibility: string; rate_card: string | null }>(
-    `select id, person, responsibility, rate_card from psa_project_member where psa_project = '${id}'`,
+  const rows = await app.database.query<{ id: string; person: string; responsibility: string; psa_project_job: string | null }>(
+    `select id, person, responsibility, psa_project_job from psa_project_member where psa_project = '${id}'`,
   );
   return Object.fromEntries(rows.map((row) => [row.person, row]));
 };
@@ -121,11 +126,13 @@ describe('another manager', () => {
     expectOk(await change(other, project.id, { description: 'Mine now.' }), 'the new one edits it');
   });
 
-  test('who is on the team already keeps their rate card', async () => {
+  test('who is on the team already keeps their job', async () => {
     const [maker, other] = managers;
     const project = await maker.user.create('psa_project', delivery('From the team'));
     expectOk(await staff(maker, project.id, other, 'consultant'), 'put on the team');
+    const job = await onAJob(project.id, other);
     const before = (await staffing(project.id))[other.id];
+    expect(before.psa_project_job).toBe(job);
     expectOk(await change(maker, project.id, { project_manager: other.id }), 'hand over');
     expect(await staffing(project.id)).toEqual({ [other.id]: { ...before, responsibility: 'project_manager' } });
   });
@@ -214,7 +221,7 @@ describe('in the same moment', () => {
     const weeks = Array.from({ length: 8 }, (_, week) => new Date(Date.UTC(2026, 2, 2 + 7 * week)).toISOString().slice(0, 10));
     for (let round = 0; round < 6; round++) {
       const project = await manager.user.create('psa_project', delivery(`Busy ${round}`));
-      for (const one of team) expectOk(await staff(manager, project.id, one, 'consultant'), 'staff');
+      await onAJob(project.id, ...team);
       const rows = await staffing(project.id);
       const bookings = team.flatMap((one) =>
         weeks.map((day) => one.user.call('POST', '/data/psa_time_entry', { psa_project: project.id, entry_date: day, hours: 1 })),
@@ -235,12 +242,13 @@ describe('in the same moment', () => {
   // Each of these holds the manager's staffing row and then wants the project, while people are put on it.
   test.each<[string, (project: string, row: string) => Promise<Answer>[]]>([
     ['the manager books eight weeks', (project) => weekly(managers[0], project)],
-    ["the manager's staffing is changed", (_, row) => [lead.user.call('PATCH', `/data/psa_project_member/${row}`, { responsibility: 'project_manager', rate_card: card.id })]],
+    ["the manager's staffing is changed", (_, row) => [lead.user.call('PATCH', `/data/psa_project_member/${row}`, { responsibility: 'project_manager', allocation_percent: 50 })]],
     ['the project is handed over', (project) => [change(lead, project, { project_manager: managers[5].id })]],
   ])('people are put on a project while %s: nobody is turned away', async (name, meanwhile) => {
     const turnedAway: string[] = [];
     for (let round = 0; round < 10; round++) {
       const project = await managers[0].user.create('psa_project', delivery(`${name} ${round}`, { status: 'active' }));
+      await onAJob(project.id, managers[0]);
       const row = (await staffing(project.id))[managers[0].id].id;
       const answers = await Promise.all([...managers.slice(1, 5).map((one) => staff(lead, project.id, one, 'consultant')), ...meanwhile(project.id, row)]);
       turnedAway.push(...answers.filter((answer) => !answer.ok).map(said));
@@ -253,6 +261,7 @@ describe('in the same moment', () => {
     const [manager, next] = managers;
     for (let round = 0; round < 10; round++) {
       const project = await manager.user.create('psa_project', delivery(`Last hours ${round}`, { status: 'active' }));
+      await onAJob(project.id, manager);
       const bookings = weekly(manager, project.id);
       await new Promise((done) => setTimeout(done, 20)); // the bookings are under way
       const handedOver = await change(lead, project.id, { project_manager: next.id, team_members: [next.id] });
@@ -284,6 +293,7 @@ describe('in the same moment', () => {
     const [manager, next] = managers.map(at);
     for (let round = 0; round < 10; round++) {
       const project = await manager.user.create('psa_project', delivery(`By a rule ${round}`, { status: 'active' }));
+      await onAJob(project.id, manager);
       const bookings = weekly(manager, project.id);
       await new Promise((done) => setTimeout(done, 20)); // the bookings are under way
       expectOk(await at(lead).user.call('PATCH', `/data/psa_customer/${customer.id}`, { notes: `${project.id} ${next.id}` }), 'hand over');

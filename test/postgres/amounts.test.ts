@@ -2,7 +2,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp } from '../kit/app';
-import { people, staffedProject, type Person } from '../kit/people';
+import { addJob, people, putOnJob, rateCard, staffedProject, type Person } from '../kit/people';
 
 /** What an entry costs and is billed at is its hours times its rates, whatever happened to it, and it is on the project of its timesheet. */
 let app: RunningApp;
@@ -35,21 +35,19 @@ const book = (person: Person, project: string, day: string, hours: number) => po
 const patchEntry = (person: Person, id: string, values: object) => person.user.call('PATCH', `/data/psa_time_entry/${id}`, values);
 const patchSheet = (person: Person, id: string, values: object) => person.user.call('PATCH', `/data/psa_timesheet/${id}`, values);
 
-interface Entry { id: string; psa_project: string; psa_timesheet: string; hours: number; notes: string | null; is_billable: boolean; cost_rate: number; cost_amount: number; bill_rate: number; bill_amount: number }
+interface Entry { id: string; psa_project: string; psa_timesheet: string; hours: number; notes: string | null; not_billable: boolean; cost_rate: number; cost_amount: number; bill_rate: number; bill_amount: number }
 const numbers = <T extends object>(row: T): T =>
   Object.fromEntries(Object.entries(row).map(([key, value]) => [key, /hours|rate|amount|total|cost/.test(key) && value !== null ? Number(value) : value])) as T;
 const entriesOf = async (where: string) =>
-  (await app.database.query<Entry>(`select id, psa_project, psa_timesheet, hours, notes, is_billable, cost_rate, cost_amount, bill_rate, bill_amount from psa_time_entry where ${where} order by entry_date, id`)).map(numbers);
+  (await app.database.query<Entry>(`select id, psa_project, psa_timesheet, hours, notes, not_billable, cost_rate, cost_amount, bill_rate, bill_amount from psa_time_entry where ${where} order by entry_date, id`)).map(numbers);
 const sheetOf = async (id: string) =>
   numbers((await app.database.query<Record<string, unknown>>(`select psa_project, name, status, total_hours, total_cost, total_bill_amount from psa_timesheet where id = '${id}'`))[0]);
 
 /** A project on which an hour costs 70 and is billed at 140. Elsewhere it is 50 and 100. */
-const dearer = async (name: string, on: Person[], rates: object = { unit: 'hour', cost_rate: 70, bill_rate: 140 }, boss = manager) => {
-  const project = await staffedProject(app, boss, on, name);
-  const card = await finance.user.create('psa_rate_card', { name: `${name} dearer`, seniority: 'senior', unit: 'hour', ...rates });
-  for (const { id } of await app.database.query<{ id: string }>(`select id from psa_project_member where psa_project = '${project.id}'`)) {
-    expectOk(await boss.user.call('PATCH', `/data/psa_project_member/${id}`, { rate_card: card.id }), 'another rate card');
-  }
+const dearer = async (name: string, on: Person[], rates = { cost_rate: 70, bill_rate: 140 }, boss = manager) => {
+  const project = await staffedProject(app, boss, [], name);
+  const job = await addJob(app, boss, project.id, `${name} dearer`, { rate_card: (await rateCard(app, `${name} dearer`, rates)).id });
+  for (const person of on) await putOnJob(app, boss, project.id, person, job);
   return project;
 };
 
@@ -67,10 +65,10 @@ const queued = async (sheets: string[], calls: (() => Promise<Answer>)[]) => {
 };
 
 describe('half a cent goes up', () => {
-  // By hand: 40.15 × 1.5 = 60.225; 301.40 ÷ 8 = 37.675.
+  // By hand: 40.15 × 1.5 = 60.225; 37.69 × 2.5 = 94.225.
   test.each([
-    ['an hour at 40.15', { unit: 'hour', cost_rate: 40.15, bill_rate: 40.15 }, 1.5, 40.15, 60.23],
-    ['a day at 301.40', { unit: 'day', cost_rate: 301.4, bill_rate: 301.4 }, 1, 37.68, 37.68],
+    ['an hour and a half at 40.15', { cost_rate: 40.15, bill_rate: 40.15 }, 1.5, 40.15, 60.23],
+    ['two and a half at 37.69', { cost_rate: 37.69, bill_rate: 37.69 }, 2.5, 37.69, 94.23],
   ])('%s', async (name, rates, hours, rate, amount) => {
     const project = await dearer(`Half a cent, ${name}`, team.slice(0, 1), rates);
     const { id } = record(await book(team[0], project.id, '2026-02-04', hours), 'book');
@@ -85,7 +83,7 @@ describe('half a cent goes up', () => {
 });
 
 test('a day of eight hours costs eight times its rate', async () => {
-  const project = await dearer('A whole day', team.slice(0, 1), { unit: 'day', cost_rate: 301.4, bill_rate: 301.4 });
+  const project = await dearer('A whole day', team.slice(0, 1), { cost_rate: 37.68, bill_rate: 37.68 });
   const { id } = record(await book(team[0], project.id, '2026-02-11', 8), 'book');
   // 37.68 × 8, in the first save as after every later one.
   expect(await entriesOf(`id = '${id}'`)).toMatchObject([{ cost_rate: 37.68, cost_amount: 301.44, bill_rate: 37.68, bill_amount: 301.44 }]);
@@ -94,7 +92,7 @@ test('a day of eight hours costs eight times its rate', async () => {
 describe('two changes of one entry in the same moment', () => {
   const changes: [string, object, object, Partial<Entry>][] = [
     ['the hours, then the notes', { hours: 21 }, { notes: 'Later' }, { hours: 21, notes: 'Later' }],
-    ['the hours, then Billable', { hours: 21 }, { is_billable: false }, { hours: 21, is_billable: false }],
+    ['the hours, then Not Billable', { hours: 21 }, { not_billable: true }, { hours: 21, not_billable: true }],
     ['the hours, then the day', { hours: 21 }, { entry_date: '2026-03-05' }, { hours: 21 }],
     ['the hours, then a day in another week', { hours: 21 }, { entry_date: '2026-03-11' }, { hours: 21 }],
     ['the notes, then the hours', { notes: 'Before' }, { hours: 21 }, { hours: 21, notes: 'Before' }],
@@ -110,17 +108,17 @@ describe('two changes of one entry in the same moment', () => {
       expect(answers.map((answer) => answer.status), title).toEqual([200, 200]);
       const [entry] = await entriesOf(`id = '${id}'`);
       const sheet = await sheetOf(entry.psa_timesheet);
-      seen.push([title, entry.hours, entry.cost_amount, entry.bill_amount, entry.notes, entry.is_billable, sheet.total_hours, sheet.total_cost, sheet.total_bill_amount]);
+      seen.push([title, entry.hours, entry.cost_amount, entry.bill_amount, entry.notes, entry.not_billable, sheet.total_hours, sheet.total_cost, sheet.total_bill_amount]);
     }
     // An hour costs 50 and is billed at 100.
-    expect(seen).toEqual(changes.map(([title, , , { notes = null, is_billable = true }]) => [title, 21, 1050, 2100, notes, is_billable, 21, 1050, is_billable ? 2100 : 0]));
+    expect(seen).toEqual(changes.map(([title, , , { notes = null, not_billable = false }]) => [title, 21, 1050, 2100, notes, not_billable, 21, 1050, not_billable ? 0 : 2100]));
   });
 
   test('also when nobody orders them', async () => {
     for (let round = 0; round < 5; round++) {
       const day = `2026-03-${16 + round}`;
       const entries = await Promise.all(team.map(async (person) => record(await book(person, near.id, day, 9), 'book')));
-      const answers = await Promise.all(entries.flatMap(({ id }, at) => [{ hours: 2 + at }, { notes: 'Once' }, { is_billable: false }].map((values) => patchEntry(team[at], id, values))));
+      const answers = await Promise.all(entries.flatMap(({ id }, at) => [{ hours: 2 + at }, { notes: 'Once' }, { not_billable: true }].map((values) => patchEntry(team[at], id, values))));
       expect(answers.map((answer) => answer.status)).toEqual(Array(18).fill(200));
     }
     const entries = await entriesOf(`psa_project = '${near.id}' and entry_date between '2026-03-16' and '2026-03-20'`);

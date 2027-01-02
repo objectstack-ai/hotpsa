@@ -1,13 +1,13 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { ObjectSchema, Field } from '@objectstack/spec/data';
-import { P } from '@objectstack/spec';
-import { RATE_CARD_SENIORITY_OPTIONS, RATE_CARD_UNIT_OPTIONS } from './_options.js';
 import { SeePeopleCost, SeePrice } from '../security/capabilities.js';
 
 /**
- * What an hour (or a day) of one seniority costs the company and is billed at.
- * A time entry copies the rates, so editing a card never rewrites past cost.
+ * A job that the company sells, with its usual price and its usual cost of an hour.
+ *
+ * A project takes the price over when the job is added to it (`project_job.hook.ts`), and an hour keeps what it was booked at.
+ * So editing a card changes neither.
  */
 export const RateCard = ObjectSchema.create({
   name: 'psa_rate_card',
@@ -15,12 +15,12 @@ export const RateCard = ObjectSchema.create({
   pluralLabel: 'Rate Cards',
   icon: 'badge-dollar-sign',
   color: 'green',
-  description: 'The cost rate and bill rate of one seniority level',
+  description: 'A job, with its usual price and its usual cost of an hour',
 
   sharingModel: 'public_read',
   userActions: { transfer: false },
   nameField: 'name',
-  highlightFields: ['seniority', 'unit', 'bill_rate', 'effective_to'],
+  highlightFields: ['bill_rate', 'cost_rate', 'active'],
 
   fieldGroups: [
     { key: 'basic', label: 'Rate Card', icon: 'badge-dollar-sign' },
@@ -28,7 +28,7 @@ export const RateCard = ObjectSchema.create({
   ],
 
   relatedLists: [
-    { list: 'psa_project_member', columns: ['psa_project', 'person', 'responsibility'] },
+    { list: 'psa_project_job', columns: ['psa_project', 'name', 'bill_rate', 'is_billable', 'active'] },
     '*',
   ],
 
@@ -41,70 +41,37 @@ export const RateCard = ObjectSchema.create({
     }),
 
     name: Field.text({
-      label: 'Name',
+      label: 'Job',
       group: 'basic',
       required: true,
       maxLength: 120,
       description: 'For example "Senior Consultant".',
     }),
 
-    seniority: Field.select({
-      label: 'Seniority',
-      group: 'basic',
-      required: true,
-      options: RATE_CARD_SENIORITY_OPTIONS,
-    }),
-
-    unit: Field.select({
-      label: 'Unit',
-      group: 'rates',
-      required: true,
-      options: RATE_CARD_UNIT_OPTIONS.map((o) => (o.value === 'hour' ? { ...o, default: true } : o)),
-      description: 'A day rate is counted as eight hours. To enter both rates of a new card you need the position Project Accountant.',
-    }),
-
-    cost_rate: Field.currency({
-      label: 'Cost Rate',
-      group: 'rates',
-      requiredPermissions: [SeePeopleCost.name],
-      required: true,
-      min: 0,
-      description: 'What one unit of this role costs the company.',
-    }),
-
     bill_rate: Field.currency({
-      label: 'Bill Rate',
+      label: 'Usual Bill Rate',
       group: 'rates',
       requiredPermissions: [SeePrice.name],
       required: true,
       min: 0,
-      description: 'What one unit of this role is billed to the customer at.',
+      description: 'What an hour is usually billed at. A project can bill the job at another price.',
     }),
 
-    is_internal: Field.boolean({
-      label: 'Internal',
+    cost_rate: Field.currency({
+      label: 'Usual Cost',
+      group: 'rates',
+      requiredPermissions: [SeePeopleCost.name],
+      min: 0,
+      description: 'What an hour usually costs the company. While it is empty, hours on this job have no cost, which is not the same as a cost of zero.',
+    }),
+
+    active: Field.boolean({
+      label: 'Active',
       group: 'basic',
-      defaultValue: false,
-      description: 'For work that no customer is billed for.',
+      defaultValue: true,
+      description: 'Untick it when the job is no longer sold. It can then be added to no further project. Projects that have it keep it.',
     }),
-
-    effective_from: Field.date({ label: 'Effective From', group: 'basic' }),
-    effective_to: Field.date({ label: 'Effective To', group: 'basic' }),
   },
-
-  validations: [
-    {
-      name: 'rate_card_dates',
-      type: 'script',
-      severity: 'error',
-      message: 'Effective To must be on or after Effective From.',
-      condition: P`has(record.effective_from) && record.effective_from != null && has(record.effective_to) && record.effective_to != null && record.effective_to < record.effective_from`,
-    },
-  ],
-
-  indexes: [
-    { fields: ['seniority'] },
-  ],
 
   enable: {
     apiEnabled: true,

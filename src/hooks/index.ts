@@ -2,6 +2,9 @@
 import personHooks from '../objects/person.hook.js';
 import projectMemberHooks from '../objects/project_member.hook.js';
 import projectCostHooks from '../objects/project_cost.hook.js';
+import projectJobHooks from '../objects/project_job.hook.js';
+import projectTermsHooks from '../objects/project_terms.hook.js';
+import projectMemberJob from '../objects/project_member_job.hook.js';
 import projectOwner from '../objects/project_owner.hook.js';
 import projectStaffingHooks from '../objects/project_staffing.hook.js';
 import timeEntryTurns from '../objects/time_entry_turn.hook.js';
@@ -12,6 +15,7 @@ import closedDayHooks from '../objects/time_entry_closed_day.hook.js';
 import hoursOfADayHooks from '../objects/time_entry_hours_of_a_day.hook.js';
 import timesheetHooks from '../objects/timesheet.hook.js';
 import timesheetApprover from '../objects/timesheet_approver.hook.js';
+import timesheetState from '../objects/timesheet_state.hook.js';
 import timesheetMove from '../objects/timesheet_move.hook.js';
 import timesheetPeriod from '../objects/timesheet_period.hook.js';
 import timesheetSendBack from '../objects/timesheet_send_back.hook.js';
@@ -25,4 +29,4 @@ import timesheetWeek from '../objects/timesheet_week.hook.js';
 
 const weekHooks = [personWeekState, personPeopleWeek, timeEntryWeek, timesheetWeek];
 
-export const allHooks = [...personHooks, ...projectMemberHooks, ...projectStaffingHooks, projectOwner, ...projectCostHooks, ...timeEntryTurns, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover, timesheetSendBack, timesheetMove, timesheetPeriod, ...closedDayHooks, ...hoursOfADayHooks, settingsKeep, ...expenseHooks, ...weekHooks];
+export const allHooks = [...personHooks, projectMemberJob, ...projectMemberHooks, ...projectTermsHooks, ...projectStaffingHooks, projectOwner, ...projectCostHooks, ...projectJobHooks, ...timeEntryTurns, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover, timesheetSendBack, timesheetMove, timesheetState, timesheetPeriod, ...closedDayHooks, ...hoursOfADayHooks, settingsKeep, ...expenseHooks, ...weekHooks];

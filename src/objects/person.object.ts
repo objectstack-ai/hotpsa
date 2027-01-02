@@ -7,7 +7,7 @@ import { P } from '@objectstack/spec';
  * Somebody who works in the company: their hours a week, and whether Finance lets them see cost.
  *
  * It belongs to no one, so there is no owner. Delivery leads and Finance keep it, and `src/security` closes everything
- * but the name to the others. Nobody is deleted here: who leaves is made inactive.
+ * but the name and the usual job to the others. Nobody is deleted here: who leaves is made inactive.
  */
 export const Person = ObjectSchema.create({
   name: 'psa_person',
@@ -24,7 +24,7 @@ export const Person = ObjectSchema.create({
     psa_cost_readers: { userField: 'user', valueField: 'organization_id', filter: 'sees_cost == true && active == true' },
   },
   nameField: 'name',
-  highlightFields: ['user', 'weekly_hours', 'active', 'sees_cost'],
+  highlightFields: ['user', 'usual_job', 'weekly_hours', 'active', 'sees_cost'],
 
   fieldGroups: [
     { key: 'basic', label: 'Person', icon: 'user' },
@@ -46,6 +46,14 @@ export const Person = ObjectSchema.create({
       deleteBehavior: 'restrict',
       uiReadonlyWhen: P`has(record.id) && record.id != null`,
       description: 'The account this person signs in with. It cannot be changed later.',
+    }),
+
+    usual_job: Field.lookup('psa_rate_card', {
+      label: 'Usual Job',
+      group: 'basic',
+      deleteBehavior: 'restrict',
+      lookupFilters: [{ field: 'active', operator: 'eq', value: true }],
+      description: 'What this person usually works as. On a project they are put on a job of that project.',
     }),
 
     weekly_hours: Field.number({

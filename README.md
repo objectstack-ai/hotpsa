@@ -10,14 +10,15 @@ app is called *Projects & Time*.
 ## What it does today
 
 - **Customers and contacts**: a short list of who the work is for.
-- **Projects**: presales, delivery or internal, from Draft to Closed, with the contract value.
+- **Projects**: presales, delivery or internal, from Unconfirmed to Closed, with the contract value, a billing cap, and what was agreed when the project was confirmed.
 - **Project margins**: labor cost and gross margin of each project, in a list of their own, for those who may see them.
-- **Staffing**: who works on a project, in what responsibility, at which rate card. The project manager is chosen on the
+- **Jobs**: in what capacity people work on a project, such as architect or consultant, each with its bill rate, its budget of hours, and whether the customer pays for it.
+- **Staffing**: who works on which job of a project, and in what responsibility. The project manager is chosen on the
   project, which puts them on the staffing; a project cannot be Active without one.
 - **People**: who works here, their hours a week, and *Sees Cost*, which only a project accountant ticks. With it a project manager sees the cost and
   the margin of the projects they manage, and a project director those of every project.
-- **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
-- **Time**: book hours by project and day; the week's timesheet is created for you. The project manager approves it in
+- **Rate cards**: the jobs that you sell, with the usual price and the usual cost of an hour. A job on a project starts with them. Hours keep the price and the cost they were booked at.
+- **Time**: book hours by project, job and day; the week's timesheet is created for you. The project manager approves it in
   the Inbox, and only approved time counts toward the project. Nobody approves their own. An approved timesheet can be sent back to its person, with a reason.
   A person has at most 24 hours on a day, over all projects, and none after the Sunday of this week.
 - **Expenses**: what somebody paid for a project, with *Rebilled* when the customer pays it back. The project manager approves each one, and nobody their own. Who manages
@@ -31,12 +32,12 @@ app is called *Projects & Time*.
 | --- | --- |
 | Project Accountant | read every project, timesheet and expense with cost and margin, keep the people and the rate cards, close time, decide who sees cost |
 | Project Director | read and edit every project, approve the project managers' own time and expenses, keep the people and the prices on the rate cards; cost and margin only with *Sees Cost* |
-| Project Manager | open and staff projects, approve their team's time and expenses, see prices; cost and margin only of the projects they manage, and only with *Sees Cost* |
+| Project Manager | open projects, add their jobs and staff them, approve their team's time and expenses, see prices; cost and margin only of the projects they manage, and only with *Sees Cost* |
 | Project Team Member | read the projects they are staffed on and enter their own time and expenses, without prices, cost or margin |
 
 ## Not here yet
 
-Budgets, tasks and project plans, expenses in the margin, a to-bill list, dashboards, languages other than English, and a
+Costs by person, forecasts, tasks and project plans, expenses in the margin, a to-bill list, dashboards, languages other than English, and a
 connection to HotCRM. Gross margin is the contract value less the cost so far, so it reads too high until a project ends. When a user is renamed, their staffing rows and their weeks show the old name until each is saved again.
 
 ## Run it
@@ -49,8 +50,8 @@ pnpm dev
 Open `http://localhost:3000/_console/` and sign in as `admin@objectos.ai` / `admin123`, the development administrator. That account holds the position
 Project Accountant, so it sees prices, cost and margin. The first start loads a company at work, which takes about half a minute: eight made-up people, eight projects
 and eight weeks of hours, some of them waiting for approval. It prints four people to sign in as. All have the password of the administrator, and exist
-only under `pnpm dev`. What you change stays at the next start, except the staffing of a project manager, whose rate card, share and *Billable* are set
-again. An installed HotPSA brings sample customers, rate cards and projects, without people. A server with
+only under `pnpm dev`. What you change stays at the next start, except the staffing of a project manager, whose job and share are set
+again. An installed HotPSA brings sample customers, rate cards and projects with their jobs, without people. A server with
 `NODE_ENV=development` leaves the projects out.
 
 ## Check a change
