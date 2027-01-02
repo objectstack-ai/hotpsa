@@ -34,7 +34,7 @@ const statesOf = async (person: Person) => (await query(`select p.name, t.status
 /** Presses *Submit Week*, as the page does. */
 const submitWeek = ({ user }: Person, week: string) => user.call('POST', '/automation/submit_week/trigger', { recordId: week, objectName: 'psa_person_week' });
 const outcome = (answer: Answer) => {
-  const { submitted, refused } = expectOk(answer, 'submit the week').data.output;
+  const { submitted = [], refused = [] } = expectOk(answer, 'submit the week').data.output;
   return [submitted.map((one: Row) => one.project.split(' · ')[0]).sort(), refused.map((one: Row) => [one.project.split(' · ')[0], one.reason])];
 };
 const lock = async (project: string, time_entry_locked: boolean) => expectOk(await manager.user.call('PATCH', `/data/psa_project/${project}`, { time_entry_locked }), 'lock');
@@ -78,19 +78,33 @@ test('a rejected timesheet is submitted again as it is, without going to Draft f
   expect(await row()).toEqual({ status: 'submitted', reason: null, total: 6 });
 });
 
+test('a timesheet without hours is refused with its sentence, and a week without any timesheet with one too', async () => {
+  const flo = await member();
+  const project = await staffedProject(app, manager, [flo], 'Empty');
+  expectOk(await flo.user.action('psa_person_week', 'my_week', {}), 'My Week');
+  const week = (await weekOf(flo))!;
+  expect(expectOk(await submitWeek(flo, week), 'submit nothing').data.output).toEqual({ nothing: 'There is nothing to submit in this week. Save your hours first, or choose Nothing to Book.' });
+  await flo.user.create('psa_timesheet', { psa_project: project.id, period_start: LAST });
+  expect(outcome(await submitWeek(flo, week))).toEqual([[], [['Empty', expect.stringContaining('There are no hours on this timesheet, so there is nothing to approve.')]]]);
+});
+
 test('nobody submits the week of somebody else', async () => {
   const [cem, other] = [await member(), await member()];
   const project = await staffedProject(app, manager, [cem, other], 'Their own');
   await book(cem, project.id, LAST, 4);
   const week = (await weekOf(cem))!;
+  await book(other, project.id, LAST, 4);
   for (const who of [other, manager, lead]) {
     const answer = await submitWeek(who, week);
     if (answer.ok) expect(answer.data.output?.submitted ?? [], 'submitted').toEqual([]);
-    expect(await statesOf(cem)).toEqual([['Their own', 'draft']]);
+    for (const one of [cem, other]) expect(await statesOf(one)).toEqual([['Their own', 'draft']]);
   }
+  // Two people on one project in one week: the answer names only what belongs to the week.
+  expect(outcome(await submitWeek(other, (await weekOf(other))!))).toEqual([['Their own'], []]);
+  expect(await statesOf(cem)).toEqual([['Their own', 'draft']]);
 });
 
-test('an entry names the week of its person and day, also when it makes that week, moves, or is a correction', async () => {
+test('an entry names the week of its person and day, also when it makes that week or moves', async () => {
   const dan = await member();
   const project = await staffedProject(app, manager, [dan], 'Names');
   const entry = await book(dan, project.id, LAST, 4);
@@ -106,6 +120,11 @@ test('an entry names the week of its person and day, also when it makes that wee
   expect(await named(before)).toBe(await weekOf(dan, older));
   expectOk(await dan.user.call('PATCH', `${ENTRIES}/${before}`, { entry_date: LAST === plus(older, 77) ? plus(LAST, 1) : LAST }), 'move to a week that is there');
   expect(await named(before)).toBe(await weekOf(dan));
+  // One that names none yet moves into a week that is there: the new week counts, and not the one it left.
+  await query(`update psa_time_entry set psa_person_week = null where id = '${before}'`);
+  expectOk(await dan.user.call('PATCH', `${ENTRIES}/${before}`, { entry_date: THIS }), 'move without a name');
+  expect(await named(before)).toBe(await weekOf(dan, THIS));
+  expectOk(await dan.user.call('PATCH', `${ENTRIES}/${before}`, { entry_date: plus(LAST, 2) }), 'and back');
   // Nobody says it themselves.
   const week = await weekOf(dan, THIS);
   await dan.user.call('PATCH', `${ENTRIES}/${before}`, { psa_person_week: week });
@@ -125,6 +144,9 @@ test('the hours a week of People stand on each row, for its person', async () =>
   expect(await agreed()).toEqual([32]);
   expectOk(await lead.user.call('PATCH', `/data/psa_person/${(await query(`select id from psa_person where "user" = '${eve.id}'`))[0].id}`, { weekly_hours: 20 }), 'less');
   expectOk(await eve.user.action('psa_person_week', 'my_week', {}), 'My Week');
+  expect(await agreed()).toEqual([20]);
+  const [{ id: row }] = await query(`select id from psa_week_row where owner_id = '${eve.id}' and week_start::date = '${THIS}'`);
+  await eve.user.call('PATCH', `/data/psa_week_row/${row}`, { weekly_hours: 60 });
   expect(await agreed()).toEqual([20]);
   expect((await manager.user.call('POST', '/data/psa_week_row/query', { where: { owner_id: eve.id } })).data.records).toEqual([]);
 });

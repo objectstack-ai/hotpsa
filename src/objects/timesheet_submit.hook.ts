@@ -39,7 +39,7 @@ const timesheetSubmit: Hook = {
     }
     const api = ctx.api as HookApi | undefined;
     const [hours] = api && previous.id ? await api.object('psa_time_entry').find({ where: { psa_timesheet: previous.id }, fields: ['id'], top: 1 }) : [];
-    if (!hours) throw Object.assign(new Error(), { code: 'VALIDATION_FAILED' });
+    if (!hours) throw Object.assign(new Error('There are no hours on this timesheet, so there is nothing to approve. Enter them first, or delete the timesheet.'), { code: 'VALIDATION_FAILED' });
   },
 };
 

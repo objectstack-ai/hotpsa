@@ -49,8 +49,8 @@ async function hoursChanged(ctx: Ctx, entries: Doc[], { projects, booked, gone }
     await workOutWeeks(api, person, mondays.filter((monday) => !followed.includes(`${person} ${monday}`)), today, made);
   }
   // The week of hours far back is made only now, so they name it only now. Each takes as long as a change by hand: an import leaves that to the night.
-  // ⛔ Only what this save wrote: to take another entry after the user row is out of turn.
-  const without = booked ? entries.filter((one) => one.id && !refId(one.psa_person_week)) : [];
+  // Of a change, `entries` holds the hours as they were and then as they are: the last counts. ⛔ Only what this save wrote: to take another entry after the user row is out of turn.
+  const without = booked ? [...new Map(entries.map((one) => [one.id, one])).values()].filter((one) => one.id && !refId(one.psa_person_week)) : [];
   if (without.length === 0 || without.length > 25) return;
   const weekIn = await weeksOf(api, without);
   for (const entry of without) {

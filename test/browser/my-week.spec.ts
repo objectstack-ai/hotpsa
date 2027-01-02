@@ -134,12 +134,17 @@ test('Submit Week waits for Save, names what was refused, and submits the rest; 
     await expect(answer).toContainText('Beacon is locked, so this timesheet cannot be submitted.');
     await expect(answer.getByText(/^Atlas ·/)).toBeVisible();
     expect(await statesOf(cem)).toEqual({ Atlas: 'submitted', Beacon: 'draft' });
-    await answer.getByRole('button', { name: /^(Close|Done|OK)$/ }).last().click();
+    await answer.getByRole('button', { name: 'Close', exact: true }).first().click();
+    await expect(answer).toHaveCount(0);
   } finally {
     expectOk(await manager.user.call('PATCH', `/data/psa_project/${projects[1].id}`, { time_entry_locked: false }), 'unlock');
   }
   await expect(cell(page, 0, 0)).toBeDisabled();
   await expect(cell(page, 1, 0)).toBeEnabled();
+  // The notes of a submitted timesheet are closed too. Atlas is the first of the two entries of that day.
+  const noteOf = (name: string) => notes(page).locator('tbody tr', { hasText: name }).locator('[data-cell$="-3"]').first();
+  await expect(noteOf('Beacon')).toBeEnabled();
+  await expect(noteOf('Atlas')).toBeDisabled();
 
   const [{ id }] = await query(`select r.id from sys_approval_request r join psa_timesheet t on t.id = r.record_id where t.owner_id = '${cem.id}' and r.status = 'pending'`);
   expectOk(await manager.user.call('POST', `/approvals/requests/${id}/reject`, { comment: 'Tuesday is missing' }), 'reject');
@@ -151,6 +156,13 @@ test('Submit Week waits for Save, names what was refused, and submits the rest; 
   await submit.click();
   await expect(page.getByRole('dialog').getByText(/^Atlas ·/)).toBeVisible();
   expect(await statesOf(cem)).toEqual({ Atlas: 'submitted', Beacon: 'submitted' });
+
+  const [waits] = await query(`select r.id from sys_approval_request r join psa_timesheet t on t.id = r.record_id where t.owner_id = '${cem.id}' and t.psa_project = '${projects[0].id}' and r.status = 'pending'`);
+  expectOk(await manager.user.call('POST', `/approvals/requests/${waits.id}/approve`, { comment: 'ok' }), 'approve');
+  await expect.poll(() => statesOf(cem), { timeout: 20_000 }).toMatchObject({ Atlas: 'approved' });
+  await page.reload();
+  await expect(cell(page, 0, 0)).toBeDisabled();
+  await expect(noteOf('Atlas')).toBeDisabled();
 });
 
 test('a refusal says why above the rows, and what is typed stays', async ({ page }) => {
@@ -170,6 +182,10 @@ test('a refusal says why above the rows, and what is typed stays', async ({ page
 test('Nothing to Book is set and taken away on the page', async ({ page }) => {
   const eve = team[4];
   await openWeek(page, eve);
+  await named(page, 'Submit Week').click();
+  const answer = page.getByRole('dialog');
+  await expect(answer).toContainText('There is nothing to submit in this week. Save your hours first, or choose Nothing to Book.');
+  await answer.getByRole('button', { name: 'Close', exact: true }).first().click();
   await named(page, 'Nothing to Book').click();
   await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button').last().click();
   const back = named(page, 'There Is Something to Book');
@@ -183,9 +199,12 @@ test('somebody without a project reads what to do next, and finds their other we
   await openWeek(page, team[6]);
   await expect(page.getByText('Each job you are on has a row. Is one missing, or are there none? Ask the project manager to put you on the job.')).toBeVisible();
   await expect(hours(page)).toContainText('No items');
+  // Nothing is known of their hours a week here, and 0 would be wrong.
+  await expect(page.getByText(/Hours a Week\s*—\s*Each job you are on/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Submit This Week' })).toHaveCount(0);
   const week = page.url().split('/').pop();
   await named(page, 'My Weeks').click();
+  await expect(page).toHaveURL(/my_weeks/);
   await expect(page).not.toHaveURL(new RegExp(`${week}$`));
   await page.getByRole('button', { name: 'Open This Week' }).first().click();
   await expect(page).toHaveURL(new RegExp(`${week}$`));
@@ -224,6 +243,12 @@ test.describe('on a phone', () => {
     await named(page, 'Submit Week').click();
     await expect(page.getByRole('dialog').getByText(/^Echo ·/)).toBeVisible();
     expect(new Set(Object.values(await statesOf(fay)))).toEqual(new Set(['submitted']));
+    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).first().click();
+    await page.getByText('Atlas · Atlas job').filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/psa_week_row\/record\//);
+    // A submitted row shows its days, and has nothing to type in.
+    await expect(page.getByText('1,5').or(page.getByText('1.5', { exact: true })).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save', exact: true }).filter({ visible: true })).toHaveCount(0);
   });
 });
 

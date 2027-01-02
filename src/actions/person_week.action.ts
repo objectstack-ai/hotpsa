@@ -42,7 +42,9 @@ export const SubmitWeekAction: Action = {
   visible: P`record.owner_id == current_user.id && record.all_submitted != true && record.nothing_to_book != true`,
   resultDialog: {
     title: 'Submit Week',
+    acknowledge: 'Close',
     fields: [
+      { path: 'output.nothing', label: 'Nothing Was Submitted', format: 'text' },
       { path: 'output.submitted', label: 'Submitted', format: 'table', columns: [{ path: 'project', label: 'Project' }] },
       { path: 'output.refused', label: 'Not Submitted', format: 'table', columns: [{ path: 'project', label: 'Project' }, { path: 'reason', label: 'Why' }] },
     ],

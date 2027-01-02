@@ -12,8 +12,12 @@ export const SubmitWeekFlow: Automation.Flow = {
   runAs: 'user',
   variables: [
     { name: 'recordId', type: 'text', isInput: true },
-    { name: 'submitted', type: 'list', isOutput: true, defaultValue: [] },
-    { name: 'refused', type: 'list', isOutput: true, defaultValue: [] },
+    { name: 'done', type: 'list', defaultValue: [] },
+    { name: 'left', type: 'list', defaultValue: [] },
+    // Without a value, so that the dialog leaves out what there is not. ⛔ Not an `end` that refuses: the console then shows an empty dialog after its own.
+    { name: 'submitted', type: 'list', isOutput: true },
+    { name: 'refused', type: 'list', isOutput: true },
+    { name: 'nothing', type: 'text', isOutput: true },
   ],
   nodes: [
     { id: 'start', type: 'start', label: 'Start' },
@@ -33,11 +37,11 @@ export const SubmitWeekFlow: Automation.Flow = {
               try: {
                 nodes: [
                   { id: 'submit', type: 'update_record', label: 'Submit', config: { objectName: 'psa_timesheet', filter: { id: cel`sheet.id` }, fields: { status: 'submitted' } } },
-                  { id: 'note_submitted', type: 'assignment', label: 'Submitted', config: { assignments: { submitted: cel`submitted + [{'project': sheet.name}]` } } },
+                  { id: 'note_submitted', type: 'assignment', label: 'Submitted', config: { assignments: { done: cel`done + [{'project': sheet.name}]` } } },
                 ],
                 edges: [{ id: 'e', source: 'submit', target: 'note_submitted', type: 'default' }],
               },
-              catch: { nodes: [{ id: 'note_refused', type: 'assignment', label: 'Refused', config: { assignments: { refused: cel`refused + [{'project': sheet.name, 'reason': vars["$error"].message}]` } } }], edges: [] },
+              catch: { nodes: [{ id: 'note_refused', type: 'assignment', label: 'Refused', config: { assignments: { left: cel`left + [{'project': sheet.name, 'reason': vars["$error"].message}]` } } }], edges: [] },
             },
           }],
           edges: [],
@@ -45,11 +49,19 @@ export const SubmitWeekFlow: Automation.Flow = {
       },
     },
     { id: 'end', type: 'end', label: 'End' },
+    { id: 'some', type: 'assignment', label: 'What Was Submitted', config: { assignments: { submitted: cel`done` } } },
+    { id: 'others', type: 'assignment', label: 'What Was Refused', config: { assignments: { refused: cel`left` } } },
+    { id: 'none', type: 'assignment', label: 'Nothing to Submit', config: { assignments: { nothing: 'There is nothing to submit in this week. Save your hours first, or choose Nothing to Book.' } } },
   ],
   edges: [
     { id: 'e1', source: 'start', target: 'week', type: 'default' },
     { id: 'e2', source: 'week', target: 'sheets', type: 'default' },
-    { id: 'e3', source: 'sheets', target: 'each', type: 'default' },
-    { id: 'e4', source: 'each', target: 'end', type: 'default' },
+    { id: 'e3', source: 'sheets', target: 'each', type: 'default', condition: cel`size(sheets) > 0` },
+    { id: 'e5', source: 'sheets', target: 'none', type: 'default', condition: cel`size(sheets) == 0` },
+    { id: 'e4', source: 'each', target: 'some', type: 'default', condition: cel`size(done) > 0` },
+    { id: 'e6', source: 'each', target: 'others', type: 'default', condition: cel`size(left) > 0` },
+    { id: 'e7', source: 'none', target: 'end', type: 'default' },
+    { id: 'e8', source: 'some', target: 'end', type: 'default' },
+    { id: 'e9', source: 'others', target: 'end', type: 'default' },
   ],
 };

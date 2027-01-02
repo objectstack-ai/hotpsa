@@ -23,7 +23,12 @@ export const WeekRowPage = definePage({
           submitBehavior: { kind: 'redirect', url: '/apps/app.objectstack.hotpsa/psa_person_week/record/{{record.psa_person_week}}' },
         },
       },
-      { type: 'record:details', properties: {} },
+      {
+        type: 'record:details',
+        visibleWhen: P`record.status == "submitted" || record.status == "approved"`,
+        properties: { sections: [{ name: 'days', columns: 1, fields: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] }] },
+      },
+      { type: 'record:details', properties: { sections: [{ name: 'state', columns: 1, fields: ['total', 'weekly_hours', 'status', 'reason'] }] } },
     ],
   },
 });

@@ -68,7 +68,7 @@ const timesheetTurn: Hook = {
     }
     // Holds the timesheet until this change is saved, and both projects when it moves, or the one when its status changes. ⛔ In the order that `time_entry_turn.hook.ts` names.
     const [held] = await api.object('psa_timesheet').find({ where: { id: previous.id }, fields: ['id', 'status', ...KEPT], lockRows: true });
-    if (!held || held.status !== previous.status || KEPT.some((key) => refId(held[key]) !== refId(previous[key]))) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
+    if (!held || held.status !== previous.status || KEPT.some((key) => refId(held[key]) !== refId(previous[key]))) throw Object.assign(new Error('This timesheet has just been changed somewhere else. Load it again, and repeat your change if it is still needed.'), { code: 'CONCURRENT_UPDATE' });
     const projectIds = [refId(held.psa_project), refId(input.psa_project)].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
     if (projectIds.length > 1 || (input.status !== undefined && input.status !== held.status)) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
     if (ctx.event === 'beforeDelete') return;

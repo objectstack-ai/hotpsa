@@ -30,16 +30,18 @@ export const MyWeekPage = definePage({
   isDefault: true,
   slots: {
     discussion: [],
+    // The reminder shows this page inside the Inbox, and tells the person to choose *Nothing to Book*: on a phone that is the second button.
+    header: [{ type: 'page:header', properties: { placedActions: true, mobileMaxVisible: 2 } }],
     highlights: [{ type: 'record:highlights', properties: { fields: ['week_start', 'all_submitted', 'nothing_to_book'] } }],
     details: [
+      // ⛔ Not `object-metric`: without a row it says 0, and this says nothing.
+      { type: 'element:text', id: 'weekly_hours_label', visibleWhen: MINE, properties: { content: 'Hours a Week', variant: 'caption' } },
       {
-        type: 'object-metric',
+        type: 'element:number',
         id: 'weekly_hours',
         visibleWhen: MINE,
-        properties: {
-          objectName: 'psa_week_row', label: 'Hours a Week', variant: 'bare', format: '0.##',
-          aggregate: { function: 'max', field: 'weekly_hours' }, filter: [{ field: 'psa_person_week', operator: 'equals', value: '{record_id}' }],
-        },
+        dataSource: { object: 'psa_week_row', filter: [{ field: 'psa_person_week', operator: 'equals', value: '{record_id}' }] },
+        properties: { field: 'weekly_hours', aggregate: 'max' },
       },
       {
         type: 'element:text',
@@ -127,7 +129,11 @@ export const MyWeekPage = definePage({
           }],
         },
       },
-      { type: 'record:details', visibleWhen: OF_SOMEBODY, properties: {} },
+      {
+        type: 'record:details',
+        visibleWhen: OF_SOMEBODY,
+        properties: { sections: [{ name: 'state', fields: ['person', 'not_submitted', 'missing_in_people', 'nothing_set_by', 'checked_at', 'reminded_at'] }] },
+      },
       { type: 'record:activity', visibleWhen: OF_SOMEBODY, properties: {} },
     ],
   },
