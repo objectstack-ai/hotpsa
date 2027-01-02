@@ -26,7 +26,7 @@ When somebody leaves, untick **Active**. What they booked stays.
 
 ## Prices
 
-On a **Rate Card** you keep the **Usual Bill Rate**. The **Usual Cost** is kept by a project accountant. A new price holds for hours that are booked from then on.
+On a **Rate Card** you keep the **Usual Bill Rate**. The **Usual Cost** is kept by a project accountant. A new price holds for hours that are booked from then on. The price of a job that was typed wrongly is put right on the job, with **Correct Rate**: [For the Project Manager](project-manager.md) says how. You can do it on every project.
 
 ## Who Has Not Submitted
 

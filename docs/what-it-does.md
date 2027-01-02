@@ -17,6 +17,7 @@ After you sign in, the app is called *Projects & Time*.
   the margin of the projects they manage, and a project director those of every project.
 - **Cost of people**: what an hour of somebody costs, from a day on. Of the positions, a project accountant alone sees it. Hours take the cost of their day, and without one the usual cost of the job.
 - **Rate cards**: the jobs that you sell, with the usual price and the usual cost of an hour. A job on a project starts with them. Hours keep the price and the cost they were booked at.
+- **Correct Rate**: puts a wrongly typed price of a job right, also on its hours that are not submitted. It says first how many hours of which days change, and keeps who did it and why.
 - **Time**: book hours by project, job and day; the week's timesheet is created for you. The project manager approves it in
   the Inbox, and only approved time counts toward the project. Nobody approves their own. An approved timesheet can be sent back to its person, with a reason.
   Who manages the project today reads what is submitted and approved on it, also from before their time, and who managed it before no longer does.

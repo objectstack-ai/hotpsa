@@ -68,6 +68,22 @@ Making a job inactive does not change its hours left. Enter 0 if nobody goes on 
 
 On a job, choose **Make Not Billable** or **Make Billable** in the menu beside **Edit**. On a project, choose **Change Billing Type** there. Both change all hours so far, and ask first.
 
+## Correct a Price That Was Typed Wrongly
+
+You typed 15.00 for 150.00, and hours are booked already. Open the job and choose **Correct Rate** in the menu beside **Edit**.
+
+1. Enter the **Wrong Price**, the **Right Price** and a **Reason**. If the old price was right until some day, enter that day under **Leave Out Hours Before**.
+2. Press **Correct Rate**. HotPSA says how many hours of which days it will change, and changes nothing yet.
+3. Enter that number under **Hours to Change**, and press **Correct Rate** again.
+
+The job takes the right price, and so do its hours that carry the wrong one and are not submitted, also those on a closed day. Hours with another price stay as they are.
+
+**Submitted and approved hours keep their price.** Reject a submitted timesheet, or send an approved one back, and choose **Correct Rate** again before the person submits it once more. If a day of an approved timesheet is closed, a project accountant first opens that day again.
+
+If there are very many hours, HotPSA changes about 400 time entries and says how many hours are left. Choose **Correct Rate** again for those. What was done stands on the job under **Rate Changes**.
+
+A price that is new from now on is no mistake: change **Bill Rate** with **Edit**. It holds for hours that are booked from then on.
+
 ## Who Has Not Submitted
 
 **Not Submitted** shows who on your active projects owes hours of a past week. HotPSA reminds them on Monday by itself, or an administrator does. If somebody did not work that week, open the line and choose **Nothing to Book**.

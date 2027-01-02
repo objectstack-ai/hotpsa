@@ -30,6 +30,7 @@ const MONEY_FIELDS = {
   bill: [
     'psa_rate_card.bill_rate', 'psa_project_job.bill_rate', 'psa_project_job.approved_at_price', 'psa_project_job.approved_when_billable', 'psa_project_job.approved_amount',
     'psa_project_job.submitted_at_price', 'psa_project_job.submitted_amount', 'psa_project_job.amount_left',
+    'psa_rate_change.rate_before', 'psa_rate_change.rate_after', 'psa_rate_change.reason', // people write prices into the reason
     'psa_time_entry.bill_rate', 'psa_time_entry.bill_amount',
     'psa_timesheet.total_bill_amount',
     'psa_project.planned_revenue', 'psa_project.original_contract_value', 'psa_project.billing_cap', 'psa_project.original_billing_cap',

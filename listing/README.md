@@ -16,7 +16,7 @@ After you install it, HotPSA appears in the list of apps as *Projects & Time*.
 - **Staffing**: who works on which job of a project, and in what responsibility.
 - **People**: who works for you, and their hours a week.
 - **Cost of people**: what an hour of each person costs, from a day on. Of the positions, a project accountant alone sees it. Who has none costs the usual cost of the job.
-- **Rate cards**: the usual price and the usual cost of an hour of each job. Hours keep the price they were booked at.
+- **Rate cards**: the usual price and the usual cost of an hour of each job. Hours keep the price they were booked at. One that was typed wrongly can be put right, also for hours that are booked but not submitted.
 - **Time**: people book hours by project, job and day, and submit their week. The project manager approves it. Only approved time counts, and nobody approves their own.
   Who may approve a timesheet can also send it back after that, with a reason.
 - **Expenses**: people enter what they paid for a project, and the project manager approves it. Expenses do not count in a project's cost or margin yet.

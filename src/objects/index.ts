@@ -8,7 +8,7 @@
  * | People    | `purple` | people, staffing                         |
  * | Time      | `orange` | time entries, timesheets, weeks, settings |
  * | Customers | `blue`   | customers, contacts                      |
- * | Money     | `green`  | rate cards, what people cost, the margins of projects and jobs, expenses |
+ * | Money     | `green`  | rate cards and prices put right, what people cost, the margins of projects and jobs, expenses |
  *
  * `red` is kept for alerts.
  */
@@ -21,6 +21,7 @@ export { ProjectCost } from './project_cost.object.js';
 export { ProjectJob } from './project_job.object.js';
 export { JobCost } from './job_cost.object.js';
 export { ProjectMember } from './project_member.object.js';
+export { RateChange } from './rate_change.object.js';
 export { RateCard } from './rate_card.object.js';
 export { Settings } from './settings.object.js';
 export { Timesheet } from './timesheet.object.js';

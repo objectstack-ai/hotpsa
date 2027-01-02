@@ -7,5 +7,6 @@ export const RatesMenu: NavigationItemInput = {
   id: 'group_rates', type: 'group', label: 'Rates', icon: 'badge-dollar-sign', expanded: false,
   children: [
     { id: 'nav_rate_cards', type: 'object', objectName: 'psa_rate_card', label: 'Rate Cards', icon: 'badge-dollar-sign' },
+    { id: 'nav_rate_changes', type: 'object', objectName: 'psa_rate_change', label: 'Rate Changes', icon: 'receipt', requiresObject: 'psa_rate_change' },
   ],
 };

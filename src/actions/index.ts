@@ -8,4 +8,5 @@ export { SendBackExpenseAction } from './send_back_expense.action.js';
 export { CreateTimesheetForAction } from './create_timesheet_for.action.js';
 export { MakeBillableAction, MakeNotBillableAction } from './change_billable.action.js';
 export { EstimateHoursLeftAction } from './estimate_hours_left.action.js';
+export { CorrectRateAction } from './correct_rate.action.js';
 export { ChangeBillingTypeAction } from './change_billing_type.action.js';

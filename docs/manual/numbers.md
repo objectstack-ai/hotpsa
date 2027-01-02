@@ -60,6 +60,6 @@ A project from the [demo company](../../README.md#try-it), with a fixed fee of $
 
 ## Price
 
-An hour also gets the **Bill Rate** of its job when it is booked. A new price holds for hours booked from then on.
+An hour also gets the **Bill Rate** of its job when it is booked. A new price holds for hours booked from then on. Only **Correct Rate** on the job changes hours that are booked already, for a price that was typed wrongly, and only while they are not submitted.
 
 An hour is billable when the billing type of the project, the job and the entry itself all say so. Changing the billing type, or **Billable** on the job, changes all hours so far. HotPSA asks before it does.
