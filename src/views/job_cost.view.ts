@@ -12,6 +12,10 @@ export const JobCostViews = defineView({
     columns: [
       { field: 'name', label: 'Job', width: 220, link: true, pinned: 'left' },
       { field: 'project_cost', label: 'Project', width: 260 },
+      { field: 'approved_cost', width: 150, align: 'right' },
+      { field: 'submitted_cost', width: 150, align: 'right' },
+      { field: 'cost_left', width: 150, align: 'right' },
+      { field: 'cost_left_estimated', width: 190, align: 'center' },
       { field: 'budget_cost_rate', width: 220, align: 'right' },
     ],
     sort: [{ field: 'name', order: 'asc' }],

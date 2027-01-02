@@ -40,6 +40,30 @@ Expenses work the same way, under **Expenses to Approve**.
 
 A job shows its **Approved Hours**, its **Submitted Hours**, which wait for approval, and those **Not Submitted**: on a draft, or rejected or sent back. Together they are all hours of the job. **Approved Amount** and **Submitted Amount** are the first two at their prices.
 
+## Say How Many Hours Are Left
+
+HotPSA knows what is done. Only you know what is still to come.
+
+1. Open the job and press **Estimate Hours Left**. You find the button also in the menu of each line in **Jobs**.
+2. Enter how many hours the job needs from now on, without those that are approved or submitted. Enter 0 if nothing is left.
+
+From then on **Hours Left** goes down by itself as hours are submitted. Until you enter a number, it is the **Budget Hours** less the hours that are done. Under **Estimate** the job says what to think of it:
+
+| | |
+| --- | --- |
+| empty | The estimate holds. |
+| **Not Estimated** | What is left comes from the budget hours. |
+| **Used Up** | More hours are done than you expected, and nothing is left. |
+| **Out of Date** | You entered the number more than 14 days ago, and hours were added since. |
+| **Estimate Missing** | The job has neither budget hours nor an estimate, and the project has a fixed fee. Nobody knows what is left. |
+| **No Forecast** | The same on any other project. That is fine if you need no forecast there. |
+
+**Estimates to Update** lists your jobs that say *Used Up*, *Out of Date* or *Estimate Missing*. Go through it once a week.
+
+On a completed, closed or cancelled project no hours are left. When a completed one is opened again, its estimates are back.
+
+Making a job inactive does not change its hours left. Enter 0 if nobody goes on with it.
+
 ## Change What Is Billable
 
 On a job, choose **Make Not Billable** or **Make Billable** in the menu beside **Edit**. On a project, choose **Change Billing Type** there. Both change all hours so far, and ask first.

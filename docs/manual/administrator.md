@@ -35,7 +35,7 @@ On Monday at 9, in the company's time zone, whoever has not submitted all hours 
 
 This needs a server that runs scheduled work. The free plan of the ObjectStack cloud does not. There, open **Not Submitted** each Monday, choose **Ask for a Week**, and enter that Monday. Nobody is asked twice for the same week.
 
-Booking, approving and margins work the same on every plan. What the nightly run would put right waits until you choose **Run the Nightly Run Now** in **Project Margins**.
+Booking, approving and margins work the same on every plan. What the nightly run would put right waits until you choose **Run the Nightly Run Now** in **Project Margins**. Without it a job says **Out of Date** only with the next booking on it.
 
 ## When Somebody Leaves
 

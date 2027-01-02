@@ -97,6 +97,15 @@ export const TimeEntry = ObjectSchema.create({
       description: 'The state of the timesheet, copied here so that a job can sum its approved hours.',
     }),
 
+    job_cost: Field.lookup('psa_job_cost', {
+      label: 'Job Cost',
+      group: 'rates',
+      requiredPermissions: [SeePeopleCost.name],
+      readonly: true,
+      hidden: true,
+      description: 'The record of cost of the job, which sums the hours.',
+    }),
+
     notes: Field.textarea({ label: 'Notes', group: 'basic' }),
 
     cost_source: Field.select({
@@ -146,6 +155,7 @@ export const TimeEntry = ObjectSchema.create({
     { fields: ['psa_timesheet'] },
     { fields: ['psa_project'] },
     { fields: ['psa_project_job'] },
+    { fields: ['job_cost'] },
     { fields: ['owner_id', 'entry_date'] },
     { fields: ['entry_date'] },
   ],

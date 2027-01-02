@@ -12,6 +12,7 @@ After you install it, HotPSA appears in the list of apps as *Projects & Time*.
 - **Projects**: presales, delivery or internal work, from the first talks to closed. What was agreed when a project was confirmed stays beside what holds today.
 - **Project margins**: what each project has cost so far and what is left of its contract value, for those who may see it.
 - **Jobs**: what you sell on a project, such as architect or consultant, each at its own price and with its own budget of hours. It shows which of its hours are approved, which wait for approval, and which are not submitted yet.
+- **Hours left**: the project manager enters how many hours a job still needs, and booked hours come out of it by themselves. A list shows the jobs whose estimate is used up, out of date or missing.
 - **Staffing**: who works on which job of a project, and in what responsibility.
 - **People**: who works for you, and their hours a week.
 - **Cost of people**: what an hour of each person costs, from a day on. Of the positions, a project accountant alone sees it. Who has none costs the usual cost of the job.

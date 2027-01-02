@@ -40,6 +40,8 @@ export const ASKED: Partial<Record<Group, string>> = { price: 'psa.see_price', f
 /** Sums over fields that are closed to whoever reads the sum, and for whom that is meant so. */
 export const TOTALS_ALONE: Record<string, Position[]> = {
   'psa_project_cost.known_labor_cost': ['manager', 'lead'], 'psa_project_cost.entries_without_cost': ['manager', 'lead'],
+  'psa_job_cost.known_approved_cost': ['manager', 'lead'], 'psa_job_cost.approved_without_cost': ['manager', 'lead'],
+  'psa_job_cost.known_submitted_cost': ['manager', 'lead'], 'psa_job_cost.submitted_without_cost': ['manager', 'lead'],
 };
 
 /** What an action asks for, and who holds it. No field asks for one of these. */
@@ -221,7 +223,14 @@ export const ACCESS: Record<string, ObjectAccess> = {
   },
 
   psa_job_cost: {
-    fields: { everyone: ['name', 'project_cost', 'psa_project_job'], finance: ['budget_cost_rate'] },
+    fields: {
+      everyone: ['name', 'project_cost', 'psa_project_job'],
+      project_cost: [
+        'known_approved_cost', 'approved_without_cost', 'approved_cost', 'known_submitted_cost', 'submitted_without_cost', 'submitted_cost', 'cost_left',
+        'cost_left_estimated',
+      ],
+      finance: ['budget_cost_rate'],
+    },
     // It is read by whoever reads the cost of the project, and the policies for that stand there.
     rights: {
       member: { read: 'none' },
@@ -238,7 +247,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
   },
 
   psa_project_job: {
-    fields: { everyone: ['psa_project', 'rate_card', 'name', 'is_billable', 'active', 'budget_hours', 'original_budget_hours', 'approved_hours', 'submitted_hours', 'not_submitted_hours'], price: ['bill_rate', 'approved_at_price', 'approved_when_billable', 'approved_amount', 'submitted_at_price', 'submitted_amount'] },
+    fields: { everyone: ['psa_project', 'rate_card', 'name', 'is_billable', 'active', 'budget_hours', 'original_budget_hours', 'approved_hours', 'submitted_hours', 'not_submitted_hours', 'hours_left', 'estimate_mark', 'expected_hours', 'estimated_on', 'estimated_done_hours', 'estimate_checked_on', 'project_manager'], price: ['amount_left', 'bill_rate', 'approved_at_price', 'approved_when_billable', 'approved_amount', 'submitted_at_price', 'submitted_amount'] },
     rights: {
       member: { read: 'project' },
       manager: { read: 'project', create: true, edit: 'project', delete: true },
@@ -338,7 +347,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
     fields: {
       everyone: ['psa_project', 'psa_project_job', 'entry_date', 'psa_timesheet', 'hours', 'not_billable', 'is_billable', 'timesheet_status', 'notes'],
       price: ['bill_rate', 'bill_amount'],
-      finance: ['cost_rate', 'cost_amount', 'cost_source'],
+      finance: ['cost_rate', 'cost_amount', 'cost_source', 'job_cost'],
     },
     rights: {
       member: { read: 'own', create: true, edit: 'own', delete: true },

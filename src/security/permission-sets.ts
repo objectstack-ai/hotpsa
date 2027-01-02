@@ -29,7 +29,7 @@ import { TIME_POLICIES, TIME_RIGHTS } from './time.rights.js';
 const MONEY_FIELDS = {
   bill: [
     'psa_rate_card.bill_rate', 'psa_project_job.bill_rate', 'psa_project_job.approved_at_price', 'psa_project_job.approved_when_billable', 'psa_project_job.approved_amount',
-    'psa_project_job.submitted_at_price', 'psa_project_job.submitted_amount',
+    'psa_project_job.submitted_at_price', 'psa_project_job.submitted_amount', 'psa_project_job.amount_left',
     'psa_time_entry.bill_rate', 'psa_time_entry.bill_amount',
     'psa_timesheet.total_bill_amount',
     'psa_project.planned_revenue', 'psa_project.original_contract_value', 'psa_project.billing_cap', 'psa_project.original_billing_cap',
@@ -37,12 +37,14 @@ const MONEY_FIELDS = {
   ],
   cost: [
     'psa_rate_card.cost_rate', 'psa_person_cost.cost_rate', 'psa_job_cost.budget_cost_rate',
-    'psa_time_entry.cost_rate', 'psa_time_entry.cost_amount', 'psa_time_entry.cost_source',
+    'psa_time_entry.cost_rate', 'psa_time_entry.cost_amount', 'psa_time_entry.cost_source', 'psa_time_entry.job_cost',
     'psa_timesheet.total_cost', 'psa_timesheet.known_cost', 'psa_timesheet.entries_without_cost', 'psa_timesheet.project_cost',
   ],
   project_cost: [
     'psa_project_cost.actual_labor_cost', 'psa_project_cost.known_labor_cost', 'psa_project_cost.entries_without_cost', 'psa_project_cost.cost_incomplete',
     'psa_project_cost.gross_margin', 'psa_project_cost.gross_margin_percent',
+    'psa_job_cost.known_approved_cost', 'psa_job_cost.approved_without_cost', 'psa_job_cost.approved_cost',
+    'psa_job_cost.known_submitted_cost', 'psa_job_cost.submitted_without_cost', 'psa_job_cost.submitted_cost', 'psa_job_cost.cost_left', 'psa_job_cost.cost_left_estimated',
   ],
   expense: ['psa_expense.amount'],
 };
@@ -51,7 +53,11 @@ const MONEY_FIELDS = {
 const SUM_ALONE = {
   readable: true, editable: true, rollupSourceUnreadableReason: 'Who sees cost reads that of a project, and not that of a person, a timesheet or an hour.',
 };
-const TOTAL_ALONE = { 'psa_project_cost.known_labor_cost': SUM_ALONE, 'psa_project_cost.entries_without_cost': SUM_ALONE };
+const TOTAL_ALONE = {
+  'psa_project_cost.known_labor_cost': SUM_ALONE, 'psa_project_cost.entries_without_cost': SUM_ALONE,
+  'psa_job_cost.known_approved_cost': SUM_ALONE, 'psa_job_cost.approved_without_cost': SUM_ALONE,
+  'psa_job_cost.known_submitted_cost': SUM_ALONE, 'psa_job_cost.submitted_without_cost': SUM_ALONE,
+};
 
 /** What is known of a person beside the name. Of the positions, Finance alone knows who sees cost. */
 const PERSON_FIELDS = {

@@ -37,7 +37,7 @@ export const Project = ObjectSchema.create({
   ],
 
   relatedLists: [
-    { list: 'psa_project_job', columns: ['name', 'approved_hours', 'submitted_hours', 'not_submitted_hours', 'budget_hours', 'bill_rate', 'is_billable', 'original_budget_hours', 'active'] },
+    { list: 'psa_project_job', columns: ['name', 'approved_hours', 'submitted_hours', 'not_submitted_hours', 'budget_hours', 'hours_left', 'estimate_mark', 'bill_rate', 'is_billable', 'original_budget_hours', 'active'] },
     { list: 'psa_project_member', columns: ['person', 'psa_project_job', 'responsibility', 'allocation_percent', 'start_date', 'end_date'] },
     { list: 'psa_timesheet', columns: ['name', 'owner_id', 'period_start', 'period_end', 'status', 'total_hours', 'total_cost'] },
     { list: 'psa_time_entry', columns: ['entry_date', 'psa_project_job', 'hours', 'is_billable', 'notes'] },
