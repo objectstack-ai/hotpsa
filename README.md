@@ -19,10 +19,12 @@ app is called *Projects & Time*.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
 - **Time**: book hours by project and day; the week's timesheet is created for you. The project manager approves it in
   the Inbox, and only approved time counts toward the project. Nobody approves their own. An approved timesheet can be sent back to its person, with a reason.
+  A person has at most 24 hours on a day, over all projects, and none after the Sunday of this week.
 - **Expenses**: what somebody paid for a project, with *Rebilled* when the customer pays it back. The project manager approves each one, and nobody their own. Who manages
   the project reads what is submitted and approved on it, and can send an approved one back. Expenses do not count in a project's cost or margin yet.
 - **Closed time**: a project accountant closes time through a day. Up to it nobody adds, changes, moves or deletes hours or expenses, and neither a timesheet with hours there nor an expense is sent back. What waits can still be approved.
-- **Reminder**: on Monday at 9 in the company's time zone, whoever has not submitted the hours of last week gets a message, once. *Not Submitted*
+- **Reminder**: on Monday at 9 in the company's time zone, whoever has not submitted the hours of last week gets a message, once. It names the days that
+  are still open where a part of the week is closed, and a week that is closed as a whole is not asked for. *Not Submitted*
   shows them to their project manager. Who did not work that week says so with *Nothing to Book*.
 
 | Position | Can |

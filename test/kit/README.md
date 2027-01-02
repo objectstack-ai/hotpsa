@@ -27,6 +27,7 @@ await app.stop();
 - A config file under `test/` is built from a file beside the app's own, because the build looks for `src/logic/` there. The kit writes and removes it.
 - The code in `src/logic/` becomes part of the app only in the build. So `pnpm test` builds first, and a test that uses `bootStack` boots what was built:
   `bootStack(config, { artifact: 'dist/objectstack.json' })`.
+- Nobody has more than 24 hours on a day, over all projects. In a file whose tests share their people, `daysOfEachTest()` gives each test weeks of its own.
 - To show what happens when several do the same at once, send the calls of many people in one `Promise.all`. Two callers miss most races.
 - `await app.startAnother()` starts a second server on the same build and database.
 - `app.serverLog()` is what the servers printed: look there when a call fails and its answer does not say why.

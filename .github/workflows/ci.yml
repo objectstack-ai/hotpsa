@@ -31,10 +31,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
 
-  postgres:
-    name: On PostgreSQL
+  # The PostgreSQL files in two halves, each on a machine of its own.
+  postgres-half:
+    name: On PostgreSQL, ${{ matrix.half }} of 2
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     services: &postgres
       postgres:
         image: postgres:17
@@ -57,7 +62,17 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:postgres
+      - run: pnpm test:postgres --shard=${{ matrix.half }}/2
+
+  # The required check: green only when both halves are.
+  postgres:
+    name: On PostgreSQL
+    needs: postgres-half
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.postgres-half.result }}" = success
 
   browser:
     name: In a browser
