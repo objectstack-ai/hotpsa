@@ -36,6 +36,14 @@ Only approved hours count in the cost of the project.
 
 Expenses work the same way, under **Expenses to Approve**.
 
+## See Where the Hours of a Job Stand
+
+A job shows its **Approved Hours**, its **Submitted Hours**, which wait for approval, and those **Not Submitted**: on a draft, or rejected or sent back. Together they are all hours of the job. **Approved Amount** and **Submitted Amount** are the first two at their prices.
+
+## Change What Is Billable
+
+On a job, choose **Make Not Billable** or **Make Billable** in the menu beside **Edit**. On a project, choose **Change Billing Type** there. Both change all hours so far, and ask first.
+
 ## Who Has Not Submitted
 
 **Not Submitted** shows who on your active projects owes hours of a past week. HotPSA reminds them on Monday by itself, or an administrator does. If somebody did not work that week, open the line and choose **Nothing to Book**.
