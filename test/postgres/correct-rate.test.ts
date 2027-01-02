@@ -98,7 +98,7 @@ test('it says how many hours of which days first, and days before a chosen one c
   const [ana, ben] = team;
   const { project, job } = await mistyped('Told first', [ana, ben]);
   const days = ['2026-03-03', '2026-03-04', '2026-03-10'].map((day) => dated(day));
-  const entries = [await book(ana, project, days[0], 2), await book(ben, project, days[1], 7.5), await book(ana, project, days[2], 1.25), await book(ben, project, days[2], 3)];
+  const entries = [await book(ana, project, days[0], 2), await book(ben, project, days[1], 7.5), await book(ana, project, days[2], 1.25), await book(ana, project, days[2], 3)];
   const other = await addJob(app, manager, project, 'Another job', { bill_rate: 15 });
   await putOnJob(app, manager, project, ana, other);
   const elsewhere = await book(ana, project, days[0], 4, { psa_project_job: other });
@@ -122,5 +122,190 @@ test('it says how many hours of which days first, and days before a chosen one c
 
   expect(await corrected(job, 11.75, { from_day: days[1] })).toMatchObject({ data: { outcome: 'done', entries: 3, hours: 11.75, left: 0 } });
   expect(await before()).toEqual([15, 150, 150, 150, 15, 20]);
+  expect([await entry(entries[2].id), await entry(entries[3].id)], 'two on one timesheet').toEqual([[150, 1.25, 187.5], [150, 3, 450]]);
   expect((await changesOf(job)).map(({ from_day, entries, hours }) => [String(from_day).slice(0, 10), Number(entries), Number(hours)])).toEqual([[days[1], 3, 11.75]]);
+});
+
+test('only the manager of the project and a project director run it, with a reason, and no refusal names a price', async () => {
+  const [ana, ben] = team;
+  const { project, job } = await mistyped('Who may', [ana, ben]);
+  await putOnJob(app, manager, project, outsider, job); // on the team, so they read the project and its prices
+  const own = await staffedProject(app, outsider, [], 'Managed by the other one');
+  const { id } = await book(ana, project, dated('2026-03-03'), 8);
+  const told: string[] = [];
+  const unchanged = async (what: string) => expect([await entry(id), (await jobOf(job))[0], await changesOf(job)], what).toEqual([[15, 8, 120], 15, []]);
+
+  for (const [who, person] of [['a team member', ana], ['the manager of another project', outsider], ['a project accountant', finance], ['an administrator', { user: app.owner, id: '' }]] as const) {
+    for (const values of [{}, { hours: 8 }]) {
+      const answer = await correct(person, job, values);
+      expect(answer.ok, who).toBe(false);
+      expect([403, 404], `${who}: ${answer.status}`).toContain(answer.status);
+      told.push(String(answer.message));
+    }
+    await unchanged(who);
+  }
+  const [stranger] = await people(app, 1, 'psa_project_manager');
+  expect((await correct(stranger, job, { hours: 8 })).status).toBe(404);
+
+  for (const [values, message] of [
+    [{ reason: '  ' }, /why the price is changed|"reason" is required/],
+    [{ reason: 'x'.repeat(1001) }, /longer than 1,000/],
+    [{ rate_after: 15 }, /are the same/],
+    [{ rate_after: 12.345 }, /two decimals/],
+    [{ rate_after: -1 }, /below zero|at least|minimum|0/],
+    [{ rate_before: 17 }, /carry this wrong price/],
+    [{ from_day: 'soon' }, /date/i],
+  ] as [Row, RegExp][]) {
+    const answer = await correct(manager, job, { hours: 8, ...values });
+    expect([answer.status, answer.message], JSON.stringify(values)).toEqual([400, expect.stringMatching(message)]);
+    told.push(String(answer.message));
+  }
+  for (const left of ['rate_before', 'rate_after', 'reason']) expect((await correct(manager, job, { hours: 8, [left]: undefined })).status, left).toBe(400);
+  await unchanged('what does not fit');
+  told.push(String((await correct(manager, job)).message));
+  for (const message of told) expect(message).not.toMatch(/\b15\b|\b150\b|\b17\b|12\.345/);
+
+  expectOk(await correct(lead, job, { hours: 8 }), 'a project director');
+  expect(await entry(id)).toEqual([150, 8, 1200]);
+  expect((await changesOf(job)).map(({ changed_by }) => changed_by)).toEqual([lead.id]);
+  expect(own.job).not.toBe(job);
+});
+
+test('what was done is read by who reaches the project and sees prices, and nobody writes it', async () => {
+  const [ana] = team;
+  const { project, job } = await mistyped('Read by', [ana]);
+  const { id } = await book(ana, project, dated('2026-03-03'), 8);
+  await corrected(job, 8);
+  const [change] = await changesOf(job);
+  await putOnJob(app, manager, project, outsider, job);
+  for (const person of [outsider, lead, finance]) expect((await changesOf(job, person))[0]).toMatchObject({ rate_before: 15, rate_after: 150, reason: SLIP.reason });
+  const [stranger] = await people(app, 1, 'psa_project_manager');
+  expect(await changesOf(job, stranger)).toEqual([]);
+  expect((await ana.user.call('GET', `/data/psa_rate_change/${change.id}`)).status).toBe(403);
+  const admin = recordOf(expectOk(await app.owner.call('GET', `/data/psa_rate_change/${change.id}`), 'an administrator'));
+  for (const field of ['rate_before', 'rate_after', 'reason']) expect(admin).not.toHaveProperty(field);
+
+  for (const user of [manager.user, lead.user, finance.user, app.owner]) {
+    const row = { psa_project: project, psa_project_job: job, rate_before: 1, rate_after: 2, hours: 99, reason: 'Made up' };
+    for (const [method, path, body] of [
+      ['POST', 'psa_rate_change', row], ['PATCH', `psa_rate_change/${change.id}`, { hours: 99 }], ['DELETE', `psa_rate_change/${change.id}`],
+      ['POST', 'psa_rate_change/import', { format: 'json', rows: [row] }], ['POST', 'psa_rate_change/batch', { operation: 'create', records: [{ data: row }] }],
+    ] as [string, string, Row?][]) expect((await user.call(method, `/data/${path}`, body)).ok, `${method} ${path}`).toBe(false);
+  }
+  expect((await app.database.query<Row>(`select hours::float from psa_rate_change where psa_project = '${project}'`))).toEqual([{ hours: 8 }]);
+
+  // The person sees neither price on the entry, nor in its history, nor that a price changed.
+  const mine = recordOf(expectOk(await ana.user.call('GET', `/data/psa_time_entry/${id}`), 'their hours'));
+  for (const field of ['bill_rate', 'bill_amount']) expect(mine).not.toHaveProperty(field);
+  const history = expectOk(await ana.user.call('POST', '/data/sys_activity/query', { where: { record_id: { $in: [id, job, change.id] } } }), 'history').data.records;
+  expect(JSON.stringify(history)).not.toMatch(/bill_rate|bill_amount|Bill Rate|\b150\b/);
+});
+
+test('on a closed day a draft and rejected hours take the right price, and nothing else of them changes', async () => {
+  const [ana, ben, cleo] = team;
+  const { project, job } = await mistyped('On a closed day', [ana, ben, cleo]);
+  const day = dated('2026-03-03');
+  const draft = await book(ana, project, day, 4, { notes: 'On site' });
+  const rejected = await book(ben, project, day, 6);
+  const waiting = await book(cleo, project, day, 7);
+  for (const [person, { sheet }] of [[ben, rejected], [cleo, waiting]] as const) expectOk(await submit(person, sheet), 'submit');
+  await decide(rejected.sheet, 'reject');
+  const [{ id: settings }] = await app.database.query<Row>('select id from psa_settings');
+  const closed = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+  expectOk(await finance.user.action('psa_settings', 'close_time', { day: closed, waiting: 0 }, settings), 'close time');
+  try {
+    const rest = async () => (await app.database.query<Row>(
+      `select e.id, entry_date::text, hours::float, notes, not_billable, e.psa_timesheet, psa_project_job, e.owner_id, cost_rate::float, cost_amount::float, cost_source, timesheet_status
+         from psa_time_entry e where e.psa_project = '${project}' order by e.id`));
+    const before = await rest();
+    await corrected(job, 10);
+    expect([await entry(draft.id), await entry(rejected.id), await entry(waiting.id)]).toEqual([[150, 4, 600], [150, 6, 900], [15, 7, 105]]);
+    expect(await rest()).toEqual(before);
+
+    // Rejected on the closed day, the third one can be put right too.
+    await decide(waiting.sheet, 'reject');
+    await corrected(job, 7);
+    expect(await entry(waiting.id)).toEqual([150, 7, 1050]);
+
+    for (const values of [{ hours: 5 }, { notes: 'Another' }, { not_billable: true }, { entry_date: dated('2026-03-04') }]) {
+      const answer = await patch(ana, 'psa_time_entry', draft.id, values);
+      expect([answer.status, answer.code], JSON.stringify(values)).toEqual([409, 'RECORD_LOCKED']);
+    }
+    for (const person of [ana, manager, lead, finance]) {
+      for (const values of [{ bill_rate: 1 }, { bill_rate: 1, timesheet_status: 'draft' }]) await patch(person, 'psa_time_entry', draft.id, values); // refused, or dropped
+    }
+    expect(await entry(draft.id)).toEqual([150, 4, 600]);
+    expect((await ana.user.call('DELETE', `/data/psa_time_entry/${draft.id}`)).ok).toBe(false);
+  } finally {
+    expectOk(await finance.user.action('psa_settings', 'open_time_again', { from: '2000-01-01', through: closed }, settings), 'open time again');
+  }
+});
+
+test('twelve people submit, book and change hours while it runs: each hour has one of the two prices, and the sums are right', async () => {
+  const { project, job } = await mistyped('At the same moment', team);
+  const weeks = await Promise.all(team.map((person) => book(person, project, dated('2026-03-03'), 3)));
+  const second = await Promise.all(team.map((person) => book(person, project, dated('2026-03-04'), 2)));
+  const running = correct(manager, job, { hours: 60 });
+  // It has told the number and changed the job. Now the others come, while it goes through the timesheets.
+  await expect.poll(async () => (await app.database.query<Row>(`select bill_rate::float as rate from psa_project_job where id = '${job}'`))[0].rate, { interval: 5 }).toBe(150);
+  const others = await Promise.all([
+    ...team.slice(6).map((person, at) => submit(person, weeks[6 + at].sheet)),
+    ...team.slice(0, 6).map((person) => person.user.call('POST', '/data/psa_time_entry', { psa_project: project, entry_date: dated('2026-03-05'), hours: 1 })),
+    ...team.slice(0, 3).map((person, at) => patch(person, 'psa_time_entry', second[at].id, { hours: 2.5 })),
+  ]);
+  for (const answer of others) expectOk(answer, 'beside it');
+  const { data } = expectOk(await running, 'correct the rate');
+
+  const rows = await app.database.query<Row>(
+    `select id, bill_rate::float as rate, hours::float, bill_amount::float as amount, timesheet_status as state, psa_timesheet as sheet from psa_time_entry where psa_project_job = '${job}'`);
+  expect(rows).toHaveLength(30);
+  for (const { rate, hours, amount } of rows) expect([[15, 150].includes(rate), amount]).toEqual([true, hours * rate]);
+  expect(rows.filter(({ rate, state }) => rate === 15 && state === 'draft'), 'left behind').toEqual([]);
+  const submitted = rows.filter(({ state }) => state === 'submitted');
+  expect(submitted).toHaveLength(12);
+  const sum = (of: Row[]) => of.reduce((total, { amount }) => total + amount, 0);
+  expect((await jobOf(job))[2], 'the sum of the job').toBe(sum(submitted));
+  for (const { sheet, total } of await app.database.query<Row>(`select id as sheet, total_bill_amount::float as total from psa_timesheet where psa_project = '${project}'`)) {
+    expect(total, 'the sum of a timesheet').toBe(sum(rows.filter((row) => row.sheet === sheet)));
+  }
+  // What it says it did is what it did. What was booked at the right price meanwhile is not in it.
+  const old = new Set([...weeks, ...second].map(({ id }) => id));
+  const [done] = await changesOf(job);
+  expect([Number(done.entries), Number(done.hours)]).toEqual([data.entries, data.hours]);
+  expect(Number(done.entries)).toBe(rows.filter(({ id, rate }) => old.has(id) && rate === 150).length);
+});
+
+test('hours that are booked at the wrong price in the moment in which the job takes the right one are not left behind', async () => {
+  const { project, job } = await mistyped('Booked in that moment', team);
+  await Promise.all(team.map((person) => book(person, project, dated('2026-03-03'), 1)));
+  let booking = true;
+  const bookings = Promise.all(team.map(async (person) => {
+    for (const day of ['2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07']) await book(person, project, dated(day), 1);
+  })).finally(() => { booking = false; });
+  // The number grows while they book. It is asked for again with the one that was told last, until it is right.
+  let hours = 12;
+  let run = await correct(manager, job, { hours });
+  while (!run.ok) {
+    expect(run.code).toBe('HOURS_TO_CONFIRM');
+    hours = Number(/Enter ([\d.]+) under/.exec(String(run.message))![1]) + (booking ? 1 : 0);
+    run = await correct(manager, job, { hours });
+  }
+  await bookings;
+  const [{ wrong, all }] = await app.database.query<Row>(
+    `select count(*) filter (where bill_rate = 15)::int as wrong, count(*)::int as all from psa_time_entry where psa_project_job = '${job}'`);
+  expect([wrong, all]).toEqual([0, 60]);
+});
+
+test('it writes no row of anybody\'s week', async () => {
+  const [ana] = team;
+  const { project, job } = await mistyped('No week', [ana]);
+  const monday = dated('2026-03-02');
+  await ana.user.create('psa_person_week', { week_start: monday, nothing_to_book: true }); // so that the week has a row, which the hours reach
+  const { id } = await book(ana, project, dated('2026-03-03'), 8);
+  const week = async () => (await app.database.query<Row>(`select xmin::text, updated_at::text, not_submitted, nothing_to_book from psa_person_week where person = '${ana.id}' and week_start = '${monday}'`))[0];
+  const before = await week();
+  expect(before.nothing_to_book, 'the hours reached the week').toBe(false);
+  await corrected(job, 8);
+  expect(await entry(id)).toEqual([150, 8, 1200]);
+  expect(await week()).toEqual(before);
 });

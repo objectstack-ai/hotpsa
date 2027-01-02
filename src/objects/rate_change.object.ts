@@ -15,7 +15,7 @@ export const RateChange = ObjectSchema.create({
   name: 'psa_rate_change',
   label: 'Rate Change',
   pluralLabel: 'Rate Changes',
-  icon: 'history',
+  icon: 'receipt',
   color: 'green',
   description: 'A wrongly typed bill rate that was put right, and the hours that took the right one',
 
@@ -24,7 +24,7 @@ export const RateChange = ObjectSchema.create({
   highlightFields: ['psa_project', 'rate_before', 'rate_after', 'hours'],
 
   fieldGroups: [
-    { key: 'basic', label: 'Rate Change', icon: 'history' },
+    { key: 'basic', label: 'Rate Change', icon: 'receipt' },
   ],
 
   fields: {

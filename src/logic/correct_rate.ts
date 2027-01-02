@@ -8,7 +8,8 @@ interface Api {
     find(query: { where?: Row; fields?: string[]; orderBy?: { field: string; order: 'asc' | 'desc' }[]; limit?: number; lockRows?: boolean }): Promise<Row[]>;
     aggregate(query: { where: Row; groupBy?: string[]; aggregations: { function: 'sum' | 'count'; field?: string; alias: string }[] }): Promise<Row[]>;
     insert(values: Row): Promise<Row>;
-    update(values: Row, options?: { where: Row; multi: true }): Promise<unknown>;
+    update(values: Row): Promise<unknown>;
+    updateEach(list: { where: { id: string }; data: Row }[]): Promise<unknown>;
   };
   transaction<T>(work: () => Promise<T>): Promise<T>;
 }
@@ -111,7 +112,8 @@ export async function correctRate(input: Row, ctx: ActionContext): Promise<Row> 
         if (!sheet || !OPEN.includes(String(sheet.status))) return [];
         const rows = await api.object('psa_time_entry').find({ where: { ...wrong, psa_timesheet: id }, fields: ['id', 'hours'], limit: ENTRIES_OF_A_STEP });
         if (rows.length === 0) return rows;
-        await api.object('psa_time_entry').update({ bill_rate: after }, { where: { id: { $in: rows.map((row) => row.id) } }, multi: true });
+        // ⛔ Each with its own amount: an update of many at once would give all of them that of the last.
+        await api.object('psa_time_entry').updateEach(rows.map((row) => ({ where: { id: String(row.id) }, data: { bill_rate: after } })));
         await api.object('psa_rate_change').update({
           id: change.id, entries: entries + rows.length, hours: (hours + rows.reduce((sum, row) => sum + hundredths(row.hours), 0)) / 100,
         });

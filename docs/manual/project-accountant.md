@@ -11,7 +11,7 @@ A rate card is a job that you sell, such as *Consultant* or *Lead Architect*. It
 - **The cost of an hour** is best worked out from a whole year: salary, taxes and benefits, divided by the hours that a person works for projects in that year. Leave out holidays, leave and days of illness.
 - **The Usual Cost is for everybody who has no cost of their own.** Use the average of those who do the job.
 - **An empty Usual Cost is not zero.** Hours on that job then have no cost, unless the person has one. The project says **Cost Incomplete** and shows no cost and no margin.
-- **A new rate holds from then on.** Hours that are booked already keep the price and the cost they were booked at.
+- **A new rate holds from then on.** Hours that are booked already keep the price and the cost they were booked at. If the price of a job was typed wrongly, its project manager or a project director puts it right. **Rate Changes** shows you each time.
 - **A job you no longer sell:** untick **Active**. Projects that have it keep it.
 
 ## Cost of People
