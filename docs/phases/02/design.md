@@ -197,7 +197,8 @@ being added, so no button *same rows as last week* is needed. Below stands *Note
 - Above the list *Notes* stands: *What you did. The customer may read this on the list of billed hours.* There is one field for it, and not a second one for remarks that stay inside.
 - The entries stay the truth. A row is a copy of them for typing: saving it writes the entries through the same rules as any other way, and whatever else changes an entry writes the row again. Every night the rows are compared with the entries, put right,
   and a difference is logged.
-- The week and its rows are there before anybody opens it: every night for this week and the next, when somebody is put on a job, and when hours are entered in another week. A week that exists is not one that was asked for: *Not Submitted* and the reminder
+- The week is there before anybody opens it: this week and the next, every night and as soon as somebody in *People* is active and has a user. Without a job it has no rows, still opens, and says why it is empty. Who is put on a job gets a row for it at once in
+  last week, this week and the next, but for a week in which every day is closed, so that hours can be added later. For an older week an entry from the list makes the row, as it does in any week without one. A week that exists is not one that was asked for: *Not Submitted* and the reminder
   stay as rule 30 says.
 - Only the person reads their rows. A manager sees hours as before, by timesheet.
 
