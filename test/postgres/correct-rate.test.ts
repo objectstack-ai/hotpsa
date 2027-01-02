@@ -275,25 +275,22 @@ test('twelve people submit, book and change hours while it runs: each hour has o
   expect(Number(done.entries)).toBe(rows.filter(({ id, rate }) => old.has(id) && rate === 150).length);
 });
 
-test('hours that are booked at the wrong price in the moment in which the job takes the right one are not left behind', async () => {
-  const { project, job } = await mistyped('Booked in that moment', team);
-  await Promise.all(team.map((person) => book(person, project, dated('2026-03-03'), 1)));
-  let booking = true;
-  const bookings = Promise.all(team.map(async (person) => {
-    for (const day of ['2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07']) await book(person, project, dated(day), 1);
-  })).finally(() => { booking = false; });
-  // The number grows while they book. It is asked for again with the one that was told last, until it is right.
-  let hours = 12;
-  let run = await correct(manager, job, { hours });
-  while (!run.ok) {
-    expect(run.code).toBe('HOURS_TO_CONFIRM');
-    hours = Number(/Enter ([\d.]+) under/.exec(String(run.message))![1]) + (booking ? 1 : 0);
-    run = await correct(manager, job, { hours });
-  }
-  await bookings;
-  const [{ wrong, all }] = await app.database.query<Row>(
-    `select count(*) filter (where bill_rate = 15)::int as wrong, count(*)::int as all from psa_time_entry where psa_project_job = '${job}'`);
-  expect([wrong, all]).toEqual([0, 60]);
+test('hours that are on their way at the wrong price when the job takes the right one are not left behind', async () => {
+  const [ana] = team;
+  const { project, job } = await mistyped('On their way', [ana]);
+  // She has a timesheet, with no hour at the wrong price on it. So nothing but the import itself leads there.
+  expectOk(await patch(manager, 'psa_project_job', job, { bill_rate: 20 }), 'another price');
+  const { sheet } = await book(ana, project, dated('2026-03-03'), 1);
+  expectOk(await patch(manager, 'psa_project_job', job, { bill_rate: 15 }), 'type it wrongly');
+  const rows = Array.from({ length: 60 }, () => ({ psa_project: project, entry_date: dated('2026-03-04'), hours: 0.25 }));
+  const importing = ana.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows });
+  // It holds the timesheet, and nobody sees its hours yet.
+  await expect.poll(() => app.database.query<Row>(`select id from psa_timesheet where id = '${sheet}' for update skip locked`), { interval: 5 }).toEqual([]);
+  const { data } = await corrected(job, 0);
+  expect(expectOk(await importing, 'import').data).toMatchObject({ ok: 60 });
+  expect(data.entries, 'the import was on its way').toBeGreaterThan(0); // it is saved in parts, and the later ones read the right price
+  expect(await app.database.query<Row>(`select bill_rate::float as rate, sum(bill_amount)::float as amount from psa_time_entry where psa_project_job = '${job}' group by 1 order by 1`))
+    .toEqual([{ rate: 20, amount: 20 }, { rate: 150, amount: 2250 }]);
 });
 
 test('it writes no row of anybody\'s week', async () => {

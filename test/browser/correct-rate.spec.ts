@@ -55,7 +55,7 @@ for (const [screen, use, phone, day] of [['a computer', {}, false, '2026-03-03']
       await expect(page.getByText('7.5 hours took the right price.').first()).toBeVisible();
       expect(await prices()).toEqual({ job: 150, hour: 150 });
       // A phone has no room for all lists of the job beside each other.
-      if (phone) await page.getByRole('button', { name: /^More \d/ }).or(page.getByRole('tab', { name: /^More \d/ })).click();
+      if (phone) await page.getByLabel(/^\d+ more tabs$/).click();
       await page.getByRole(phone ? 'menuitem' : 'tab', { name: /^Rate Changes/ }).click();
       await expect(page.getByText('A zero was missing').first()).toBeVisible();
       await page.screenshot({ path: info.outputPath('kept.png'), fullPage: true });
