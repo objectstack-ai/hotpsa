@@ -410,6 +410,28 @@ describe('a job on a project', () => {
     expect(refused(await second.restore())).toEqual([409, 'DUPLICATE_VALUE', 'This project already has a job called "Comes back". Give this one another name.']);
   });
 
+  test('comes back with its project, and has one record of its cost', async () => {
+    const project = await twoJobs('Project restored', { status: 'draft' });
+    const { data } = expectOk(await app.owner.call('DELETE', `/data/psa_project/${project.id}`), 'delete');
+    expectOk(await app.owner.call('POST', `/data/psa_project/recycle-bin/${data.recycleBinEntryId}/restore`, {}), 'restore');
+    const costs = await app.database.query<Row>(`select j.name, c.budget_cost_rate::float as rate from psa_project_job j join psa_job_cost c on c.psa_project_job = j.id where j.psa_project = '${project.id}' order by j.name`);
+    expect(costs).toEqual([{ name: 'Architect', rate: 120 }, { name: 'Consultant', rate: 60 }]);
+  });
+
+  test('that is deleted gets no hours back from the recycle bin', async () => {
+    const day = week();
+    const project = await twoJobs('Gone for the hours');
+    await app.owner.create('psa_timesheet', { psa_project: project.id, owner_id: one.id, period_start: day(0), period_end: day(6) });
+    const id = await booked(one.user, project.id, day(2), 2);
+    const { data } = expectOk(await one.user.call('DELETE', `/data/psa_time_entry/${id}`), 'delete');
+    for (const member of await app.database.query<Row>(`select id from psa_project_member where psa_project_job = '${project.consultant}'`)) {
+      expectOk(await manager.user.call('DELETE', `/data/psa_project_member/${member.id}`), 'take off the job');
+    }
+    expectOk(await manager.user.call('DELETE', `/data/psa_project_job/${project.consultant}`), 'delete the job');
+    expect(refused(await app.owner.call('POST', `/data/psa_time_entry/recycle-bin/${data.recycleBinEntryId}/restore`, {}))).toEqual([409, 'RECORD_LOCKED',
+      'The job of these hours has been deleted, so they cannot be restored. Enter them again on another job.']);
+  });
+
   test('cannot be deleted with hours or people on it, and is gone with its cost otherwise', async () => {
     const project = await twoJobs('Deleted job');
     expect((await manager.user.call('DELETE', `/data/psa_project_job/${project.architect}`)).ok).toBe(false);

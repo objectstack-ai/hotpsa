@@ -23,6 +23,7 @@ What to do on a test installation, where hours were booked before this update:
 - Add everybody to *People*, add the jobs to each project, and put its people on them. Until then they cannot book on it.
 - Hours from before have no job. They keep their cost and their price, and no longer count in *Billable Labor* of their project, which adds up the jobs.
 - The contract value of projects that are under way already is not kept as agreed at the start.
+- *Billable* of an hour is worked out when it is read, so a list or a report of yours cannot filter, sort or group by it. Use *Not Billable*, or *Billable Labor* of the project.
 - A view, a report or an integration of yours that reads the rate card of a project member has to read the job (`psa_project_job`).
 
 It is simpler to start with an empty database.

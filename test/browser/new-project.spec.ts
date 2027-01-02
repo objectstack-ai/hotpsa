@@ -84,6 +84,9 @@ for (const [screen, use, phone] of [['a computer', {}, false], ['a phone', iPhon
       const job = await openNewIn(/^Jobs/, 'Job');
       await choose(job, 'Rate Card', 'Surveyor');
       await save(job); // the name and the price come from the rate card
+      // On a phone the message lies over the list of the next form, and it stays as long as the pointer is on it.
+      await page.mouse.move(0, 0);
+      await expect(page.getByText(/^Job ".*" created$/)).toBeHidden();
       const staffing = await openNewIn(/Project Members/, 'Project Member');
       await choose(staffing, 'Person', name(member));
       await choose(staffing, 'Job', 'Surveyor');
