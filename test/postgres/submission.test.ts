@@ -141,8 +141,10 @@ describe('only the person changes their hours and their timesheet; the approver 
       const share = { recipientType: 'user', recipientId: person.id, accessLevel: 'edit' };
       expectOk(await team[0].user.call('POST', `/data/psa_timesheet/${entry.psa_timesheet}/shares`, share), 'share');
     }
-    const answer = await patchEntry(manager, entry.id, { hours: 12 });
+    const answer = await patchEntry(team[1], entry.id, { hours: 12 });
     expect([answer.status, answer.code, answer.message]).toEqual([403, 'FORBIDDEN', 'Hours are entered and changed only by the person who worked them.']);
+    // What a project manager reads follows from the projects that they manage, and a share adds nothing to it: this is a draft.
+    expect((await patchEntry(manager, entry.id, { hours: 12 })).status).toBe(404);
     await nobodyChanges([['approver', manager, own[0]], ['teammate', team[1], own[1]]], entry.psa_timesheet, project.id, elsewhere.id, entry.id);
   });
 });
