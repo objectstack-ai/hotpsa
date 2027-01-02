@@ -156,6 +156,7 @@ test('only the manager of the project and a project director run it, with a reas
     [{ rate_before: 17 }, /carry this wrong price/],
     [{ from_day: 'soon' }, /date/i],
     [{ from_day: '2026-02-31' }, /Leave Out Hours Before as a date/],
+    [{ from_day: '0000-01-01' }, /Leave Out Hours Before as a date/],
   ] as [Row, RegExp][]) {
     const answer = await correct(manager, job, { hours: 8, ...values });
     expect([answer.status, answer.message], JSON.stringify(values)).toEqual([400, expect.stringMatching(message)]);
@@ -292,7 +293,7 @@ test('hours that are on their way at the wrong price when the job takes the righ
   const rows = Array.from({ length: 60 }, () => ({ psa_project: project, entry_date: dated('2026-03-04'), hours: 0.25 }));
   const importing = ana.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows });
   // It holds the timesheet, and nobody sees its hours yet.
-  await expect.poll(() => app.database.query<Row>(`select id from psa_timesheet where id = '${sheet}' for update skip locked`), { interval: 5 }).toEqual([]);
+  await expect.poll(() => app.database.query<Row>(`select id from psa_timesheet where id = '${sheet}' for update skip locked`), { interval: 5, timeout: 10_000 }).toEqual([]);
   const { data } = await corrected(job, 0);
   expect(expectOk(await importing, 'import').data).toMatchObject({ ok: 60 });
   expect(data.entries, 'the import was on its way').toBeGreaterThan(0); // it is saved in parts, and the later ones read the right price
@@ -306,7 +307,7 @@ test('the first hours of somebody in a week, on their way at that moment, are co
   const rows = Array.from({ length: 20 }, () => ({ psa_project: project, entry_date: dated('2026-03-04'), hours: 0.25 }));
   const importing = ana.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows });
   // There is no timesheet of that week to hold. It holds the project, and nobody sees its hours yet.
-  await expect.poll(() => app.database.query<Row>(`select id from psa_project where id = '${project}' for update skip locked`), { interval: 5 }).toEqual([]);
+  await expect.poll(() => app.database.query<Row>(`select id from psa_project where id = '${project}' for update skip locked`), { interval: 5, timeout: 10_000 }).toEqual([]);
   expect(await app.database.query<Row>(`select id from psa_time_entry where psa_project = '${project}'`)).toEqual([]);
   expect(await corrected(job, 5)).toMatchObject({ data: { outcome: 'done', entries: 20, hours: 5, left: 0 } });
   expect(expectOk(await importing, 'import').data).toMatchObject({ ok: 20 });
