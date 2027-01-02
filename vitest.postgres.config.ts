@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 // Files that are not about races: who may do what, the sample data, an installation. ⛔ A file whose subject is what several people do at once is not
-// named here. The two races in the access test are decided by one row of the database, however busy the machine is.
+// named here. The two races in the access test, and the two in the reminder test, are decided by one row of the database, however busy the machine is.
 const WITHOUT_RACES = ['access', 'closed-time-installed', 'demo', 'reminder', 'start', 'without-position'].map((name) => `test/postgres/${name}.test.ts`);
 
 // Each file starts an app of its own, on an empty database, and signs its users in.

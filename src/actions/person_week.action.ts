@@ -45,11 +45,16 @@ export const RemindForWeekAction: Action = {
   locations: ['list'],
   requiredPermissions: ['manage_platform_settings'],
   visible: P`"platform_admin" in current_user.positions`,
-  description: 'This happens by itself on Monday at 9. Start it by hand if no server ran on that day. It reminds everybody who has not submitted the hours of the week before, once. In a large company it stops before everybody was asked and says how many are left: start it again then.',
+  description: 'This happens by itself on Monday at 9. Start it by hand if no server ran on that day. It reminds everybody who has not submitted the hours of the week before, once. A week in which every day is closed is not asked for. In a large company it stops before everybody was asked and says how many are left: start it again then.',
   params: [{ name: 'monday', label: 'Monday after the Week', type: 'date', required: true }],
   submitText: 'Ask',
   refusals: {
     VALIDATION_FAILED: { message: 'Choose a Monday that is not in the future. The week before it is asked for.', status: 400 },
+    RECORD_LOCKED: {
+      message: 'Time is closed through {{closed}}, so hours of that week can no longer be entered, and nobody is asked for them any more. What was entered before can still be submitted. To ask for it, have a project accountant open days of that week again.',
+      status: 409,
+      params: ['closed'],
+    },
   },
   body: {
     ...checkWeekScript('monday'),
