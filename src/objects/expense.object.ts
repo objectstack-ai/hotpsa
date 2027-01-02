@@ -25,7 +25,11 @@ export const Expense = ObjectSchema.create({
 
   sharingModel: 'private',
   // Without the amount, which an administrator without a position does not see, no expense can be entered.
-  userActions: { transfer: false, create: { visibleWhen: P`current_user.hasCapability('psa.see_expenses')` } },
+  userActions: {
+    transfer: false,
+    create: { visibleWhen: P`current_user.hasCapability('psa.see_expenses')` },
+    import: { visibleWhen: P`current_user.hasCapability('psa.see_expenses')` },
+  },
   nameField: 'name',
   highlightFields: ['psa_project', 'expense_date', 'amount', 'status'],
 

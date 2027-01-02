@@ -82,5 +82,5 @@ test('an administrator without a position reads why the amounts are closed', asy
   // Nor is an expense offered to be entered, which takes an amount.
   await page.getByRole('link', { name: 'Expenses to Approve' }).first().click();
   await expect(page.getByText('Nothing waiting for your approval here')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^New/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(New|Import)/ })).toHaveCount(0);
 });
