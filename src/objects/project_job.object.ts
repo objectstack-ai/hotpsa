@@ -11,7 +11,10 @@ import { SeePrice } from '../security/capabilities.js';
  *
  * An hour takes the price when it is booked (`time_entry_costing.hook.ts`), so another price here leaves the hours so far as they are. *Billable*
  * is another matter: it holds for all hours on the job, also those booked before. So nothing of it is written on the hours: the job sums them, and
- * counts the sum or not.
+ * counts the sum or not. The billing type of the project has the same say when the amounts are read. On a job that is there it is changed with a button that says so and asks first (`change_billable.action.ts`), and not in
+ * the form.
+ *
+ * Every hour is in one of three sums, by the state of its timesheet: approved, submitted, or not submitted (draft, rejected and sent back).
  */
 export const ProjectJob = ObjectSchema.create({
   name: 'psa_project_job',
@@ -76,7 +79,8 @@ export const ProjectJob = ObjectSchema.create({
       label: 'Billable',
       group: 'basic',
       defaultValue: true,
-      description: 'Whether the customer pays for the hours on this job. Changing it changes all hours on the job, also those of before.',
+      uiReadonlyWhen: P`has(record.id) && record.id != null`,
+      description: 'Whether the customer pays for the hours on this job. To change it later, choose Make Billable or Make Not Billable on the job: that holds for all hours so far too.',
     }),
 
     active: Field.boolean({
@@ -102,6 +106,39 @@ export const ProjectJob = ObjectSchema.create({
       description: 'The budget hours on the day on which the project was confirmed. A job that was added later has none.',
     }),
 
+    approved_hours: Field.summary({
+      label: 'Approved Hours',
+      group: 'work',
+      scale: 2,
+      readonly: true,
+      summaryOperations: { object: 'psa_time_entry', field: 'hours', function: 'sum', relationshipField: 'psa_project_job', filter: { timesheet_status: 'approved' } },
+      description: 'The hours on approved timesheets, billable or not.',
+    }),
+
+    submitted_hours: Field.summary({
+      label: 'Submitted Hours',
+      group: 'work',
+      scale: 2,
+      readonly: true,
+      summaryOperations: { object: 'psa_time_entry', field: 'hours', function: 'sum', relationshipField: 'psa_project_job', filter: { timesheet_status: 'submitted' } },
+      description: 'The hours on timesheets that wait for approval, billable or not.',
+    }),
+
+    not_submitted_hours: Field.summary({
+      label: 'Not Submitted',
+      group: 'work',
+      scale: 2,
+      readonly: true,
+      summaryOperations: {
+        object: 'psa_time_entry',
+        field: 'hours',
+        function: 'sum',
+        relationshipField: 'psa_project_job',
+        filter: { timesheet_status: { $in: ['draft', 'rejected'] } },
+      },
+      description: 'The hours on timesheets that are a draft, or were rejected or sent back. They count nowhere until they are submitted.',
+    }),
+
     approved_at_price: Field.summary({
       label: 'Approved at Bill Rates',
       group: 'work',
@@ -119,13 +156,50 @@ export const ProjectJob = ObjectSchema.create({
       description: 'The approved hours at their prices, whether the job is billable or not.',
     }),
 
-    approved_amount: Field.currency({
-      label: 'Approved Amount',
+    // Stored, because the project sums it.
+    approved_when_billable: Field.currency({
+      label: 'Approved on a Billable Job',
       group: 'work',
       requiredPermissions: [SeePrice.name],
       readonly: true,
+      hidden: true,
       expression: F`record.is_billable == true ? coalesce(record.approved_at_price, 0) : 0`,
-      description: 'The approved hours at their prices, without those marked Not Billable. Nothing while the job is not billable.',
+      description: 'The approved hours at their prices, whatever the billing type of the project. Nothing while the job is not billable.',
+    }),
+
+    approved_amount: Field.formula({
+      label: 'Approved Amount',
+      group: 'work',
+      returnType: 'currency',
+      requiredPermissions: [SeePrice.name],
+      expression: F`record.psa_project.billing_type != null && record.psa_project.billing_type != "non_billable" ? coalesce(record.approved_when_billable, 0) : 0`,
+      description: 'The approved hours at their prices, without those marked Not Billable. Nothing while the job or the project is not billable.',
+    }),
+
+    submitted_at_price: Field.summary({
+      label: 'Submitted at Bill Rates',
+      group: 'work',
+      requiredPermissions: [SeePrice.name],
+      scale: 2,
+      readonly: true,
+      hidden: true,
+      summaryOperations: {
+        object: 'psa_time_entry',
+        field: 'bill_amount',
+        function: 'sum',
+        relationshipField: 'psa_project_job',
+        filter: { timesheet_status: 'submitted', not_billable: false },
+      },
+      description: 'The submitted hours at their prices, whether the job is billable or not.',
+    }),
+
+    submitted_amount: Field.formula({
+      label: 'Submitted Amount',
+      group: 'work',
+      returnType: 'currency',
+      requiredPermissions: [SeePrice.name],
+      expression: F`record.is_billable == true && record.psa_project.billing_type != null && record.psa_project.billing_type != "non_billable" ? coalesce(record.submitted_at_price, 0) : 0`,
+      description: 'The submitted hours at their prices, without those marked Not Billable. Nothing while the job or the project is not billable.',
     }),
   },
 
