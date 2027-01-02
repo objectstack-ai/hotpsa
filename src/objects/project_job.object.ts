@@ -93,7 +93,7 @@ export const ProjectJob = ObjectSchema.create({
     }),
 
     original_budget_hours: Field.number({
-      label: 'Budget Hours Agreed at the Start',
+      label: 'Original Hours',
       group: 'budget',
       scale: 2,
       readonly: true,

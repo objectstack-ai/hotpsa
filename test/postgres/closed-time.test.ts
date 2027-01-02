@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp, type User } from '../kit/app';
 import { CloseTimeAction } from '../../src/actions/close_time.action';
-import { people, staffedProject, type Person } from '../kit/people';
+import { inPeople, people, staffedProject, type Person } from '../kit/people';
 
 /** Closing time through a day, and sending an approved timesheet back: rules 7 and 9 of docs/phases/02/design.md. */
 let app: RunningApp;
@@ -324,8 +324,8 @@ describe('an approved timesheet is sent back', () => {
   test('not by a former manager, a teammate, a project accountant or an administrator', async () => {
     const { project, id } = await week('Former manager', team[2]);
     await approved(team[2], id);
-    const [{ rate_card }] = await app.database.query<{ rate_card: string }>(`select rate_card from psa_project_member where psa_project = '${project.id}' limit 1`);
-    await lead.user.create('psa_project_member', { psa_project: project.id, person: next.id, responsibility: 'project_manager', rate_card });
+    await inPeople(app, next);
+    await lead.user.create('psa_project_member', { psa_project: project.id, person: next.id, responsibility: 'project_manager', psa_project_job: project.job });
     const [{ id: staffing }] = await app.database.query<{ id: string }>(`select id from psa_project_member where psa_project = '${project.id}' and person = '${manager.id}'`);
     expectOk(await lead.user.call('DELETE', `/data/psa_project_member/${staffing}`), 'the manager leaves');
     expect(await app.database.query(`select project_manager from psa_project where id = '${project.id}'`)).toEqual([{ project_manager: next.id }]);

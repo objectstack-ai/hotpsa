@@ -101,15 +101,18 @@ test('a project is handed over and billed otherwise in one save while its people
 test('a job is deleted while somebody is put on it: they are on a job that is there, or on none', async () => {
   const { id } = await staffedProject(app, manager, [], 'Deleted at once');
   await putOnJob(app, manager, id, team[0], await addJob(app, manager, id, 'So that they are known', { rate_card: card }));
-  for (let round = 0; round < 10; round++) {
-    const job = await addJob(app, manager, id, `Short ${round}`, { rate_card: card });
-    const person = team[0].id;
-    const answers = await Promise.all([
-      manager.user.call('POST', '/data/psa_project_member', { psa_project: id, person, responsibility: 'consultant', psa_project_job: job }),
-      manager.user.call('DELETE', `/data/psa_project_job/${job}`),
-    ]);
-    expect(answers.filter((answer) => answer.ok), refusals(answers).join()).toHaveLength(1);
-    expect(answers.filter((answer) => answer.status >= 500)).toEqual([]);
+  for (let round = 0; round < 4; round++) {
+    // Many pairs: with one alone the two seldom meet.
+    const jobs: string[] = [];
+    for (let at = 0; at < 10; at++) jobs.push(await addJob(app, manager, id, `Short ${round} ${at}`, { rate_card: card }));
+    const pairs = await Promise.all(jobs.map((job) => Promise.all([
+      manager.user.call('POST', '/data/psa_project_member', { psa_project: id, person: team[0].id, responsibility: 'consultant', psa_project_job: job }),
+      new Promise((done) => setTimeout(done, 15 * round)).then(() => manager.user.call('DELETE', `/data/psa_project_job/${job}`)),
+    ])));
+    for (const answers of pairs) {
+      expect(answers.filter((answer) => answer.ok), refusals(answers).join()).toHaveLength(1);
+      expect(answers.filter((answer) => answer.status >= 500)).toEqual([]);
+    }
   }
   expect(await app.database.query(`select id from psa_project_member m where psa_project_job is not null and not exists (select 1 from psa_project_job j where j.id = m.psa_project_job)`)).toEqual([]);
   expect(await app.database.query(`select id from psa_project_job j where not exists (select 1 from psa_job_cost c where c.psa_project_job = j.id)`)).toEqual([]);

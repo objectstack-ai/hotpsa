@@ -151,7 +151,7 @@ export const Project = ObjectSchema.create({
     }),
 
     original_contract_value: Field.currency({
-      label: 'Contract Value Agreed at the Start',
+      label: 'Original Value',
       group: 'financials',
       requiredPermissions: [SeePrice.name],
       readonly: true,
@@ -168,7 +168,7 @@ export const Project = ObjectSchema.create({
     }),
 
     original_billing_cap: Field.currency({
-      label: 'Billing Cap Agreed at the Start',
+      label: 'Original Cap',
       group: 'financials',
       requiredPermissions: [SeePrice.name],
       readonly: true,
