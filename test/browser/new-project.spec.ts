@@ -70,6 +70,13 @@ for (const [screen, use, phone] of [['a computer', {}, false], ['a phone', iPhon
       await expect(page.getByRole('heading', { name: project })).toBeVisible();
       const openNewIn = async (list: RegExp, what: string) => {
         const tab = page.getByRole('tab', { name: list });
+        // On a phone the tabs that find no room stand under More.
+        const more = page.getByRole('button', { name: /more tabs?$/ });
+        await expect(tab.or(more).first()).toBeVisible();
+        if (!(await tab.isVisible())) {
+          await more.click();
+          await page.getByRole('menuitem', { name: list }).click();
+        }
         if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click(); // the one that is open would show its menu
         await page.getByRole('tabpanel', { name: list }).getByRole('button', { name: 'New', exact: true }).click();
         return page.getByRole('dialog', { name: `Create ${what}` });
