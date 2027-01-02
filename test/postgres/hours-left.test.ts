@@ -9,6 +9,7 @@ import { addJob, inPeople, people, putOnJob, rateCard, staffedProject, type Pers
 /**
  * The hours left of a job, what they cost and bring, and what the estimate says (rules 13 to 17 of docs/phases/02/design.md). An hour costs 80 and is
  * billed at 150, as in docs/phases/02/examples.md, where the numbers of the examples come from. The others are worked out by hand.
+ * What happens when people do it at the same moment, example 22 too, is in jobs-at-once.test.ts.
  */
 type Row = Record<string, any>;
 let app: RunningApp;
@@ -22,7 +23,7 @@ beforeAll(async () => {
   [manager, colleague] = await people(app, 2, 'psa_project_manager');
   [lead] = await people(app, 1, 'psa_delivery_lead');
   [finance] = await people(app, 1, 'psa_finance');
-  team = await people(app, 30, 'psa_team_member');
+  team = await people(app, 4, 'psa_team_member');
   await inPeople(app, manager, { sees_cost: true });
 });
 afterAll(() => app?.stop());
@@ -133,19 +134,6 @@ describe('the examples', () => {
     // Together 18,000.00 so far and 24,000.00 left: 42,000.00 when it is done.
     expect([await costOf(manager, architect), await costOf(manager, consultant)]).toEqual([[12000, 0, 12000, false], [6000, 0, 12000, false]]);
   });
-
-  test('22: 30 people save and submit 3 hours each at the same moment, and 10 of 100 are left', async () => {
-    const { id, job } = await projectWith('Example 22', team);
-    expectOk(await estimate(manager, job, 100), 'estimate');
-    const day = nextWeek();
-    await Promise.all(team.map(async (person) => {
-      const entry = record(await person.user.call('POST', '/data/psa_time_entry', { psa_project: id, entry_date: day, hours: 3 }), 'book');
-      expectOk(await patch(person, 'psa_timesheet', entry.psa_timesheet, { status: 'submitted' }), 'submit');
-    }));
-    expect(await leftOf(job)).toEqual([10, null]);
-    // 90 × 80 wait for approval. None is approved yet, so the 10 left count at the usual cost.
-    expect(await costOf(manager, job)).toEqual([0, 7200, 800, true]);
-  });
 });
 
 describe('an estimate', () => {
@@ -183,24 +171,13 @@ describe('an estimate', () => {
   });
 
   test('takes the hours that are done at that moment, also when somebody books while the dialog is open', async () => {
-    const [ana, ...others] = team.slice(0, 8);
-    const { id, job } = await projectWith('While it is open', [ana, ...others]);
+    const [ana] = team;
+    const { id, job } = await projectWith('While it is open', [ana]);
     await submitted(ana, id, job, 10);
     await read(manager, job); // the dialog opens
     await submitted(ana, id, job, 6);
     expectOk(await estimate(manager, job, 40), 'estimate');
     expect(await read(manager, job)).toMatchObject({ expected_hours: 56, estimated_done_hours: 16, hours_left: 40, estimate_mark: null });
-    // And in the very same moment: whichever comes first, none of the hours is lost or counted twice.
-    const day = nextWeek();
-    const sheets = await Promise.all(others.map(async (person) => record(await person.user.call('POST', '/data/psa_time_entry', { psa_project: id, entry_date: day, hours: 2 }), 'book').psa_timesheet));
-    (await Promise.all([
-      ...others.map((person, i) => patch(person, 'psa_timesheet', sheets[i], { status: 'submitted' })),
-      estimate(manager, job, 100),
-    ])).forEach((answer) => expectOk(answer, 'submit and estimate'));
-    const now = await read(manager, job);
-    expect(Number(now.submitted_hours)).toBe(30);
-    expect(Number(now.expected_hours)).toBe(Number(now.estimated_done_hours) + 100);
-    expect(Number(now.hours_left)).toBe(Number(now.expected_hours) - 30);
   });
 
   test('is entered by the manager of the project and a project director, and by nobody else', async () => {
@@ -276,7 +253,7 @@ describe('a job with neither budget hours nor an estimate', () => {
   });
 
   test('follows the project as it is now when it is restored', async () => {
-    const { id, job } = await projectWith('Restored', [colleague], { budget_hours: 20 });
+    const { id, job } = await projectWith('Restored', [], { budget_hours: 20 });
     let restore = await deleted('psa_project_job', job);
     expectOk(await patch(manager, 'psa_project', id, { project_manager: colleague.id }), 'hand over');
     await restore();
@@ -345,14 +322,17 @@ test('hours that are restored count with their cost on their job, also when that
   const [ana] = team;
   const { id, job } = await projectWith('Brought back', [], { budget_hours: 10 });
   const row = await putOnJob(app, manager, id, ana, job);
-  const entry = record(await ana.user.call('POST', '/data/psa_time_entry', { psa_project: id, psa_project_job: job, entry_date: nextWeek(), hours: 8 }), 'book');
+  // An administrator restores, and may do so on a timesheet that they created.
+  const monday = nextWeek();
+  const sheet = record(await app.owner.call('POST', '/data/psa_timesheet', { psa_project: id, owner_id: ana.id, period_start: monday, period_end: after(monday, 6) }), 'create').id;
+  const entry = record(await app.owner.call('POST', '/data/psa_time_entry', { psa_timesheet: sheet, psa_project: id, psa_project_job: job, entry_date: monday, hours: 8 }), 'add');
   const entryBack = await deleted('psa_time_entry', entry.id);
   await deleted('psa_project_member', row);
   const jobBack = await deleted('psa_project_job', job);
   await jobBack();
   await putOnJob(app, manager, id, ana, job);
   await entryBack();
-  expectOk(await patch(ana, 'psa_timesheet', entry.psa_timesheet, { status: 'submitted' }), 'submit');
+  expectOk(await patch(ana, 'psa_timesheet', sheet, { status: 'submitted' }), 'submit');
   expect([await leftOf(job), await costOf(finance, job)]).toEqual([[2, 'not_estimated'], [0, 640, 160, true]]);
 });
 

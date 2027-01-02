@@ -1,6 +1,6 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp } from '../kit/app';
 import { addJob, people, putOnJob, rateCard, staffedProject, type Person } from '../kit/people';
 
@@ -145,4 +145,39 @@ test('two jobs of the same name are added at once: there is one', async () => {
   const answers = await Promise.all(Array.from({ length: 8 }, () => manager.user.call('POST', '/data/psa_project_job', { psa_project: id, rate_card: card, name: 'Twice' })));
   expect(answers.map((answer) => answer.status).sort()).toEqual([201, ...Array(7).fill(409)]);
   expect(await app.database.query(`select count(*)::int as n from psa_project_job where psa_project = '${id}' and name = 'Twice'`)).toEqual([{ n: 1 }]);
+});
+
+describe('hours left', () => {
+  /** A project with one job, where an hour costs 80 and is billed at 150, and where the manager estimated 100 hours. */
+  const estimated = async (name: string, on: Person[]) => {
+    const { id } = await staffedProject(app, manager, [], name);
+    const job = await addJob(app, manager, id, `${name} work`, { rate_card: (await rateCard(app, `${name} card`, { cost_rate: 80, bill_rate: 150 })).id });
+    for (const person of on) await putOnJob(app, manager, id, person, job);
+    expectOk(await estimate(job, 100), 'estimate');
+    return { id, job };
+  };
+  const estimate = (job: string, hours: number) => manager.user.action('psa_project_job', 'estimate_hours_left', { hours_left: hours }, job);
+  const submit = async (person: Person, entry: Answer) => patch(person, 'psa_timesheet', (await rowOf('psa_time_entry', (entry.data.record ?? entry.data).id)).psa_timesheet, { status: 'submitted' });
+
+  test('example 22: 30 people save and submit 3 hours each at the same moment, and 10 of 100 are left', async () => {
+    const all = [...team, ...await people(app, 24, 'psa_team_member')];
+    const { id, job } = await estimated('Example 22', all);
+    await Promise.all(all.map(async (person) => expectOk(await submit(person, expectOk(await book(person, id, '2026-01-05', { hours: 3 }), 'book')), 'submit')));
+    const { hours_left, estimate_mark } = await rowOf('psa_project_job', job);
+    expect([Number(hours_left), estimate_mark]).toEqual([10, null]);
+    // 90 × 80 wait for approval. None is approved yet, so the 10 left count at the usual cost.
+    const [cost] = await app.database.query<Row>(`select * from psa_job_cost where psa_project_job = '${job}'`);
+    expect([cost.approved_cost, cost.submitted_cost, cost.cost_left].map(Number)).toEqual([0, 7200, 800]);
+    expect(cost.cost_left_estimated).toBe(true);
+  });
+
+  test('are estimated while people submit: none of their hours is lost or counted twice', async () => {
+    const { id, job } = await estimated('Estimated at once', team);
+    const entries = await Promise.all(team.map((person) => book(person, id, '2026-01-12', { hours: 2 })));
+    expect(refusals([...entries, ...await Promise.all([...team.map((person, i) => submit(person, entries[i])), estimate(job, 50)])])).toEqual([]);
+    const now = await rowOf('psa_project_job', job);
+    expect(Number(now.submitted_hours)).toBe(12);
+    expect(Number(now.expected_hours)).toBe(Number(now.estimated_done_hours) + 50);
+    expect(Number(now.hours_left)).toBe(Number(now.expected_hours) - 12);
+  });
 });
