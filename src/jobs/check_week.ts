@@ -15,6 +15,9 @@ interface Context {
  * `asked`: the Monday for which an administrator starts it by hand. Without one it is the job that looks at the clock: it does its
  * work on Monday from 9 o'clock in the company's time zone, and nothing at any other time.
  *
+ * A week in which every day is closed is not asked for, because nobody can enter its hours any more: the job passes it over, and the
+ * action is refused. Which days of a week are still open, `timesheet_reminder.flow.ts` says.
+ *
  * The job and the action carry the text of this function, so it uses nothing from outside itself.
  */
 async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number; left: number }> {
@@ -27,6 +30,11 @@ async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number; 
   const monday = asked || `${part('year')}-${part('month')}-${part('day')}`;
   if (new Date(`${monday}T00:00:00Z`).getUTCDay() !== 1) return { asked: 0, left: 0 };
   const week = new Date(Date.parse(`${monday}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+  const sunday = new Date(Date.parse(`${monday}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const closedThrough = async (api: HookApi, lockRows: boolean): Promise<string> => {
+    const [settings] = await api.object('psa_settings').find({ fields: ['id', 'closed_through'], top: 1, lockRows });
+    return String(settings?.closed_through ?? '').slice(0, 10);
+  };
   const started = Date.now();
   if (!asked) {
     const since9 = (Number(part('hour')) - 9) * 60 + Number(part('minute'));
@@ -47,6 +55,14 @@ async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number; 
     if (done) return { asked: 0, left: 0 };
   }
 
+  let closed = await closedThrough(ctx.api, false);
+  const over = (): { asked: number; left: number } => {
+    if (asked) throw Object.assign(new Error(), { code: 'RECORD_LOCKED', params: { closed } });
+    return { asked: count, left: 0 };
+  };
+  let count = 0;
+  if (closed >= sunday) return over();
+
   const projects = await ctx.api.object('psa_project').find({ where: { status: 'active' }, fields: ['id'] });
   const staffed = projects.length === 0 ? [] : await ctx.api.object('psa_project_member').find({
     where: { psa_project: { $in: projects.map((one) => String(one.id)) } }, fields: ['id', 'person'],
@@ -55,7 +71,6 @@ async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number; 
   const known = (await ctx.api.object('psa_person_week').find({ where: { week_start: week, checked_at: { $ne: null } }, fields: ['id', 'person'] })).map((one) => ref(one.person));
   const people = unique(staffed.map((one) => ref(one.person))).filter((id) => !gone.includes(id) && !known.includes(id));
 
-  let count = 0;
   const failed: string[] = [];
   // One person at a time, so that nobody who books in this moment waits for all the others.
   let left = people.length;
@@ -65,6 +80,9 @@ async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number; 
     left -= 1;
     try {
       await ctx.api.transaction(async (tx) => {
+        // The settings before the person, as a booking takes them: time is closed before this person is asked, or after.
+        closed = await closedThrough(tx, true);
+        if (closed >= sunday) return;
         await tx.object('sys_user').find({ where: { id: person }, fields: ['id'], lockRows: true });
         const [row] = await tx.object('psa_person_week').find({ where: { person, week_start: week }, fields: ['id', 'checked_at'] });
         if (row?.checked_at) return; // another server was faster
@@ -77,6 +95,7 @@ async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number; 
       failed.push(person);
       ctx.log.error('The week of a person could not be checked', { person, week, reason: String((error as Error)?.message ?? error) });
     }
+    if (closed >= sunday) return over();
   }
   if (failed.length > 0) throw new Error(`The week from ${week} could not be checked for ${failed.length} of ${people.length} people. Those who are left are tried again by the next run.`);
   return { asked: count, left };
