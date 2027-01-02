@@ -73,7 +73,7 @@ describe('half a cent goes up', () => {
     ['a day at 301.40', { unit: 'day', cost_rate: 301.4, bill_rate: 301.4 }, 1, 37.68, 37.68],
   ])('%s', async (name, rates, hours, rate, amount) => {
     const project = await dearer(`Half a cent, ${name}`, team.slice(0, 1), rates);
-    const { id } = record(await book(team[0], project.id, '2026-03-04', hours), 'book');
+    const { id } = record(await book(team[0], project.id, '2026-02-04', hours), 'book');
     const seen = record(await finance.user.call('GET', `/data/psa_time_entry/${id}`), 'read');
     expect([seen.cost_rate, seen.cost_amount, seen.bill_rate, seen.bill_amount].map(Number)).toEqual([rate, amount, rate, amount]);
     // The same when the hours come later.
@@ -86,7 +86,7 @@ describe('half a cent goes up', () => {
 
 test('a day of eight hours costs eight times its rate', async () => {
   const project = await dearer('A whole day', team.slice(0, 1), { unit: 'day', cost_rate: 301.4, bill_rate: 301.4 });
-  const { id } = record(await book(team[0], project.id, '2026-03-04', 8), 'book');
+  const { id } = record(await book(team[0], project.id, '2026-02-11', 8), 'book');
   // 37.68 × 8, in the first save as after every later one.
   expect(await entriesOf(`id = '${id}'`)).toMatchObject([{ cost_rate: 37.68, cost_amount: 301.44, bill_rate: 37.68, bill_amount: 301.44 }]);
 });

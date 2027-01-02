@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp } from '../kit/app';
+import { daysOfEachTest } from '../kit/days';
 import { people, staffedProject, type Person } from '../kit/people';
 
 let app: RunningApp;
+const dated = daysOfEachTest();
 let before: Person; // manages a project first
 let after: Person; // manages it next
 let lead: Person; // the only delivery lead until the tests that need another one
@@ -26,7 +28,7 @@ const asked = async (id: string) => {
   );
   return rows.map((row) => ({ id: row.id, status: row.status, people: (row.pending_approvers ?? '').split(',').filter(Boolean).sort() }));
 };
-const book = (person: Person, project: string, day = '2026-03-04') =>
+const book = (person: Person, project: string, day = dated('2026-03-04')) =>
   person.user.call('POST', '/data/psa_time_entry', { psa_project: project, entry_date: day, hours: 8 });
 /** Books a day and answers the id of the timesheet it stands on. */
 const week = async (person: Person, project: string) => {
@@ -115,7 +117,7 @@ test('after a change of manager the previous one can hand the request on to the 
 
 test('a week that is submitted in the call that makes it goes to the project manager', async () => {
   const project = await staffedProject(app, before, team, 'Made submitted');
-  const made = { psa_project: project.id, period_start: '2026-03-02', period_end: '2026-03-08', status: 'submitted' };
+  const made = { psa_project: project.id, period_start: dated('2026-03-02'), period_end: dated('2026-03-08'), status: 'submitted' };
   const { id } = await team[0].user.create('psa_timesheet', made);
   expect(await sheet(id)).toMatchObject({ status: 'submitted', approver: before.id, entered_by: team[0].id });
   expect((await asked(id)).map((request) => request.people)).toEqual([[before.id]]);
@@ -124,7 +126,7 @@ test('a week that is submitted in the call that makes it goes to the project man
 test('a week that moves to another project as it is submitted goes to the manager of that one', async () => {
   const from = await staffedProject(app, before, team, 'Moved from');
   const to = await staffedProject(app, after, team, 'Moved to');
-  const { id } = await team[0].user.create('psa_timesheet', { psa_project: from.id, period_start: '2026-03-02', period_end: '2026-03-08' });
+  const { id } = await team[0].user.create('psa_timesheet', { psa_project: from.id, period_start: dated('2026-03-02'), period_end: dated('2026-03-08') });
   expectOk(await team[0].user.call('PATCH', `/data/psa_timesheet/${id}`, { psa_project: to.id, status: 'submitted' }), 'move and submit');
   expect((await sheet(id)).approver).toBe(after.id);
   const requests = await asked(id);
@@ -142,7 +144,7 @@ describe('nobody approves what is their own, or what they entered', () => {
 
     // The only delivery lead manages this project, and an administrator has entered the week for them.
     const project = await staffedProject(app, lead, [], 'Nobody left');
-    const entered = await app.owner.create('psa_timesheet', { psa_project: project.id, owner_id: lead.id, period_start: '2026-03-02', period_end: '2026-03-08' });
+    const entered = await app.owner.create('psa_timesheet', { psa_project: project.id, owner_id: lead.id, period_start: dated('2026-03-02'), period_end: dated('2026-03-08') });
     expectOk(await submit(lead.user, entered.id), 'submit');
     const [request] = await asked(entered.id);
     expect(request.people).toEqual([member.user_id]);
@@ -176,7 +178,7 @@ describe('nobody approves what is their own, or what they entered', () => {
     const [{ id }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${app.owner.email}'`);
     expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: id, position: 'psa_project_manager' }), 'assign');
     const project = await staffedProject(app, { user: app.owner, id }, team, 'Entered for them');
-    const entered = await app.owner.create('psa_timesheet', { psa_project: project.id, owner_id: team[0].id, period_start: '2026-03-02', period_end: '2026-03-08' });
+    const entered = await app.owner.create('psa_timesheet', { psa_project: project.id, owner_id: team[0].id, period_start: dated('2026-03-02'), period_end: dated('2026-03-08') });
     expect((await sheet(entered.id)).entered_by).toBe(id);
     expect(await week(team[0], project.id)).toBe(entered.id);
     expectOk(await submit(team[0].user, entered.id), 'submit');
@@ -191,7 +193,7 @@ describe('nobody approves what is their own, or what they entered', () => {
 
   test('nobody writes who entered a timesheet or who approves it', async () => {
     const project = await staffedProject(app, before, team, 'Read-only');
-    const values = { psa_project: project.id, period_start: '2026-03-02', period_end: '2026-03-08', entered_by: team[1].id, approver: team[1].id };
+    const values = { psa_project: project.id, period_start: dated('2026-03-02'), period_end: dated('2026-03-08'), entered_by: team[1].id, approver: team[1].id };
     const answer = await team[0].user.call('POST', '/data/psa_timesheet', values);
     if (answer.ok) expect((await sheetsOf(project.id))[0]).toMatchObject({ entered_by: team[0].id, approver: null });
     const id = answer.ok ? (await sheetsOf(project.id))[0].id : await week(team[0], project.id);
@@ -212,7 +214,7 @@ test('only the person submits their hours', async () => {
   const [{ id: admin }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${app.owner.email}'`);
   expect((await app.owner.call('PATCH', `/data/psa_timesheet/${id}`, { status: 'submitted', owner_id: admin })).status).toBe(403);
   // Nor in the call that makes the timesheet.
-  const made = { psa_project: project.id, owner_id: team[1].id, period_start: '2026-03-02', period_end: '2026-03-08', status: 'submitted' };
+  const made = { psa_project: project.id, owner_id: team[1].id, period_start: dated('2026-03-02'), period_end: dated('2026-03-08'), status: 'submitted' };
   expect((await before.user.call('POST', '/data/psa_timesheet', made)).status).toBe(403);
   const answer = await app.owner.call('POST', '/data/psa_timesheet', made);
   expect([answer.status, answer.message]).toEqual([403, 'A timesheet is submitted by the person whose hours it holds. Ask them to submit it.']);
@@ -272,9 +274,9 @@ describe('in the same moment', () => {
     const projects = [await staffedProject(app, before, team, 'One'), await staffedProject(app, before, team, 'Two')];
     const ids = await Promise.all(team.map((person) => Promise.all(projects.map((project) => week(person, project.id)))));
     const answers = await Promise.all(team.flatMap((person, i) => projects.flatMap((project, k) => [
-      book(person, project.id, '2026-03-05'),
+      book(person, project.id, dated('2026-03-05')),
       submit(person.user, ids[i][k]),
-      book(person, project.id, '2026-03-06'),
+      book(person, project.id, dated('2026-03-06')),
     ])));
     // A booking that comes after the submission is refused, because the week is submitted.
     expect(answers.filter((answer) => !answer.ok && answer.code !== 'RECORD_LOCKED').map((answer) => `${answer.status} ${answer.code} ${answer.message}`)).toEqual([]);
