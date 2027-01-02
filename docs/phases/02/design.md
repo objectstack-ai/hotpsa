@@ -81,7 +81,8 @@ Project Accountant is a new position. Cost is opened person by person: a project
 | Own hours and expenses | yes | yes | yes | yes |
 | Approve hours and expenses | no | of the projects they manage, never their own or what they changed or submitted for somebody else | all, with the same exceptions | no |
 | Put right and submit the open hours and expenses of somebody inactive (rule 8) | no | on the projects they manage | all | no |
-| Bill rates, contract value, earned, revenue when it is done, expenses of a project | no | of the projects they reach | all | all |
+| Bill rates, contract value, earned, revenue when it is done, total of the expenses of a project | no | of the projects they reach | all | all |
+| A single expense of somebody else | no | of the projects they manage | all | all |
 | Run Correct Rate | no | on the projects they manage | all | no |
 | `psa_rate_change`; written by Correct Rate alone | no | reads those of the projects they reach | reads all | reads all |
 | Estimate the hours left | no | of the projects they manage | all | reads |
@@ -175,7 +176,7 @@ Project Accountant is a new position. Cost is opened person by person: a project
 
 28. The project manager is told once when done reaches 80 %, and once when it reaches 100 %, of the budget hours. Done counts here only the hours of jobs that have budget hours; so does the share on a dashboard and on the page, which names the hours outside the budget beside it. When one booking passes both, only the second is sent.
 29. Once when the forecast margin falls below the target, and again only after it was back above it. It goes to the manager of that project and the project directors, and only to those who see its cost. It names the project and no number. An empty forecast margin is on neither side: nothing is sent, and for the next notice the side on which it stood before counts. Lists and dashboards do not go by that side: there the project says *Estimate missing* or *Cost incomplete*, and never *below target*.
-30. On Monday at 9, in the company's time zone, the people who are active, on a project under way, and have not submitted everything of last week are reminded. A list *Not Submitted* shows a project manager who it is.
+30. On Monday at 9, in the company's time zone, the people who are active, on a project under way, and have not submitted everything of last week are reminded. A list *Not Submitted* shows a project manager who it is. Where nothing runs by a schedule, an administrator starts this with *Ask for a Week*; until then the list says that the week was not asked for, and not that nobody is missing.
     For a week in which every day is closed only those are reminded who have hours that are draft, rejected or sent back: they can still submit them (rule 7), and until then the hours count nowhere. Who has no hours in it cannot enter any, and is not asked.
     Who did not work chooses *Nothing to book this week* in My Week; the manager of a project under way that they are on, or a project director, can do it for them. It holds for the whole week and all projects, says who set it, and can be set for the coming week. It can be set only
     while the week has no ordinary hours, and the person can take it away; ordinary hours booked after all take it away as well. A correction in that week does neither. Who is marked stands on no list, is not reminded and is not counted on a dashboard.
@@ -198,7 +199,8 @@ being added, so no button *same rows as last week* is needed. Below stands *Note
 - Above the list *Notes* stands: *What you did. The customer may read this on the list of billed hours.* There is one field for it, and not a second one for remarks that stay inside.
 - The entries stay the truth. A row is a copy of them for typing: saving it writes the entries through the same rules as any other way, and whatever else changes an entry writes the row again. Every night the rows are compared with the entries, put right,
   and a difference is logged.
-- The week is there before anybody opens it: this week and the next, every night and as soon as somebody in *People* is active and has a user. Without a job it has no rows, still opens, and says why it is empty. Who is put on a job gets a row for it at once in
+- The week is made when it is opened: *My Week* in the menu makes this week and the next where they are missing, works the rows of this week out again, and opens it. So it is there for somebody who was away for three weeks, and where nothing runs by a schedule.
+  Saving hours, the night, and somebody in *People* who becomes active and has a user make them ahead as well. Without a job a week has no rows, still opens, and says why it is empty. Who is put on a job gets a row for it at once in
   last week, this week and the next, but for a week in which every day is closed, so that hours can be added later. For an older week an entry from the list makes the row, as it does in any week without one. A week that exists is not one that was asked for: *Not Submitted* and the reminder
   stay as rule 30 says.
 - Only the person reads their rows. A manager sees hours as before, by timesheet.
@@ -247,6 +249,14 @@ person costs.
 ## What the host has to know
 
 Nothing for My Week: it runs no code in the browser and needs no setting. A page with code would need `OS_PAGE_REACT_ENABLED=true`, which the cloud does not set, because it would let every app of every customer run code there.
+
+**Where nothing runs by a schedule**, as on the free plan of the cloud, booking, approving and the numbers of this phase work all the same. What differs:
+
+- Nobody is reminded on Monday until an administrator chooses *Ask for a Week* (rule 30).
+- *Out of date* (rule 15) appears with the next booking on that job, and not on the 15th day by itself.
+- What the night puts right, if something was changed past the app, waits for *Run the Nightly Run Now*.
+
+A retainer earns by the day (rule 19). Before retainers can be chosen, what they earned has to be right without the night too.
 
 ## Not in this phase
 
