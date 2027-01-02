@@ -27,7 +27,7 @@ afterAll(() => app?.stop());
 
 const book = (day: string) => member.user.call('POST', '/data/psa_time_entry', { psa_project: project, entry_date: day, hours: 1 });
 const late = (day: string, sunday: string) => ({
-  status: 400, code: 'VALIDATION_FAILED', message: `${day} is after this week. Hours can be booked through Sunday, ${sunday}.`,
+  status: 400, code: 'DAY_AFTER_THIS_WEEK', message: `${day} is after this week. Hours can be booked through Sunday, ${sunday}.`,
 });
 const days = async () =>
   (await app.database.query<{ day: string }>(`select entry_date::date::text as day from psa_time_entry where owner_id = '${member.id}' order by 1`)).map(({ day }) => day);

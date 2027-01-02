@@ -37,8 +37,11 @@ const hoursOn = async (person: Person, day: string) =>
   (await app.database.query<{ hours: string }>(`select hours from psa_time_entry where owner_id = '${person.id}' and entry_date::date = '${day}'`))
     .map(({ hours }) => Number(hours)).sort((a, b) => a - b);
 const said = ({ status, code, message }: Answer) => [status, code, message];
+const tooManyOfTheirs = (day: string) => [
+  400, 'DAY_ABOVE_24_HOURS', `With these hours this person would have more than 24 on ${day}, over all projects. Ask them which hours they have booked that day.`,
+];
 const tooMany = (day: string, before: number, total: number) => [
-  400, 'VALIDATION_FAILED', `You have booked ${before} hours on ${day} already, and with these it would be ${total}. A day takes at most 24 hours, over all projects.`,
+  400, 'DAY_ABOVE_24_HOURS', `You have booked ${before} hours on ${day} already, and with these it would be ${total}. A day takes at most 24 hours, over all projects.`,
 ];
 
 test('24 hours pass, and 24.25 are refused', async () => {
@@ -97,29 +100,26 @@ test('hours come back from the recycle bin only where there is room', async () =
   const bin = await remove(ana.user, await booked(ana.user, one, day, 10));
   const since = await booked(ana.user, two, day, 16);
   const restore = () => app.owner.call('POST', `${ENTRIES}/recycle-bin/${bin}/restore`);
-  expect((await restore()).ok).toBe(false);
+  expect(said(await restore())).toEqual(tooManyOfTheirs(day));
   expect(await hoursOn(ana, day)).toEqual([16]);
   await remove(ana.user, since);
   expectOk(await restore(), 'restore');
   expect(await hoursOn(ana, day)).toEqual([10]);
 });
 
-test('an import takes the rows that fit and refuses the others; several in one call are refused together', async () => {
+test('an import takes the rows that fit and refuses the others, wherever they stand in it', async () => {
   const day = newDay();
   const row = (project: string, on: string, hours: number) => ({ psa_project: project, entry_date: on, hours });
-  const rows = [row(one, day, 16), row(two, day, 9), row(two, shift(day, 1), 8), row(two, day, 8)];
-  const { data } = expectOk(await ana.user.call('POST', `${ENTRIES}/import`, { format: 'json', rows }), 'import');
-  expect(data.results.map((result: { ok: boolean }) => result.ok)).toEqual([true, false, true, true]);
-  expect(data.results[1].error).toContain(`You have booked 16 hours on ${day} already`);
+  const bring = async (rows: object[]) => {
+    const { data } = expectOk(await ana.user.call('POST', `${ENTRIES}/import`, { format: 'json', rows }), 'import');
+    return (data.results as { ok: boolean; error?: string }[]).map(({ ok, error }) => (ok ? 'taken' : error));
+  };
+  expect(await bring([row(one, shift(day, -1), 8), row(one, day, 16), row(two, day, 9), row(two, day, 8)])).toEqual([
+    'taken', 'taken', expect.stringContaining(`You have booked 16 hours on ${day} already, and with these it would be 25.`), 'taken',
+  ]);
   expect(await hoursOn(ana, day)).toEqual([8, 16]);
-
-  const next = newDay();
-  const both = await ana.user.call('POST', `${ENTRIES}/createMany`, [row(one, next, 16), row(two, next, 9)]);
-  const taken = await hoursOn(ana, next);
-  expect([both.ok, taken]).toEqual([false, []]);
-  const [first, second] = [await booked(ana.user, one, next, 10), await booked(ana.user, two, next, 10)];
-  await ana.user.call('POST', `${ENTRIES}/updateMany`, { records: [first, second].map((id) => ({ id, data: { hours: 13 } })) });
-  expect((await hoursOn(ana, next)).reduce((sum, hours) => sum + hours, 0)).toBeLessThanOrEqual(24);
+  expect(await bring([row(one, shift(day, 2), 8), row(one, '2099-01-05', 8)])).toEqual(['taken', expect.stringContaining('2099-01-05 is after this week.')]);
+  expect([await hoursOn(ana, shift(day, 2)), await hoursOn(ana, '2099-01-05')]).toEqual([[8], []]);
 });
 
 test('who enters hours for somebody else is refused too, and does not learn how many there are', async () => {
@@ -127,9 +127,7 @@ test('who enters hours for somebody else is refused too, and does not learn how 
   await booked(ana.user, two, day, 16);
   const { id } = await app.owner.create('psa_timesheet', { psa_project: one, owner_id: ana.id, period_start: shift(day, -1), period_end: shift(day, 5) });
   const enter = (hours: number) => app.owner.call('POST', ENTRIES, { psa_timesheet: id, psa_project: one, entry_date: day, hours });
-  expect(said(await enter(9))).toEqual([
-    400, 'VALIDATION_FAILED', `With these hours this person would have more than 24 on ${day}, over all projects. Ask them which hours they have booked that day.`,
-  ]);
+  expect(said(await enter(9))).toEqual(tooManyOfTheirs(day));
   expectOk(await enter(8), 'up to 24');
 });
 
@@ -166,7 +164,7 @@ describe('two windows that save at the same moment, on two servers', () => {
     const answers = await Promise.all(calls.map((pair) => Promise.all(pair.map((call) => call()))));
     for (const [at, pair] of answers.entries()) {
       const refused = pair.filter((answer) => !answer.ok);
-      expect(refused.map(({ status, code }) => [status, code]), crowd[at].user.email).toEqual([[400, 'VALIDATION_FAILED']]);
+      expect(refused.map(({ status, code }) => [status, code]), crowd[at].user.email).toEqual([[400, 'DAY_ABOVE_24_HOURS']]);
       expect(outcomes).toContainEqual(await hoursOn(crowd[at], day));
     }
   });

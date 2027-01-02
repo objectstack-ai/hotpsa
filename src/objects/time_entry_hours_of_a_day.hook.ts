@@ -14,14 +14,18 @@ import { keepNewHoursOfADay, keepSameHoursOfADay } from '../logic/hours_of_a_day
 const PRIORITY = 205;
 
 const REFUSALS = {
-  VALIDATION_FAILED: {
+  DAY_ABOVE_24_HOURS: {
     message: 'You have booked {{booked}} hours on {{day}} already, and with these it would be {{total}}. A day takes at most 24 hours, over all projects.',
     status: 400,
-    params: ['day', 'booked', 'total', 'sunday'],
+    params: ['day', 'booked', 'total'],
     reasons: {
       of_somebody_else: { message: 'With these hours this person would have more than 24 on {{day}}, over all projects. Ask them which hours they have booked that day.' },
-      after_this_week: { message: '{{day}} is after this week. Hours can be booked through Sunday, {{sunday}}.' },
     },
+  },
+  DAY_AFTER_THIS_WEEK: {
+    message: '{{day}} is after this week. Hours can be booked through Sunday, {{sunday}}.',
+    status: 400,
+    params: ['day', 'sunday'],
   },
 };
 

@@ -38,7 +38,7 @@ async function keepHoursOfADay(
   const at = Date.parse(`${today}T00:00:00Z`);
   const sunday = new Date(at + ((7 - new Date(at).getUTCDay()) % 7) * DAY_MS).toISOString().slice(0, 10);
   const late = days.find((day) => day > sunday);
-  if (late) throw Object.assign(new Error(), { code: 'VALIDATION_FAILED', reason: 'after_this_week', params: { day: late, sunday } });
+  if (late) throw Object.assign(new Error(), { code: 'DAY_AFTER_THIS_WEEK', params: { day: late, sunday } });
 
   const people = unique(given.map((one) => text(one.owner_id)));
   if (people.length === 0) return;
@@ -57,9 +57,9 @@ async function keepHoursOfADay(
       const total = sum(ofDay);
       if (total <= MOST || !ofDay.some((one) => these.has(text(one.id)))) continue;
       // What somebody booked elsewhere is told to nobody but them.
-      if (person !== ctx.user?.id) throw Object.assign(new Error(), { code: 'VALIDATION_FAILED', reason: 'of_somebody_else', params: { day } });
+      if (person !== ctx.user?.id) throw Object.assign(new Error(), { code: 'DAY_ABOVE_24_HOURS', reason: 'of_somebody_else', params: { day } });
       const booked = sum(ofDay.filter((one) => !these.has(text(one.id))));
-      throw Object.assign(new Error(), { code: 'VALIDATION_FAILED', params: { day, booked: String(booked), total: String(total) } });
+      throw Object.assign(new Error(), { code: 'DAY_ABOVE_24_HOURS', params: { day, booked: String(booked), total: String(total) } });
     }
   }
 }
