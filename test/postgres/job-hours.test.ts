@@ -161,4 +161,12 @@ test('the buttons change Billable and the billing type, for whoever may edit the
   expect(await now()).toEqual([true, 'fixed_fee', 200]);
   expectOk(await manager.user.action('psa_project', 'change_billing_type', { billing_type: 'non_billable' }, project), 'non-billable');
   expect(await now()).toEqual([true, 'non_billable', 0]);
+  // Without a billing type neither amount counts, of hours that are approved and of hours that wait.
+  const approved = await book(one, project, dated('2026-03-10'), 3);
+  await submit(one, approved.sheet);
+  expectOk(await decide(approved.sheet, 'approve'), 'approve');
+  for (const [values, amounts] of [[{ billing_type: 'fixed_fee' }, [300, 200]], [{ kind: 'internal', billing_type: null }, [0, 0]]] as const) {
+    expectOk(await patch(manager, 'psa_project', project, values), JSON.stringify(values));
+    expect(await amountsOf(job), JSON.stringify(values)).toEqual(amounts);
+  }
 });

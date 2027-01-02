@@ -11,8 +11,8 @@ import { SeePrice } from '../security/capabilities.js';
  *
  * An hour takes the price when it is booked (`time_entry_costing.hook.ts`), so another price here leaves the hours so far as they are. *Billable*
  * is another matter: it holds for all hours on the job, also those booked before. So nothing of it is written on the hours: the job sums them, and
- * counts the sum or not. The billing type of the project has the same say when the amounts are read. On a job that is there it is changed with a button that says so and asks first (`change_billable.action.ts`), and not in
- * the form.
+ * counts the sum or not. The billing type of the project has the same say when the amounts are read. On a job that is there it is changed with a
+ * button that says so and asks first (`change_billable.action.ts`), and not in the form.
  *
  * Every hour is in one of three sums, by the state of its timesheet: approved, submitted, or not submitted (draft, rejected and sent back).
  */

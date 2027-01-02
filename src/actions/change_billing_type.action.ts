@@ -16,7 +16,7 @@ export const ChangeBillingTypeAction: Action = {
   locations: ['record_page'],
   component: 'action:menu',
   visible: P`current_user.can("psa_project", "edit")`,
-  description: 'This changes all hours on {{ record.name }} so far, approved ones and those on closed days too. On a non-billable project the customer pays for none of them. On any other they pay for the hours on billable jobs, but for those marked Not Billable. The hours keep their price.',
+  description: 'This changes all hours on {{ record.name }} so far, approved ones and those on closed days too. On a non-billable project none of them is billable. On any other the hours on billable jobs are, but for those marked Not Billable. The hours keep their price.',
   params: [{ field: 'billing_type', required: true, defaultFromRow: true, helpText: 'How the customer pays for the work from now on, and for the hours so far.' }],
   submitText: 'Change Billing Type',
   successMessage: 'The billing type of {{ record.name }} is changed.',

@@ -22,7 +22,7 @@ export const MakeNotBillableAction: Action = {
   icon: 'circle-slash',
   patch: { is_billable: false },
   visible: P`has(record.is_billable) && record.is_billable == true && current_user.can("psa_project_job", "edit")`,
-  confirmText: 'This changes all hours on {{ record.name }} so far, approved ones and those on closed days too: the customer no longer pays for any of them, and they no longer count in what the project earned. The hours keep their price.',
+  confirmText: 'This changes all hours on {{ record.name }} so far, approved ones and those on closed days too: none of them is billable any more, and they no longer count in Approved Amount and Submitted Amount of the job and in Billable Labor of the project. The hours keep their price.',
   successMessage: '{{ record.name }} is not billable.',
 };
 
@@ -33,6 +33,6 @@ export const MakeBillableAction: Action = {
   icon: 'badge-dollar-sign',
   patch: { is_billable: true },
   visible: P`has(record.is_billable) && record.is_billable == false && current_user.can("psa_project_job", "edit")`,
-  confirmText: 'This changes all hours on {{ record.name }} so far, approved ones and those on closed days too: the customer pays for them at the price that they were booked at, but for hours marked Not Billable.',
+  confirmText: 'This changes all hours on {{ record.name }} so far, approved ones and those on closed days too: they are billable at the price that they were booked at, but for those marked Not Billable, and as long as the project has a billing type that is billable.',
   successMessage: '{{ record.name }} is billable.',
 };

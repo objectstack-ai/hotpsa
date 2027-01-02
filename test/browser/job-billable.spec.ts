@@ -1,3 +1,5 @@
+// Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
+
 import { devices, expect, test, type Page } from '@playwright/test';
 import { expectOk, startApp, type RunningApp } from '../kit/app';
 import { people, staffedProject, type Person } from '../kit/people';
