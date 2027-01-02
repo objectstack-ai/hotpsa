@@ -103,7 +103,7 @@ describe('up to the closed day, hours stay as they are', () => {
     after = await booked(person, project.id, '2026-05-06');
     await closeThrough(closed);
   });
-  const all = () => app.database.query(`select id, entry_date::text, hours, notes, is_billable, psa_project, psa_timesheet, owner_id, updated_at::text from psa_time_entry where psa_project = '${project.id}' order by id`);
+  const all = () => app.database.query(`select id, entry_date::text, hours, notes, not_billable, psa_project, psa_timesheet, owner_id, updated_at::text from psa_time_entry where psa_project = '${project.id}' order by id`);
 
   test.each([
     ['are not added', () => book(person, project.id, '2026-05-05'), '2026-05-05'],
@@ -550,7 +550,7 @@ describe('at the same moment', () => {
   test('the project gets no other manager while who sends a timesheet back is looked at', async () => {
     await openAll();
     const project = await staffedProject(app, manager, [team[4]], 'Who sends it back');
-    await booked(team[4], project.id, '2026-09-01');
+    await booked(team[4], project.id, '2026-09-02');
     const id = await sheetOf(team[4], project.id);
     await approved(team[4], id);
     let back!: Promise<Answer>;

@@ -55,31 +55,52 @@ test('a project is confirmed while its amounts and the hours of its jobs are ent
   }
 });
 
-test('people book and change hours while the job and the project become billable and not: in the end every hour says what both say', async () => {
+/** Each hour carries the state of its timesheet, and the project counts the approved ones while it and the job are billable. */
+const expectInStep = async (project: string, billed: boolean, when: string) => {
+  expect(await app.database.query(`
+    select e.id from psa_time_entry e join psa_timesheet t on t.id = e.psa_timesheet where e.psa_project = '${project}' and e.timesheet_status is distinct from t.status`), when).toEqual([]);
+  const [{ approved }] = await app.database.query<Row>(`
+    select coalesce(sum(e.bill_amount), 0)::float as approved from psa_time_entry e join psa_timesheet t on t.id = e.psa_timesheet
+    where e.psa_project = '${project}' and t.status = 'approved' and not e.not_billable`);
+  expect(Number((await rowOf('psa_project', project)).billable_labor_amount ?? 0), when).toBe(billed ? approved : 0);
+  return approved as number;
+};
+const submitted = async (person: Person, entry: Answer) => {
+  const sheet = (await rowOf('psa_time_entry', (entry.data.record ?? entry.data).id)).psa_timesheet;
+  expectOk(await patch(person, 'psa_timesheet', sheet, { status: 'submitted' }), 'submit');
+  return (await app.database.query<Row>(`select id from sys_approval_request where status = 'pending' and record_id = '${sheet}'`))[0].id as string;
+};
+const approve = (request: string) => manager.user.call('POST', `/approvals/requests/${request}/approve`, { comment: 'ok' });
+
+test('people book, and their weeks are approved, while the job and the project become billable and not: in the end the amount is that of what both say', async () => {
   const project = await staffedProject(app, manager, team, 'Back and forth');
   for (let round = 0; round < 6; round++) {
     const weeks = mondays(`2026-${['01-05', '01-26', '02-16', '03-09', '03-30', '04-20'][round]}`, 3);
-    const first: string[] = [];
-    for (const person of team) first.push((({ data }) => (data.record ?? data).id)(expectOk(await book(person, project.id, weeks[0]), 'book')));
+    const first: Answer[] = [];
+    for (const [at, person] of team.entries()) first.push(expectOk(await book(person, project.id, weeks[0], at === 1 ? { not_billable: true } : {}), 'book'));
+    const requests: string[] = [];
+    for (const at of [0, 1, 2]) requests.push(await submitted(team[at], first[at]));
     const last = { billing_type: ['non_billable', 'time_and_materials'][round % 2], is_billable: round % 3 !== 0 };
     const answers = await Promise.all([
       ...team.flatMap((person, at) => [
         ...weeks.slice(1).map((day) => book(person, project.id, day)), // each starts a week
-        patch(person, 'psa_time_entry', first[at], { not_billable: at % 2 === 0 }),
+        ...(at < 3 ? [approve(requests[at])] : [patch(person, 'psa_time_entry', (first[at].data.record ?? first[at].data).id, { not_billable: at % 2 === 0 })]),
       ]),
       patch(lead, 'psa_project', project.id, { billing_type: last.billing_type }),
       patch(manager, 'psa_project_job', project.job, { is_billable: last.is_billable }),
     ]);
     expect(refusals(answers), `round ${round}`).toEqual([]);
-    const wrong = await app.database.query(`
-      select e.id, e.entry_date, e.is_billable, e.not_billable from psa_time_entry e
-      where e.psa_project = '${project.id}' and e.is_billable is distinct from (${last.billing_type !== 'non_billable' && last.is_billable} and not coalesce(e.not_billable, false))`);
-    expect(wrong, `round ${round}: ${JSON.stringify(last)}`).toEqual([]);
+    // Two billable hours at 100 are approved in each round.
+    expect(await expectInStep(project.id, last.billing_type !== 'non_billable' && last.is_billable, `round ${round}: ${JSON.stringify(last)}`)).toBe((round + 1) * 200);
   }
-  const totals = await app.database.query(`
-    select t.id from psa_timesheet t where t.psa_project = '${project.id}'
-      and coalesce(t.total_bill_amount, 0) <> (select coalesce(sum(bill_amount), 0) from psa_time_entry where psa_timesheet = t.id and is_billable)`);
-  expect(totals).toEqual([]);
+});
+
+test('many weeks of one job are approved at once: each of them counts, and once', async () => {
+  const project = await staffedProject(app, manager, team, 'Approved at once');
+  const requests: string[] = [];
+  for (const day of mondays('2026-05-04', 3)) for (const person of team) requests.push(await submitted(person, expectOk(await book(person, project.id, day), 'book')));
+  expect(refusals(await Promise.all(requests.map(approve)))).toEqual([]);
+  expect(await expectInStep(project.id, true, 'approved')).toBe(1800);
 });
 
 test('a project is handed over and billed otherwise in one save while its people book and are staffed anew: nobody is turned away', async () => {
@@ -94,7 +115,8 @@ test('a project is handed over and billed otherwise in one save while its people
       ...rows.map(({ id }) => patch(lead, 'psa_project_member', id, { allocation_percent: 50 })),
     ]);
     expect(refusals(answers), `round ${round}`).toEqual([]);
-    expect(await app.database.query(`select id from psa_time_entry where psa_project = '${project.id}' and is_billable`)).toEqual([]);
+    expect(await rowOf('psa_project', project.id)).toMatchObject({ project_manager: next.id, billing_type: 'non_billable' });
+    expect((await app.database.query(`select id from psa_time_entry where psa_project = '${project.id}'`)).length, `round ${round}`).toBe(18);
   }
 });
 

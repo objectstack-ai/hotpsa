@@ -51,9 +51,12 @@ const timesheetTurn: Hook = {
     const previous = (ctx.previous ?? {}) as Record<string, unknown>;
     if (!api) return;
     if (!ctx.user?.id || ctx.session?.isSystem) {
-      // The approval writes the status, and the totals follow a restore on their own. The platform holds the project for
-      // both, and the timesheet comes first here too.
-      await api.object('psa_timesheet').find({ where: { id: previous.id }, fields: ['id'], lockRows: true });
+      // The approval writes the status, and the totals follow a restore on their own. The timesheet comes first here too. With another status
+      // the amounts of the jobs follow, and the cost of the project before them: so the project is held before either.
+      const [sheet] = await api.object('psa_timesheet').find({ where: { id: previous.id }, fields: ['id', 'psa_project'], lockRows: true });
+      if (input.status !== undefined && input.status !== previous.status && refId(sheet?.psa_project)) {
+        await api.object('psa_project').find({ where: { id: refId(sheet.psa_project) }, fields: ['id'], lockRows: true });
+      }
       return;
     }
     const day = (value: unknown): unknown => (typeof value === 'string' ? value.slice(0, 10) : value ?? null);
@@ -64,11 +67,11 @@ const timesheetTurn: Hook = {
       if (!((ctx.session?.positions ?? []) as string[]).some((one) => ADMIN_IDENTITIES.includes(one))) throw Object.assign(new Error(), { code: 'FORBIDDEN' });
       if (another || ctx.event === 'beforeDelete') throw Object.assign(new Error(), { code: 'FORBIDDEN', reason: 'keeps_their_own' });
     }
-    // Holds the timesheet until this change is saved, and both projects when it moves. ⛔ In the order that `time_entry_turn.hook.ts` names.
+    // Holds the timesheet until this change is saved, and both projects when it moves, or the one when its status changes. ⛔ In the order that `time_entry_turn.hook.ts` names.
     const [held] = await api.object('psa_timesheet').find({ where: { id: previous.id }, fields: ['id', 'status', ...Object.keys(same)], lockRows: true });
     if (!held || held.status !== previous.status || Object.keys(same).some((key) => same[key](held[key]) !== same[key](previous[key]))) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
     const projectIds = [refId(held.psa_project), refId(input.psa_project)].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
-    if (projectIds.length > 1) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+    if (projectIds.length > 1 || (input.status !== undefined && input.status !== held.status)) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
     if (ctx.event === 'beforeDelete') return;
     if (input.status === 'approved' && held.status !== 'approved' && [refId(previous.owner_id), refId(previous.entered_by)].includes(ctx.user.id)
       && ((ctx.session?.positions ?? []) as string[]).some((one) => ['platform_admin', 'org_owner', 'org_admin'].includes(one))) {

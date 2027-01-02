@@ -71,13 +71,16 @@ const timeEntryTurn: Hook = {
       const before = found.find((sheet) => sheet.id === id);
       if (before && wanted.some((one) => covers(before, one) && !(held && covers(held, one)))) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
     }
-    // A new timesheet takes its project at once. Without one they are taken when the entries are in (`time_entry_projects_turn`), so that
+    // A new timesheet takes the cost record of its project at once, and the project comes before that. Without one they are taken when the entries are in (`time_entry_projects_turn`), so that
     // a long import keeps nobody else waiting until then.
-    if (starting.length > 0 && allProjects.size > 1) for (const id of [...allProjects].sort()) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+    if (starting.length > 0) for (const id of [...allProjects].sort()) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
   },
 };
 
-/** `time_entry_projects_turn`: the projects of entries that came together, before the totals reach them. */
+/**
+ * `time_entry_projects_turn`: the projects of entries that came together, before the totals reach them. Also when there is one: the totals reach its
+ * job before it, and whoever changes that job holds the project first.
+ */
 const timeEntryProjectsTurn: Hook = {
   name: 'time_entry_projects_turn',
   object: 'psa_time_entry',
@@ -85,11 +88,11 @@ const timeEntryProjectsTurn: Hook = {
   batch: true,
   priority: 40,
   runAs: 'system',
-  description: 'Let imports that book on several projects follow one another.',
+  description: 'Hold the projects of new hours before the totals of their jobs and their timesheets follow.',
   handler: async (ctx: BatchHookContext<'psa_time_entry', 'afterInsert'>) => {
     const api = ctx.api as unknown as HookApi | undefined;
     const projectIds = [...new Set(ctx.records.map(({ result }) => String(result.psa_project ?? '')))].filter((id) => id !== '').sort();
-    if (api && projectIds.length > 1) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+    if (api) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
   },
 };
 

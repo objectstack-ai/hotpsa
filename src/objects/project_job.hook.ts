@@ -57,6 +57,7 @@ const jobCostPlace: Hook = {
   refusals: { VALIDATION_FAILED: { message: 'The cost of a job stays with the project of the job.', status: 400 } },
   description: 'Keep the cost of a job under the project on which the job is.',
   handler: keepJobCostPlace,
+  capabilities: [],
 };
 
 export default [projectJobTerms, projectJobFollow, projectJobDeleted, jobCostPlace];

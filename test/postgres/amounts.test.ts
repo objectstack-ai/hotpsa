@@ -35,11 +35,11 @@ const book = (person: Person, project: string, day: string, hours: number) => po
 const patchEntry = (person: Person, id: string, values: object) => person.user.call('PATCH', `/data/psa_time_entry/${id}`, values);
 const patchSheet = (person: Person, id: string, values: object) => person.user.call('PATCH', `/data/psa_timesheet/${id}`, values);
 
-interface Entry { id: string; psa_project: string; psa_timesheet: string; hours: number; notes: string | null; is_billable: boolean; cost_rate: number; cost_amount: number; bill_rate: number; bill_amount: number }
+interface Entry { id: string; psa_project: string; psa_timesheet: string; hours: number; notes: string | null; not_billable: boolean; cost_rate: number; cost_amount: number; bill_rate: number; bill_amount: number }
 const numbers = <T extends object>(row: T): T =>
   Object.fromEntries(Object.entries(row).map(([key, value]) => [key, /hours|rate|amount|total|cost/.test(key) && value !== null ? Number(value) : value])) as T;
 const entriesOf = async (where: string) =>
-  (await app.database.query<Entry>(`select id, psa_project, psa_timesheet, hours, notes, is_billable, cost_rate, cost_amount, bill_rate, bill_amount from psa_time_entry where ${where} order by entry_date, id`)).map(numbers);
+  (await app.database.query<Entry>(`select id, psa_project, psa_timesheet, hours, notes, not_billable, cost_rate, cost_amount, bill_rate, bill_amount from psa_time_entry where ${where} order by entry_date, id`)).map(numbers);
 const sheetOf = async (id: string) =>
   numbers((await app.database.query<Record<string, unknown>>(`select psa_project, name, status, total_hours, total_cost, total_bill_amount from psa_timesheet where id = '${id}'`))[0]);
 
@@ -71,7 +71,7 @@ describe('half a cent goes up', () => {
     ['two and a half at 37.69', { cost_rate: 37.69, bill_rate: 37.69 }, 2.5, 37.69, 94.23],
   ])('%s', async (name, rates, hours, rate, amount) => {
     const project = await dearer(`Half a cent, ${name}`, team.slice(0, 1), rates);
-    const { id } = record(await book(team[0], project.id, '2026-03-04', hours), 'book');
+    const { id } = record(await book(team[0], project.id, '2026-02-04', hours), 'book');
     const seen = record(await finance.user.call('GET', `/data/psa_time_entry/${id}`), 'read');
     expect([seen.cost_rate, seen.cost_amount, seen.bill_rate, seen.bill_amount].map(Number)).toEqual([rate, amount, rate, amount]);
     // The same when the hours come later.
@@ -84,7 +84,7 @@ describe('half a cent goes up', () => {
 
 test('a day of eight hours costs eight times its rate', async () => {
   const project = await dearer('A whole day', team.slice(0, 1), { cost_rate: 37.68, bill_rate: 37.68 });
-  const { id } = record(await book(team[0], project.id, '2026-03-04', 8), 'book');
+  const { id } = record(await book(team[0], project.id, '2026-02-11', 8), 'book');
   // 37.68 × 8, in the first save as after every later one.
   expect(await entriesOf(`id = '${id}'`)).toMatchObject([{ cost_rate: 37.68, cost_amount: 301.44, bill_rate: 37.68, bill_amount: 301.44 }]);
 });
@@ -92,7 +92,7 @@ test('a day of eight hours costs eight times its rate', async () => {
 describe('two changes of one entry in the same moment', () => {
   const changes: [string, object, object, Partial<Entry>][] = [
     ['the hours, then the notes', { hours: 21 }, { notes: 'Later' }, { hours: 21, notes: 'Later' }],
-    ['the hours, then Not Billable', { hours: 21 }, { not_billable: true }, { hours: 21, is_billable: false }],
+    ['the hours, then Not Billable', { hours: 21 }, { not_billable: true }, { hours: 21, not_billable: true }],
     ['the hours, then the day', { hours: 21 }, { entry_date: '2026-03-05' }, { hours: 21 }],
     ['the hours, then a day in another week', { hours: 21 }, { entry_date: '2026-03-11' }, { hours: 21 }],
     ['the notes, then the hours', { notes: 'Before' }, { hours: 21 }, { hours: 21, notes: 'Before' }],
@@ -108,10 +108,10 @@ describe('two changes of one entry in the same moment', () => {
       expect(answers.map((answer) => answer.status), title).toEqual([200, 200]);
       const [entry] = await entriesOf(`id = '${id}'`);
       const sheet = await sheetOf(entry.psa_timesheet);
-      seen.push([title, entry.hours, entry.cost_amount, entry.bill_amount, entry.notes, entry.is_billable, sheet.total_hours, sheet.total_cost, sheet.total_bill_amount]);
+      seen.push([title, entry.hours, entry.cost_amount, entry.bill_amount, entry.notes, entry.not_billable, sheet.total_hours, sheet.total_cost, sheet.total_bill_amount]);
     }
     // An hour costs 50 and is billed at 100.
-    expect(seen).toEqual(changes.map(([title, , , { notes = null, is_billable = true }]) => [title, 21, 1050, 2100, notes, is_billable, 21, 1050, is_billable ? 2100 : 0]));
+    expect(seen).toEqual(changes.map(([title, , , { notes = null, not_billable = false }]) => [title, 21, 1050, 2100, notes, not_billable, 21, 1050, not_billable ? 0 : 2100]));
   });
 
   test('also when nobody orders them', async () => {
@@ -216,7 +216,7 @@ describe('a timesheet that moves to another project', () => {
   test('is refused when its new period leaves hours out', async () => {
     const { psa_timesheet: sheet } = record(await book(team[0], near.id, '2026-05-06', 8), 'book');
     const answer = await patchSheet(team[0], sheet, { psa_project: far.id, period_end: '2026-05-05' });
-    expect([answer.status, answer.code, answer.message]).toEqual([400, 'VALIDATION_FAILED', 'The date 2026-05-06 is outside this timesheet\'s period (2026-05-04 – 2026-05-05).']);
+    expect([answer.status, answer.code, answer.message]).toEqual([400, 'VALIDATION_FAILED', 'This timesheet has hours on 2026-05-06, which is outside the new period (2026-05-04 – 2026-05-05). Move or delete those hours first, or choose a period that includes them.']);
     expect(await entriesOf(`psa_timesheet = '${sheet}'`)).toMatchObject([{ psa_project: near.id, cost_amount: 400 }]);
   });
 

@@ -85,6 +85,9 @@ export async function clearJob(ctx: Context): Promise<void> {
   const previous = (ctx.previous ?? {}) as Doc;
   const id = refId(previous.id);
   if (!api || !id) return;
+  // The amount of the project follows, and everybody holds the project before its jobs.
+  const project = refId(previous.psa_project);
+  if (project) await api.object('psa_project').find({ where: { id: project }, fields: ['id'], lockRows: true });
   const cost = await api.object('psa_job_cost').findOne({ where: { psa_project_job: id }, fields: ['id'] });
   if (cost) await api.object('psa_job_cost').delete({ where: { id: cost.id } });
 }

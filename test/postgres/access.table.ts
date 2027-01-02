@@ -102,7 +102,8 @@ export interface ObjectAccess {
   change: Record<string, unknown>;
 }
 
-const MONDAYS = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2027, 0, 4 + 7 * week)).toISOString().slice(0, 10));
+/** Weeks for hours: nobody books them after the current one. */
+const MONDAYS = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2024, 0, 1 + 7 * week)).toISOString().slice(0, 10));
 /** Weeks that are over, for what can only be said of those. */
 const PAST_MONDAYS = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2025, 0, 6 + 7 * week)).toISOString().slice(0, 10));
 const sunday = (monday: string) => new Date(Date.parse(monday) + 6 * 86_400_000).toISOString().slice(0, 10);
@@ -161,7 +162,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
         'actual_start', 'actual_end', 'time_entry_locked', 'project_manager', 'team_members',
         'confirmed_on',
       ],
-      price: ['planned_revenue', 'original_contract_value', 'billing_cap', 'original_billing_cap', 'billable_labor_amount'],
+      price: ['planned_revenue', 'original_contract_value', 'billing_cap', 'original_billing_cap', 'jobs_approved_amount', 'billable_labor_amount'],
     },
     rights: {
       member: { read: 'project' },
@@ -216,7 +217,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
   },
 
   psa_project_job: {
-    fields: { everyone: ['psa_project', 'rate_card', 'name', 'is_billable', 'active', 'budget_hours', 'original_budget_hours'], price: ['bill_rate'] },
+    fields: { everyone: ['psa_project', 'rate_card', 'name', 'is_billable', 'active', 'budget_hours', 'original_budget_hours'], price: ['bill_rate', 'approved_at_price', 'approved_amount'] },
     rights: {
       member: { read: 'project' },
       manager: { read: 'project', create: true, edit: 'project', delete: true },
@@ -278,7 +279,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
 
   psa_timesheet: {
     fields: {
-      everyone: ['name', 'psa_project', 'period_start', 'period_end', 'status', 'approver', 'entered_by', 'sent_back_reason', 'total_hours', 'billable_hours', 'notes'],
+      everyone: ['name', 'psa_project', 'period_start', 'period_end', 'status', 'approver', 'entered_by', 'sent_back_reason', 'total_hours', 'not_billable_hours', 'notes'],
       price: ['total_bill_amount'],
       finance: ['total_cost', 'project_cost'],
     },
@@ -304,7 +305,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
 
   psa_time_entry: {
     fields: {
-      everyone: ['psa_project', 'psa_project_job', 'entry_date', 'psa_timesheet', 'hours', 'not_billable', 'is_billable', 'notes'],
+      everyone: ['psa_project', 'psa_project_job', 'entry_date', 'psa_timesheet', 'hours', 'not_billable', 'is_billable', 'timesheet_status', 'notes'],
       price: ['bill_rate', 'bill_amount'],
       finance: ['cost_rate', 'cost_amount'],
     },

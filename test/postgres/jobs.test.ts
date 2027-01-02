@@ -48,7 +48,10 @@ const booked = async (user: User, project: string, day: string, hours: number, m
 const patch = (user: User, object: string, id: string, values: Row) => user.call('PATCH', `/data/${object}/${id}`, values);
 const row = async (object: string, id: string) => (await app.database.query<Row>(`select * from ${object} where id = '${id}'`))[0];
 const entry = async (id: string) => {
-  const { psa_project_job: job, bill_rate, bill_amount, cost_rate, cost_amount, is_billable } = await row('psa_time_entry', id);
+  const { psa_project_job: job, bill_rate, bill_amount, cost_rate, cost_amount } = await row('psa_time_entry', id);
+  // Worked out when it is read, and stored nowhere.
+  const { data } = expectOk(await finance.user.call('GET', `/data/psa_time_entry/${id}`), 'read');
+  const { is_billable } = data.record ?? data;
   const number = (value: unknown) => (value === null ? null : Number(value));
   return { job, price: number(bill_rate), amount: number(bill_amount), cost_rate: number(cost_rate), cost: number(cost_amount), is_billable };
 };
@@ -85,7 +88,8 @@ test('example 25: what is earned follows the job of the hours, keeps their price
   for (const [is_billable, expected] of [[false, 0], [true, 1250]] as const) {
     expectOk(await patch(manager.user, 'psa_project_job', project.architect, { is_billable }), `billable: ${is_billable}`);
     expect(await entry(id)).toMatchObject({ price: 250, amount: 1250, is_billable });
-    expect(Number((await row('psa_timesheet', sheet)).total_bill_amount)).toBe(expected);
+    // The timesheet shows the hours at their price, and does not change after its approval.
+    expect(Number((await row('psa_timesheet', sheet)).total_bill_amount)).toBe(1250);
     expect(await earned()).toBe(expected);
   }
   // The other way to say so, for the whole project.
@@ -221,6 +225,59 @@ describe('an hour is billable', () => {
     expect(refused(await patch(one.user, 'psa_time_entry', mine, { not_billable: true }))[1]).toBe('RECORD_LOCKED');
   });
 
+  test('also when there are very many of them', async () => {
+    const { id } = await make('Two years of hours', { status: 'active' });
+    const job = await addJob(app, manager, id, 'Operator');
+    const crew = [both, one, ...(await people(app, 2, 'psa_team_member'))];
+    for (const person of crew) await putOnJob(app, manager, id, person, job);
+    // 4 people, 16 weeks, 5 days, 5 entries of an hour: 1,600 hours. Two weeks of one of them are approved: 50 hours at 100.
+    const day = (week: number, at: number) => new Date(Date.UTC(2024, 0, 1 + 7 * week + at)).toISOString().slice(0, 10);
+    const rows = Array.from({ length: 400 }, (_, i) => ({ psa_project: id, entry_date: day(Math.floor(i / 25), Math.floor(i / 5) % 5), hours: 1 }));
+    await Promise.all(crew.map(async (person) => {
+      for (let at = 0; at < 400; at += 100) {
+        expect(expectOk(await person.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows: rows.slice(at, at + 100) }), 'import').data).toMatchObject({ ok: 100 });
+      }
+    }));
+    for (const week of [0, 1]) {
+      const [first] = await app.database.query<Row>(`select id from psa_time_entry where psa_project = '${id}' and owner_id = '${one.id}' and entry_date = '${day(week, 0)}' limit 1`);
+      await approve(one, first.id);
+    }
+    const state = async () => ({
+      earned: Number((await row('psa_project', id)).billable_labor_amount),
+      sheets: (await app.database.query<Row>(`select count(*)::int as sheets, sum(total_bill_amount)::float as amount from psa_timesheet where psa_project = '${id}'`))[0],
+    });
+    const sheets = { sheets: 64, amount: 160_000 };
+    expect(await state()).toEqual({ earned: 5000, sheets });
+    const began = Date.now();
+    for (const [object, what, values, earned] of [
+      ['psa_project_job', job, { is_billable: false }, 0], ['psa_project_job', job, { is_billable: true }, 5000],
+      ['psa_project', id, { billing_type: 'non_billable' }, 0], ['psa_project', id, { billing_type: 'fixed_fee' }, 5000],
+    ] as [string, string, Row, number][]) {
+      expectOk(await patch(manager.user, object, what, values), JSON.stringify(values));
+      expect(await state(), JSON.stringify(values)).toEqual({ earned, sheets });
+    }
+    // Written hour by hour, one of these alone took the whole half minute that a hook has, and failed.
+    expect(Date.now() - began).toBeLessThan(15_000);
+  });
+
+  test('and counts once its timesheet is approved, and no longer when that is undone', async () => {
+    const day = week();
+    const project = await twoJobs('Counted when approved');
+    const earned = async () => Number((await row('psa_project', project.id)).billable_labor_amount ?? 0);
+    const id = await booked(one.user, project.id, day(2), 2);
+    await booked(one.user, project.id, day(3), 3, { not_billable: true });
+    expect(await earned()).toBe(0);
+    const sheet = await approve(one, id);
+    expect(await earned()).toBe(300);
+    const { total_hours, not_billable_hours, total_bill_amount } = await row('psa_timesheet', sheet);
+    expect([total_hours, not_billable_hours, total_bill_amount].map(Number)).toEqual([5, 3, 300]);
+    expectOk(await manager.user.action('psa_timesheet', 'send_back', { reason: 'One hour is missing' }, sheet), 'send back');
+    expect(await earned()).toBe(0);
+    expectOk(await patch(one.user, 'psa_time_entry', id, { hours: 4 }), 'correct');
+    await approve(one, id);
+    expect(await earned()).toBe(600);
+  });
+
   test('as the job says now, when it comes back from the recycle bin', async () => {
     const day = week();
     const project = await twoJobs('Restored');
@@ -246,6 +303,10 @@ test('hours are booked on an Unconfirmed project, and not on a Closed or Cancell
   const CLOSED = [409, 'RECORD_LOCKED', 'Stages is Closed, so no hours can be booked on it. Book them on an open project.'];
   expect(refused(await book(one.user, project.id, day(4), 2))).toEqual(CLOSED);
   expect(refused(await patch(one.user, 'psa_time_entry', id, { entry_date: day(4) }))).toEqual(CLOSED);
+  // Hours that stand there are not made more either. They can be taken back.
+  expect(refused(await patch(one.user, 'psa_time_entry', id, { hours: 20 }))).toEqual(CLOSED);
+  expectOk(await patch(one.user, 'psa_time_entry', id, { hours: 1 }), 'fewer');
+  expectOk(await one.user.call('DELETE', `/data/psa_time_entry/${id}`), 'delete');
   const cancelled = await twoJobs('Given up');
   await booked(one.user, cancelled.id, day(2), 2);
   expectOk(await patch(manager.user, 'psa_project', cancelled.id, { status: 'cancelled' }), 'cancel');
@@ -283,6 +344,9 @@ describe('a job on a project', () => {
     // A price of 0 is one.
     const free = await manager.user.create('psa_project_job', { psa_project: id, rate_card: card.id, name: 'For nothing', bill_rate: 0 });
     expect(Number((await row('psa_project_job', free.id)).bill_rate)).toBe(0);
+    // Without one it is the usual one again.
+    expectOk(await patch(manager.user, 'psa_project_job', second.id, { bill_rate: null }), 'no price');
+    expect(Number((await row('psa_project_job', second.id)).bill_rate)).toBe(90);
   });
 
   test('stays on its project and its rate card', async () => {
@@ -305,6 +369,28 @@ describe('a job on a project', () => {
     expect((await staff(shared.architect)).status).toBe(409);
     const elsewhere = await twoJobs('Elsewhere');
     expect(refused(await staff(elsewhere.consultant))).toEqual([400, 'VALIDATION_FAILED', 'This job belongs to another project. Choose a job of this project.']);
+  });
+
+  test('is given to nobody once it is inactive', async () => {
+    const project = await twoJobs('Nobody more');
+    expectOk(await patch(manager.user, 'psa_project_job', project.architect, { active: false }), 'inactive');
+    const answer = await manager.user.call('POST', '/data/psa_project_member', { psa_project: project.id, person: one.id, responsibility: 'consultant', psa_project_job: project.architect });
+    expect(refused(answer)).toEqual([400, 'VALIDATION_FAILED', 'This job is no longer active, so nobody is put on it any more. Choose another job.']);
+  });
+
+  test('comes back from the recycle bin with a record of its cost, and not beside another one of its name', async () => {
+    const { id } = await make('Job restored');
+    const card = await rateCard(app, 'Restored card', { cost_rate: 40, bill_rate: 90 });
+    const gone = async () => {
+      const job = await addJob(app, manager, id, 'Comes back', { rate_card: card.id });
+      const { data } = expectOk(await app.owner.call('DELETE', `/data/psa_project_job/${job}`), 'delete');
+      return { job, restore: () => app.owner.call('POST', `/data/psa_project_job/recycle-bin/${data.recycleBinEntryId}/restore`, {}) };
+    };
+    const [first, second] = [await gone(), await gone()];
+    expectOk(await first.restore(), 'restore');
+    const costs = await app.database.query<Row>(`select c.name, c.budget_cost_rate::float as rate, p.psa_project as project from psa_job_cost c join psa_project_cost p on p.id = c.project_cost where c.psa_project_job = '${first.job}'`);
+    expect(costs).toEqual([{ name: 'Comes back', rate: 40, project: id }]);
+    expect(refused(await second.restore())).toEqual([409, 'DUPLICATE_VALUE', 'This project already has a job called "Comes back". Give this one another name.']);
   });
 
   test('cannot be deleted with hours or people on it, and is gone with its cost otherwise', async () => {
@@ -347,6 +433,8 @@ describe('a job on a project', () => {
     expect(await kept()).toBe(120);
     expectOk(await patch(finance.user, 'psa_job_cost', id, { budget_cost_rate: 125 }), 'change');
     expect(await kept()).toBe(125);
+    const elsewhere = (await app.database.query<Row>(`select id from psa_project_cost where psa_project = '${shared.id}'`))[0].id;
+    expect(refused(await patch(finance.user, 'psa_job_cost', id, { project_cost: elsewhere }))).toEqual([400, 'VALIDATION_FAILED', 'The cost of a job stays with the project of the job.']);
     expectOk(await patch(manager.user, 'psa_project_job', project.architect, { name: 'Lead Architect' }), 'rename');
     expect((await row('psa_job_cost', id)).name).toBe('Lead Architect');
     await inPeople(app, manager, { sees_cost: false });

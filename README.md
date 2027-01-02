@@ -20,8 +20,10 @@ app is called *Projects & Time*.
 - **Rate cards**: the jobs that you sell, with the usual price and the usual cost of an hour. A job on a project starts with them. Hours keep the price and the cost they were booked at.
 - **Time**: book hours by project, job and day; the week's timesheet is created for you. The project manager approves it in
   the Inbox, and only approved time counts toward the project. Nobody approves their own. An approved timesheet can be sent back to its person, with a reason.
+  A person has at most 24 hours on a day, over all projects, and none after the Sunday of this week.
 - **Closed time**: a project accountant closes time through a day. Up to it nobody adds, changes, moves or deletes hours, and no timesheet with hours there is sent back. What waits can still be approved.
-- **Reminder**: on Monday at 9 in the company's time zone, whoever has not submitted the hours of last week gets a message, once. *Not Submitted*
+- **Reminder**: on Monday at 9 in the company's time zone, whoever has not submitted the hours of last week gets a message, once. It names the days that
+  are still open where a part of the week is closed, and a week that is closed as a whole is not asked for. *Not Submitted*
   shows them to their project manager. Who did not work that week says so with *Nothing to Book*.
 
 | Position | Can |

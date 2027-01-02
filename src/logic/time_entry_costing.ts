@@ -58,7 +58,7 @@ export async function costTimeEntry(ctx: HookContext): Promise<void> {
   const fromId = ctx.event === 'beforeUpdate' ? refId(previous.psa_timesheet) : '';
   const sheetIds = [sheetId, fromId].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
   // Holds the timesheet until this entry is saved, and writes nothing to it: a submission comes before it or after it.
-  // An entry that moves holds both, and then their projects. ⛔ In the order that `time_entry_turn.hook.ts` names.
+  // An entry that moves holds both. Then the projects. ⛔ In the order that `time_entry_turn.hook.ts` names.
   const held: Record<string, unknown>[] = [];
   for (const id of sheetIds) {
     held.push(...await api.object('psa_timesheet').find({
@@ -74,8 +74,12 @@ export async function costTimeEntry(ctx: HookContext): Promise<void> {
     throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE', reason: 'timesheet' });
   }
   const leaving = fromId !== sheetId ? held.find((one) => one.id === fromId) : undefined;
-  const projectIds = held.map((one) => refId(one.psa_project)).filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
-  if (projectIds.length > 1) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+  // The project that the entry was on when this began counts too, if its timesheet has gone to another one since: the totals of its job there follow.
+  const projectIds = [...held, previous].map((one) => refId(one.psa_project)).filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
+  // The totals reach a job before its project, and whoever changes that job holds the project first. New hours wait for theirs until all of them are
+  // in (`time_entry_projects_turn`), so that imports over several projects take them in one order. Hours that come back are on no approved timesheet,
+  // so no job changes with them, and their totals follow later.
+  if (!['beforeInsert', 'beforeRestore'].includes(ctx.event) || projectIds.length > 1) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
   if (previous.id) {
     // While this waited, the entry may have moved to a timesheet that is not held here. Or its timesheet went to another
     // project, and where the entry is to move was found for the project before.

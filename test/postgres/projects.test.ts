@@ -237,7 +237,7 @@ describe('in the same moment', () => {
 
   const weekly = (person: Person, project: string) =>
     Array.from({ length: 8 }, (_, week) => new Date(Date.UTC(2026, 2, 2 + 7 * week)).toISOString().slice(0, 10)).map((day) =>
-      person.user.call('POST', '/data/psa_time_entry', { psa_project: project, entry_date: day, hours: 1 }),
+      person.user.call('POST', '/data/psa_time_entry', { psa_project: project, entry_date: day, hours: 0.25 }), // each round and test adds to the same days
     );
   // Each of these holds the manager's staffing row and then wants the project, while people are put on it.
   test.each<[string, (project: string, row: string) => Promise<Answer>[]]>([
