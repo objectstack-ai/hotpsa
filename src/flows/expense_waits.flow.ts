@@ -10,7 +10,9 @@ const TELL: Automation.Flow['nodes'][number] = {
   config: {
     recipients: cel`item.owner_id`,
     title: 'Your expense waits with the former project manager: {{ item.name }}',
-    message: 'The project {{ record.name }} has another manager now. Recall the expense and submit it again: it then goes to the new one.',
+    message: 'The project {{ record.name }} has another manager now. Recall the expense and submit it again: it then goes to the new one, or to a project director when that is you.',
+    sourceObject: 'psa_expense',
+    sourceId: cel`item.id`,
     channels: ['inbox'],
   },
 };

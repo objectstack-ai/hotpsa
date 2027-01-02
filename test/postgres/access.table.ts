@@ -325,7 +325,6 @@ export const ACCESS: Record<string, ObjectAccess> = {
         only: [
           { operation: 'select', using: 'owner_id == current_user.id' },
           { operation: 'select', using: 'psa_project in current_user.psa_managed_project_ids && status in ["submitted", "approved"]' },
-          { operation: 'select', using: 'approver == current_user.id && status == "submitted"' },
           { operation: 'select', using: 'true', positions: ['platform_admin'] },
         ],
       },

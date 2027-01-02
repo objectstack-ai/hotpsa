@@ -31,7 +31,7 @@ export const CloseTimeAction: Action = {
   locations: ['record_page'],
   variant: 'primary',
   requiredPermissions: [CloseTime.name],
-  description: 'Up to and including the day you choose, nobody adds, changes, moves or deletes hours or expenses any more. The timesheets below begin by that day and are not approved yet; such expenses stand under All Expenses, in the view Not Approved Yet. All of them can still be submitted, approved or rejected.',
+  description: 'Up to and including the day you choose, nobody adds, changes, moves or deletes hours or expenses any more. The timesheets below begin by that day and are not approved yet. Open expenses are not among them and are not counted: look at them first, under All Expenses in the view Not Approved Yet. All of them can still be submitted, approved or rejected.',
   params: [
     { name: 'day', label: 'Close Through', type: 'date', required: true, helpText: 'Yesterday at the latest.' },
     // Filled in by the answer, and required: so nobody closes before the list is there.

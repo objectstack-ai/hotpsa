@@ -79,4 +79,8 @@ test('an administrator without a position reads why the amounts are closed', asy
   await page.getByRole('link', { name: 'All Expenses' }).first().click();
   await expect(page.getByText('The amounts of expenses are closed to you')).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Amount' })).toHaveCount(0);
+  // Nor is an expense offered to be entered, which takes an amount.
+  await page.getByRole('link', { name: 'Expenses to Approve' }).first().click();
+  await expect(page.getByText('Nothing waiting for your approval here')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^New/ })).toHaveCount(0);
 });

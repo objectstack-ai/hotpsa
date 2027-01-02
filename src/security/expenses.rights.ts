@@ -22,9 +22,9 @@ export const EXPENSE_RIGHTS = {
 };
 
 /**
- * Of the expenses a project manager reads their own, those that are submitted or approved on a project that they manage now
- * (`membershipKeys` of `psa_project`), and those that wait for their decision. So whoever no longer manages a project reads nothing of it but what
- * still waits for them. One of these is enough.
+ * Of the expenses a project manager reads their own, and those that are submitted or approved on a project that they manage now
+ * (`membershipKeys` of `psa_project`). One of these is enough. Whoever is asked to decide one reads it from the platform, for as long as they are
+ * asked. ⛔ Never by `approver`: it still names the former manager after the request was handed to somebody else.
  *
  * ⛔ A policy of one set narrows what the other sets of the same person open. So each set that opens all expenses says so here too, and the
  * manager's says it for administrators.
@@ -33,7 +33,6 @@ export const EXPENSE_POLICIES = {
   manager: [
     { name: 'psa_expense_own', label: 'Their Own Expenses', object: 'psa_expense', operation: 'select' as const, using: 'owner_id == current_user.id' },
     { name: 'psa_expense_managed', label: 'Expenses of the Projects They Manage', object: 'psa_expense', operation: 'select' as const, using: 'psa_project in current_user.psa_managed_project_ids && status in ["submitted", "approved"]' },
-    { name: 'psa_expense_waiting', label: 'Expenses That Wait for Them', object: 'psa_expense', operation: 'select' as const, using: 'approver == current_user.id && status == "submitted"' },
     { name: 'psa_expense_administrator', label: 'All Expenses, for Administrators', object: 'psa_expense', operation: 'select' as const, using: 'true', positions: ['platform_admin'] },
   ],
   lead: [{ name: 'psa_expense_all', label: 'All Expenses', object: 'psa_expense', operation: 'select' as const, using: 'true' }],

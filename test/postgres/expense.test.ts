@@ -111,16 +111,28 @@ describe('from the person to the approval', () => {
     for (const amount of [null, 0, 0.004, -5, 'much']) expect([amount, (await team[0].user.call('POST', PATH, paid(harbor, { amount }))).status]).toEqual([amount, 400]);
   });
 
-  test('what was submitted stays as it is', async () => {
-    const id = await enter(team[0], harbor, { status: 'submitted' });
+  test.each(['submitted', 'approved'])('what was %s stays as it is', async (status) => {
+    const id = status === 'approved' ? await approved(team[0], harbor, manager) : await enter(team[0], harbor, { status });
     const before = await row(id);
     for (const values of [{ amount: 1 }, { name: 'Taxi' }, { expense_date: '2026-03-05' }, { psa_project: quay }, { is_rebilled: true }, { status: 'draft' }]) {
       for (const who of [team[0].user, manager.user, lead.user, finance.user, app.owner]) expect((await change(who, id, values)).ok, `${who.email} ${JSON.stringify(values)}`).toBe(false);
     }
     expect(await row(id)).toEqual(before);
-    expectOk(await decide(team[0].user, id, 'recall'), 'recall');
+    if (status === 'approved') expectOk(await sendBack(manager.user, id), 'send back');
+    else expectOk(await decide(team[0].user, id, 'recall'), 'recall');
     expect(await row(id)).toMatchObject({ status: 'draft', approver: null });
     expectOk(await change(team[0].user, id, { amount: 1 }), 'change');
+  });
+
+  test('without an approval that waits, a submitted one goes back through an administrator alone', async () => {
+    const id = await enter(team[0], harbor, { status: 'submitted' });
+    await app.database.query(`update sys_approval_request set status = 'recalled' where record_id = '${id}'`);
+    for (const { user } of [team[0], manager, lead, finance]) expect((await change(user, id, { status: 'rejected' })).ok, user.email).toBe(false);
+    for (const values of [{ status: 'approved' }, { status: 'draft' }, { status: 'rejected', amount: 1 }]) expect((await change(admin.user, id, values)).ok, JSON.stringify(values)).toBe(false);
+    expect(await row(id)).toMatchObject({ status: 'submitted', amount: 84.5 });
+    expectOk(await change(admin.user, id, { status: 'rejected' }), 'reject');
+    expectOk(await submit(team[0], id), 'submit again');
+    expect((await pendingOf(id)).people).toEqual([manager.id]);
   });
 
   test('several that are submitted together each go to the manager of their own project', async () => {
@@ -163,8 +175,13 @@ describe('an expense is that of who paid', () => {
     const draft = await enter(team[0], closed.id);
     expect(said(await team[3].user.call('POST', PATH, paid(closed.id)))).toEqual([403, 'FORBIDDEN', 'You are not on this project. Ask its project manager to add you, or choose another one.']);
     expect((await change(team[3].user, await enter(team[3], harbor), { psa_project: closed.id })).status).toBe(403);
+    const elsewhere = await enter(team[0], harbor);
+    const done = await approved(team[0], closed.id, manager);
     for (const status of ['completed', 'closed']) expectOk(await manager.user.call('PATCH', `/data/psa_project/${closed.id}`, { status }), status);
     expect(said(await team[0].user.call('POST', PATH, paid(closed.id)))).toEqual([409, 'RECORD_LOCKED', 'Over is Closed or Cancelled, so it takes no new expenses. Choose an open project.']);
+    expect(said(await change(team[0].user, elsewhere, { psa_project: closed.id }))).toEqual([409, 'RECORD_LOCKED', 'Over is Closed or Cancelled, so it takes no new expenses. Choose an open project.']);
+    expect(said(await sendBack(manager.user, done))).toEqual([409, 'RECORD_LOCKED', 'The project is Closed or Cancelled and takes no expenses any more, so this one stays approved.']);
+    expect((await row(done))!.status).toBe('approved');
     expect(said(await submit(team[0], draft))).toEqual([409, 'RECORD_LOCKED', 'Over is Closed or Cancelled, so this expense cannot be submitted. Keep it as a draft, or move it to an open project.']);
     expectOk(await change(team[0].user, draft, { psa_project: harbor, status: 'submitted' }), 'move and submit');
     expect((await row(draft))!.approver).toBe(manager.id);
@@ -221,6 +238,9 @@ describe('a new manager', () => {
     const project = await staffedProject(app, manager, [team[0]], 'Handed over, waiting');
     const draft = await enter(team[0], project.id);
     const waiting = await enter(team[0], project.id, { status: 'submitted' });
+    // It waits with a project director, so its person is told nothing.
+    const theirs = await enter(manager, project.id, { status: 'submitted' });
+    expect((await pendingOf(theirs)).people).toEqual([lead.id]);
     await handOver(project.id);
     expectOk(await submit(team[0], draft), 'submit');
     expect((await asked(draft)).map(({ people }) => people)).toEqual([[next.id]]);
@@ -230,10 +250,11 @@ describe('a new manager', () => {
     expect((await asked(waiting)).map(({ people }) => people)).toEqual([[manager.id]]);
     expect([await reads(manager.user, waiting), await reads(next.user, waiting)]).toEqual([200, 200]);
     // Their person is told how it reaches the new one, and only about the one that waits.
-    const told = () => app.database.query<{ title: string; body_md: string }>(`select title, body_md from sys_inbox_message where user_id = '${team[0].id}' and body_md like '%Handed over, waiting%'`);
+    const told = () => app.database.query(`select title, body_md, action_url from sys_inbox_message where body_md like '%Handed over, waiting%'`);
     await expect.poll(told, { timeout: 15_000 }).toEqual([{
       title: 'Your expense waits with the former project manager: Train',
-      body_md: 'The project Handed over, waiting has another manager now. Recall the expense and submit it again: it then goes to the new one.',
+      body_md: 'The project Handed over, waiting has another manager now. Recall the expense and submit it again: it then goes to the new one, or to a project director when that is you.',
+      action_url: `/psa_expense/${waiting}`,
     }]);
     const first = (await pendingOf(waiting)).id;
     expectOk(await decide(team[0].user, waiting, 'recall'), 'recall');
@@ -243,6 +264,19 @@ describe('a new manager', () => {
     expect([await reads(manager.user, waiting), await reads(next.user, waiting)]).toEqual([404, 200]);
     expect((await manager.user.call('GET', `/approvals/requests/${first}`)).status).toBe(404);
     expectOk(await decide(next.user, waiting, 'approve'), 'approve');
+  });
+
+  test('reads what an administrator hands to them, and the former one no longer does', async () => {
+    const project = await staffedProject(app, manager, [team[0]], 'Handed on');
+    const id = await enter(team[0], project.id, { status: 'submitted' });
+    await handOver(project.id);
+    expect([await reads(manager.user, id), await reads(next.user, id)]).toEqual([200, 200]);
+    expectOk(await app.owner.call('POST', `/approvals/requests/${(await pendingOf(id)).id}/reassign`, { to: next.id }), 'hand on');
+    expect([await reads(manager.user, id), await reads(next.user, id)]).toEqual([404, 200]);
+    expect([await listed(manager.user, [id]), await listed(next.user, [id])]).toEqual([[], [id]]);
+    expect((await decide(manager.user, id, 'approve')).ok).toBe(false);
+    expectOk(await decide(next.user, id, 'approve'), 'approve');
+    expect([await reads(manager.user, id), await reads(next.user, id)]).toEqual([404, 200]);
   });
 
   test('reads what was approved before, and sends it back. The former one reads nothing of it, and cannot', async () => {
@@ -357,12 +391,13 @@ describe('up to the day through which time is closed', () => {
     const before = await all();
     const { data } = expectOk(await team[2].user.call('POST', `${PATH}/import`, { format: 'json', rows: [paid(harbor, { expense_date: closed })] }), 'import');
     expect([data.ok, data.results[0].error]).toEqual([0, expect.stringContaining(`Time is closed through ${closed}`)]);
+    // The object takes no several changes in one call, so these do not get as far as the rule.
     for (const [path, body] of [
       [`${PATH}/createMany`, [paid(harbor, { expense_date: closed })]],
       [`${PATH}/updateMany`, { records: [{ id: inside, data: { amount: 1 } }] }],
       ['/batch', { operations: [{ object: 'psa_expense', action: 'update', id: inside, data: { amount: 1 } }] }],
-      [`${PATH}/${inside}/clone`, {}],
-    ] as [string, unknown][]) await team[2].user.call('POST', path, body);
+    ] as [string, unknown][]) expect((await team[2].user.call('POST', path, body)).status, path).toBe(405);
+    expect((await team[2].user.call('POST', `${PATH}/${inside}/clone`, {})).ok).toBe(false);
     expect(await all()).toEqual(before);
   });
 
@@ -397,7 +432,7 @@ describe('an expense that is submitted or approved is not deleted', () => {
           [`${PATH}/deleteMany`, { ids: [id] }],
           [`${PATH}/batch`, { operation: 'delete', records: [{ id }] }],
           ['/batch', { operations: [{ object: 'psa_expense', action: 'delete', id }] }],
-        ] as [string, unknown][]) await user.call('POST', path, body);
+        ] as [string, unknown][]) expect((await user.call('POST', path, body)).status, path).toBe(405);
       }
     }
     expect([(await row(waiting))?.status, (await row(done))?.status]).toEqual(['submitted', 'approved']);

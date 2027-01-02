@@ -24,7 +24,8 @@ export const Expense = ObjectSchema.create({
   description: 'What one person paid for a project, submitted and approved by itself',
 
   sharingModel: 'private',
-  userActions: { transfer: false },
+  // Without the amount, which an administrator without a position does not see, no expense can be entered.
+  userActions: { transfer: false, create: { visibleWhen: P`current_user.hasCapability('psa.see_expenses')` } },
   nameField: 'name',
   highlightFields: ['psa_project', 'expense_date', 'amount', 'status'],
 
@@ -98,7 +99,7 @@ export const Expense = ObjectSchema.create({
       group: 'approval',
       readonly: true,
       showOnCreate: false,
-      description: 'The project manager when it was submitted. Empty when a project director is asked instead. If the project has another manager since, recall the expense from its approval and submit it again: it then goes to the new one.',
+      description: 'The project manager when it was submitted. Empty when a project director is asked instead. If the project has another manager since, recall the expense from its approval and submit it again: it then goes to the new one, or to a project director when that is you.',
     }),
 
     sent_back_reason: Field.textarea({
