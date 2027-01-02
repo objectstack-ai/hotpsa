@@ -30,7 +30,7 @@ export const CorrectRateAction: Action = {
     { name: 'rate_after', field: 'rate_after', objectOverride: 'psa_rate_change', required: true, helpText: 'The price that they should have.' },
     { name: 'from_day', label: 'Leave Out Hours Before', type: 'date', required: false, helpText: 'Fill it in when the old price was right until then. Left empty, all days count.' },
     { name: 'reason', field: 'reason', objectOverride: 'psa_rate_change', required: true },
-    { name: 'hours', label: 'Hours to Change', type: 'number', required: false, helpText: 'Leave it empty first. HotPSA then says how many hours of which days it will change, and changes nothing yet. Enter that number to go on.' },
+    { name: 'hours', label: 'Hours to Change', type: 'number', required: false, helpText: 'Leave it empty first. You are then told how many hours of which days will change, and nothing is changed yet. Enter that number to go on.' },
   ],
   submitText: 'Correct Rate',
   refusals: {
