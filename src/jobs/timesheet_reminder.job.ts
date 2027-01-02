@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { defineJob } from '@objectstack/spec';
-import { checkWeekScript } from './check_week.js';
+import { checkWeekByClock } from '../logic/check_week.js';
 
 /**
  * Monday at 9 in the company's time zone. The time zone of a schedule stands in the metadata and cannot follow a setting, so the job
@@ -13,6 +13,7 @@ export const TimesheetReminderJob = defineJob({
   label: 'Timesheet Reminder',
   description: 'On Monday at 9 in the company\'s time zone: asks everybody on an active project for the hours of last week that they have not submitted.',
   schedule: { type: 'cron', expression: '*/15 * * * 0-2', timezone: 'UTC' },
-  body: checkWeekScript("''"),
+  handler: checkWeekByClock,
+  capabilities: ['api.read', 'api.write', 'api.transaction', 'log'],
   timeoutMs: 600_000,
 });

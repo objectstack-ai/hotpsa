@@ -1,6 +1,10 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
-import { FULL, OWN, WRITE } from './_levels.js';
+import { FULL, OWN, READ, WRITE } from './_levels.js';
+
+/** A row of My Week is read and typed in by its person alone, whatever position they hold. The app makes it and takes it away. */
+const ROW = { ...READ, allowEdit: true, ...OWN };
+const WEEK_ROW_POLICY = { name: 'psa_week_row_own', label: 'Their Own Rows of My Week', object: 'psa_week_row', operation: 'all' as const, using: 'owner_id == current_user.id' };
 
 /**
  * What each of the sets may do with timesheets and time entries, and with the weeks of people. Everybody says for themselves that there was
@@ -12,21 +16,25 @@ export const TIME_RIGHTS = {
     psa_timesheet: { ...FULL, ...OWN },
     psa_time_entry: FULL,
     psa_person_week: { ...WRITE, ...OWN },
+    psa_week_row: ROW,
   },
   manager: {
     psa_timesheet: { ...FULL, readScope: 'org' as const },
     psa_time_entry: FULL,
     psa_person_week: { ...WRITE, readScope: 'org' as const, writeScope: 'org' as const },
+    psa_week_row: ROW,
   },
   lead: {
     psa_timesheet: { ...FULL, viewAllRecords: true },
     psa_time_entry: FULL,
     psa_person_week: { ...WRITE, viewAllRecords: true, writeScope: 'org' as const },
+    psa_week_row: ROW,
   },
   finance: {
     psa_timesheet: { ...FULL, viewAllRecords: true },
     psa_time_entry: FULL,
     psa_person_week: { ...WRITE, viewAllRecords: true },
+    psa_week_row: ROW,
   },
 };
 
@@ -42,6 +50,7 @@ export const TIME_RIGHTS = {
  * manager's says it for the administrators of the platform. An administrator of the organization alone sees no weeks, and so none here.
  */
 export const TIME_POLICIES = {
+  member: [WEEK_ROW_POLICY],
   manager: [
     { name: 'psa_timesheet_own', label: 'Their Own Timesheets', object: 'psa_timesheet', operation: 'select' as const, using: 'owner_id == current_user.id' },
     { name: 'psa_timesheet_managed', label: 'Timesheets of the Projects They Manage', object: 'psa_timesheet', operation: 'select' as const, using: 'psa_project in current_user.psa_managed_project_ids && status in ["submitted", "approved"]' },
@@ -50,13 +59,16 @@ export const TIME_POLICIES = {
     { name: 'psa_person_week_own', label: 'Their Own Weeks', object: 'psa_person_week', operation: 'all' as const, using: 'person == current_user.id' },
     { name: 'psa_person_week_team', label: 'Weeks of Their Team', object: 'psa_person_week', operation: 'all' as const, using: 'person in current_user.psa_my_team_ids' },
     { name: 'psa_person_week_administrator', label: 'All Weeks, for Administrators', object: 'psa_person_week', operation: 'all' as const, using: 'true', positions: ['platform_admin'] },
+    WEEK_ROW_POLICY,
   ],
   lead: [
     { name: 'psa_timesheet_all', label: 'All Timesheets', object: 'psa_timesheet', operation: 'select' as const, using: 'true' },
     { name: 'psa_person_week_all', label: 'All Weeks', object: 'psa_person_week', operation: 'all' as const, using: 'true' },
+    WEEK_ROW_POLICY,
   ],
   finance: [
     { name: 'psa_timesheet_read', label: 'All Timesheets to Read', object: 'psa_timesheet', operation: 'select' as const, using: 'true' },
     { name: 'psa_person_week_read', label: 'All Weeks to Read', object: 'psa_person_week', operation: 'select' as const, using: 'true' },
+    WEEK_ROW_POLICY,
   ],
 };

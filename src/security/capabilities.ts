@@ -40,3 +40,10 @@ export const CloseTime = defineCapability({
   description: 'Needed to close time through a day, and to open it again. The position Project Accountant gives it.',
   scope: 'org',
 });
+/** Asked for by the rows of My Week, of which everybody reads their own alone. An administrator holds it with a position too, and not by being one. */
+export const FillInWeek = defineCapability({
+  name: 'psa.fill_in_week',
+  label: 'Fill In My Week',
+  description: 'Needed to see and to fill in the rows of one\'s own week. Each of the four positions gives it. Nobody reads the rows of somebody else.',
+  scope: 'org',
+});

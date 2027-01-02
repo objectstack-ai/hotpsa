@@ -99,6 +99,19 @@ export const TimeEntry = ObjectSchema.create({
 
     notes: Field.textarea({ label: 'Notes', group: 'basic' }),
 
+    /**
+     * One entry for each person, job and day, kept by the unique index below, also when two servers save at once. `time_entry_once.hook.ts` writes it and
+     * says it in a sentence first. ⛔ It is empty for what may stand there more than once: hours without a job, and the corrections of #19.
+     */
+    once_key: Field.text({
+      label: 'Person, Job and Day',
+      group: 'basic',
+      readonly: true,
+      hidden: true,
+      maxLength: 200,
+      description: 'Filled in by the app, so that the hours of a person on a job and a day stand in one time entry.',
+    }),
+
     cost_rate: Field.currency({
       label: 'Cost Rate (per hour)',
       group: 'rates',
@@ -135,6 +148,7 @@ export const TimeEntry = ObjectSchema.create({
     { fields: ['psa_project_job'] },
     { fields: ['owner_id', 'entry_date'] },
     { fields: ['entry_date'] },
+    { fields: ['once_key'], unique: 'organization' },
   ],
 
   enable: {
