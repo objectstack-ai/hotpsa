@@ -23,7 +23,8 @@ const projectMemberJob: Hook = {
         not_in_people: { message: 'This person is not in People yet, so they cannot be put on a job. Ask a project director or a project accountant to add them there first.' },
       },
     },
-    // A row that comes back from the recycle bin.
+    // A row that comes back from the recycle bin, with the code of restored hours (`time_entry_costing.hook.ts`). A restore that is refused with
+    // VALIDATION_FAILED loses its sentence: objectstack-ai/objectstack#48178.
     RECORD_LOCKED: {
       message: 'The job of this staffing row has been deleted, so the row cannot be restored. Put the person on another job of the project.',
       status: 409,

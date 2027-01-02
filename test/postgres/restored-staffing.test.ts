@@ -208,4 +208,24 @@ describe('in the same moment', () => {
       await expectInStep(project, `round ${round}`);
     }
   });
+
+  test.each([['without a job', false], ['with a job', true]])('a row %s is restored while its project is deleted: it never stands on a project that is gone', async (name, withJob) => {
+    const refusals = new Set<string>();
+    for (let round = 0; round < 12; round++) {
+      const project = await make(`Project goes ${name} ${round}`);
+      if (withJob) await putOnJob(app, lead, project, team[0], await addJob(app, lead, project, 'Goes'));
+      else expectOk(await staff(project, team[0]), 'staff');
+      const restore = await offTheProject(project, team[0]);
+      const deleted = app.owner.call('DELETE', `/data/psa_project/${project}`);
+      await new Promise((done) => setTimeout(done, 2 * round)); // the delete is under way
+      const answer = await restore();
+      await deleted;
+      if (!answer.ok) refusals.add(`${answer.status} ${answer.message}`);
+      const gone = (await app.database.query(`select id from psa_project where id = '${project}'`)).length === 0;
+      if (gone) expect(await rowsOf(project, team[0]), `round ${round}`).toEqual([]);
+      else await expectInStep(project, `round ${round}`);
+    }
+    // Ours when the project went while the restore waited, and the platform's when it was gone before.
+    for (const refusal of refusals) expect(refusal).toMatch(/^409 .*(Restore the project first|Restore that record first)/);
+  });
 });

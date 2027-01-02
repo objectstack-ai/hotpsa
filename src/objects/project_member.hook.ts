@@ -19,6 +19,9 @@ const projectStaffingTurn: Hook = {
   events: ['beforeInsert', 'beforeUpdate', 'beforeDelete', 'beforeRestore'],
   priority: 50,
   runAs: 'system',
+  refusals: {
+    RECORD_LOCKED: { message: 'The project of this staffing row has just been deleted, so the row cannot be restored. Restore the project first.', status: 409 },
+  },
   description: 'Let only one change at a time decide who is on a project, so that none of them overlooks another.',
   handler: async (ctx: HookContext) => {
     function refId(value: unknown): string {
@@ -37,7 +40,11 @@ const projectStaffingTurn: Hook = {
     // Holds the project until this change is saved, and writes nothing to it. The next one waits here.
     // The staffing row comes first, as in a booking (`time_entry_turn.hook.ts`), so that the two never wait for each other.
     if (previous.id) await api.object('psa_project_member').find({ where: { id: previous.id }, fields: ['id'], lockRows: true });
-    for (const id of ids) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+    for (const id of ids) {
+      const [held] = await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+      // Its project was deleted while this waited. A row that comes back together with its project is one of several, and comes before it.
+      if (!held && ctx.event === 'beforeRestore' && ctx.dispatch?.mode === 'record') throw Object.assign(new Error(), { code: 'RECORD_LOCKED' });
+    }
   },
 };
 
