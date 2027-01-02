@@ -3,7 +3,7 @@
 import type { BatchHookContext, Hook, HookContext } from '@objectstack/spec/data';
 import type { HookApi } from './_hook-api.js';
 
-const CLOSED = {
+export const CLOSED = {
   message: 'Time is closed through {{closed}}, so hours on {{day}} can no longer be added, changed, moved or deleted. Enter them on a later day, or ask a project accountant to open that day again.',
   status: 409,
   params: ['closed', 'day'],

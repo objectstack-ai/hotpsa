@@ -2,6 +2,7 @@
 
 import type { Hook } from '@objectstack/spec/data';
 import { keepNewOnce, keepSameOnce } from '../logic/time_entry_once.js';
+import { CLOSED } from './time_entry_closed_day.hook.js';
 
 /*
  * The hours of a person on a job and a day stand in one entry, so that a cell of My Week is one entry. These hooks say so in a sentence, and write
@@ -22,7 +23,9 @@ const REFUSALS = {
   RECORD_LOCKED: {
     message: 'There are other hours on {{day}} for {{job}} now, and a job takes one time entry a day. So these cannot be restored. Change the others instead.',
     status: 409,
-    params: ['day', 'job', 'hours'],
+    params: ['day', 'job', 'hours', 'closed'],
+    // On a closed day there is nothing to change instead.
+    reasons: { closed: { message: CLOSED.message } },
   },
 };
 

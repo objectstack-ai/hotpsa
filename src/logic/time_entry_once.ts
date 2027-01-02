@@ -53,6 +53,9 @@ async function refuseTaken(api: HookApi, entries: Doc[], user: string | undefine
   for (const entry of wanted) {
     const taken = there.find((one) => one.id !== entry.id && keyOf(one) === keyOf(entry));
     if (!taken) continue;
+    const [settings] = await api.object('psa_settings').find({ fields: ['id', 'closed_through'], top: 1 });
+    const closed = dayOf(settings?.closed_through);
+    if (dayOf(entry.entry_date) <= closed) throw refusal('RECORD_LOCKED', { reason: 'closed', params: { closed, day: dayOf(entry.entry_date) } });
     const params = { day: dayOf(entry.entry_date), job: await jobName(api, entry), hours: String(taken.hours) };
     // ⛔ A restore that is refused with another code answers without its sentence (objectstack#48178).
     if (restoring) throw refusal('RECORD_LOCKED', { params });

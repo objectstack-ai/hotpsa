@@ -162,9 +162,11 @@ describe('a timesheet that moves to another project', () => {
     const [{ payload_json: kept }] = await app.database.query<{ payload_json: string }>(`select payload_json from sys_approval_request where status = 'pending' and record_id = '${sheet}'`);
     const payload = typeof kept === 'string' ? JSON.parse(kept) : kept;
     expect([payload.total_hours, payload.total_cost, payload.total_bill_amount].map(Number)).toEqual([8, 560, 1120]);
-    // Without hours nothing has another amount.
+    // Without hours nothing has another amount, and there is nothing to approve: it moves, and is not submitted.
     const { id: empty } = record(await team[0].user.call('POST', '/data/psa_timesheet', { psa_project: near.id, period_start: '2026-04-06', period_end: '2026-04-12' }), 'create');
-    expectOk(await patchSheet(team[0], empty, both), 'move and submit');
+    const nothing = await patchSheet(team[0], empty, both);
+    expect([nothing.status, nothing.message]).toEqual([400, 'There are no hours on this timesheet, so there is nothing to approve. Enter them first, or delete the timesheet.']);
+    expectOk(await patchSheet(team[0], empty, { psa_project: far.id }), 'move');
   });
 
   test('names nobody as its approver until it is submitted there, and is read by who manages that project from then on', async () => {
@@ -214,13 +216,28 @@ describe('a timesheet that moves to another project', () => {
   });
 
   test('takes a week of many hours along', async () => {
-    const { id: sheet } = record(await team[0].user.call('POST', '/data/psa_timesheet', { psa_project: near.id, period_start: '2026-08-03' }), 'create');
-    const rows = Array.from({ length: 93 }, (_, at) => ({ psa_timesheet: sheet, psa_project: near.id, entry_date: `2026-08-0${3 + (at % 7)}`, hours: 1 }));
+    // Fourteen jobs on seven days, since a job takes one entry a day.
+    const wide = await staffedProject(app, manager, [team[0]], 'Many jobs');
+    const jobs = [(wide as { job: string }).job];
+    for (let n = 1; n < 14; n++) {
+      jobs.push(await addJob(app, manager, wide.id, `Many jobs ${n}`));
+      await putOnJob(app, manager, wide.id, team[0], jobs[n]);
+    }
+    const { id: sheet } = record(await team[0].user.call('POST', '/data/psa_timesheet', { psa_project: wide.id, period_start: '2026-08-03' }), 'create');
+    const rows = Array.from({ length: 93 }, (_, at) => ({ psa_timesheet: sheet, psa_project: wide.id, psa_project_job: jobs[Math.floor(at / 7)], entry_date: `2026-08-0${3 + (at % 7)}`, hours: 1 }));
     expect(expectOk(await team[0].user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows }), 'import').data).toMatchObject({ ok: 93, errors: 0 });
-    expectOk(await patchSheet(team[0], sheet, { psa_project: far.id }), 'move');
-    const entries = await entriesOf(`psa_timesheet = '${sheet}'`);
-    expect(entries.filter((one) => one.psa_project === far.id && one.cost_amount === 70 && one.bill_amount === 140)).toHaveLength(93);
-    expect(await sheetOf(sheet)).toMatchObject({ total_hours: 93, total_cost: 6510 });
+    const all = () => entriesOf(`psa_timesheet = '${sheet}'`);
+    // On the one job that they have there, fourteen entries would stand on one day.
+    const refused = await patchSheet(team[0], sheet, { psa_project: far.id });
+    expect([refused.status, refused.code, refused.message]).toEqual([409, 'DUPLICATE_VALUE', 'There are hours for several jobs on 2026-08-03, and this person has one job on the other project. A job takes one time entry a day, so put them together in one first.']);
+    expect((await all()).filter((one) => one.psa_project === wide.id && one.cost_amount === 50)).toHaveLength(93);
+    // And a whole week on one job takes the rates of the other.
+    const week = Array.from({ length: 7 }, (_, at) => ({ psa_project: near.id, entry_date: `2026-08-0${3 + at}`, hours: 1 }));
+    expect(expectOk(await team[1].user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows: week }), 'import').data).toMatchObject({ ok: 7, errors: 0 });
+    const [{ id: one }] = await app.database.query<{ id: string }>(`select id from psa_timesheet where owner_id = '${team[1].id}' and period_start = '2026-08-03'`);
+    expectOk(await patchSheet(team[1], one, { psa_project: far.id }), 'move');
+    expect((await entriesOf(`psa_timesheet = '${one}'`)).filter((each) => each.psa_project === far.id && each.cost_amount === 70 && each.bill_amount === 140)).toHaveLength(7);
+    expect(await sheetOf(one)).toMatchObject({ total_hours: 7, total_cost: 490 });
   });
 
   test('and hours that are added, changed, moved and deleted in the same moment end up on one project, at its rates', async () => {

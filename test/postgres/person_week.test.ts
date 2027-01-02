@@ -181,15 +181,21 @@ describe('on Monday', () => {
       expect(await weekOf(person), leave).toMatchObject({ all_submitted: true, not_submitted: false });
     }
     // And what an administrator brings back from the recycle bin counts again. Hours they bring back only to a timesheet that they created.
-    const back = async (object: string, id: string) => {
+    const back = async (object: string, id: string, first = async () => {}) => {
       const bin = expectOk(await app.owner.call('DELETE', `/data/${object}/${id}`), 'delete').data.recycleBinEntryId;
       expect(await weekOf(person), `${object} deleted`).toMatchObject({ all_submitted: true, not_submitted: false });
+      await first();
       expectOk(await app.owner.call('POST', `/data/${object}/recycle-bin/${bin}/restore`, {}), 'restore');
       await expect.poll(async () => (await weekOf(person))?.not_submitted, { message: `${object} restored`, timeout: 10_000 }).toBe(true);
     };
     const { id: sheet } = await app.owner.create('psa_timesheet', { owner_id: person.id, psa_project: two.id, period_start: WEEK, period_end: '2026-03-08' });
     const { id: entry } = await app.owner.create('psa_time_entry', { psa_timesheet: sheet, psa_project: two.id, entry_date: WEDNESDAY, hours: 1 });
-    await back('psa_time_entry', entry);
+    // The timesheet went with its last hours, so it comes back before them.
+    await back('psa_time_entry', entry, async () => {
+      const { data } = expectOk(await app.owner.call('GET', `${SHEETS}/recycle-bin`), 'the recycle bin');
+      const gone = (data.entries ?? data.records ?? data).find((one: Row) => (one.recordId ?? one.record_id) === sheet);
+      expectOk(await app.owner.call('POST', `${SHEETS}/recycle-bin/${gone.id ?? gone.recycleBinEntryId}/restore`, {}), 'restore the timesheet');
+    });
     await back('psa_timesheet', sheet);
   });
 
@@ -354,7 +360,11 @@ describe('nothing to book', () => {
 
   test('it can be said for the next week, and not for the one after', async () => {
     const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-    expectOk(await nothing(person, person, day(7)), 'next week');
+    // The next week is there already for somebody who works on a project, and who is not in People yet creates it.
+    const [next] = await app.database.query<Row>(`select id from psa_person_week where person = '${person.id}' and week_start::date > '${day(0)}'`);
+    expectOk(await set(person, next.id, true), 'next week');
+    const idle = await member(false);
+    expectOk(await nothing(idle, idle, day(7)), 'next week of somebody new');
     const answer = await nothing(person, person, day(14));
     expect([answer.status, answer.message]).toEqual([400, 'This can be said for past weeks, this week and the next one.']);
   });
@@ -362,7 +372,7 @@ describe('nothing to book', () => {
   test('hours in the week refuse it, and hours that are booked after it take it away', async () => {
     const [busy, quiet] = [weekNo(11), weekNo(12)];
     const { id } = recordOf(expectOk(await book(person, project, busy, 1), 'book'));
-    const refused = await nothing(person, person, busy);
+    const refused = await set(person, (await weekOf(person, busy))!.id as string, true);
     expect([refused.status, refused.message]).toEqual([400, 'There are hours in this week, so there was something to book. Delete them first if they are wrong.']);
     const week = recordOf(expectOk(await nothing(person, person, quiet), 'set'));
     // Moved there from the other week, and then away again: it does not come back by itself.
@@ -428,6 +438,8 @@ describe('several things at once', () => {
     const team = await Promise.all(Array.from({ length: 12 }, () => member()));
     const { id } = await staffedProject(app, manager, team, 'For years');
     expectOk(await ask(app.owner), 'ask');
+    /** The week that was asked about, and the last, this and the next one, which are made when somebody gets a job. */
+    const WEEKS_AHEAD = 4;
     const columns = (await app.database.query<Row>(`select column_name as name from information_schema.columns where table_name = 'psa_person_week' and column_name not in ('id', 'week_start')`))
       .map(({ name }) => `"${name}"`).join(', ');
     await app.database.query(
@@ -438,14 +450,14 @@ describe('several things at once', () => {
       const where = { person: { $in: team.map((one) => one.id) } };
       return Number(expectOk(await user.call('POST', `${WEEKS}/query`, { where, aggregations: [{ function: 'count', alias: 'n' }] }), 'count').data.records[0]?.n ?? 0);
     };
-    expect([await count(manager.user), await count(other.user)]).toEqual([12 * 151, 0]);
+    expect([await count(manager.user), await count(other.user)]).toEqual([12 * (WEEKS_AHEAD + 150), 0]);
     const start = Date.now();
     expectOk(await manager.user.call('PATCH', `/data/psa_project/${id}`, { project_manager: other.id }), 'hand over');
-    expect([await count(manager.user), await count(other.user)]).toEqual([0, 12 * 151]);
+    expect([await count(manager.user), await count(other.user)]).toEqual([0, 12 * (WEEKS_AHEAD + 150)]);
     for (const status of ['on_hold', 'active']) expectOk(await other.user.call('PATCH', `/data/psa_project/${id}`, { status }), status);
     const [row] = await app.database.query<Row>(`select id from psa_project_member where psa_project = '${id}' and person = '${team[0].id}'`);
     expectOk(await other.user.call('DELETE', `/data/psa_project_member/${row.id}`), 'take off the team');
-    expect(await count(other.user)).toBe(11 * 151);
+    expect(await count(other.user)).toBe(11 * (WEEKS_AHEAD + 150));
     expect(Date.now() - start).toBeLessThan(10_000);
   });
 

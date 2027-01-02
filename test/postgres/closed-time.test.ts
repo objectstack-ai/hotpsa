@@ -157,9 +157,11 @@ describe('up to the closed day, hours stay as they are', () => {
 
   test('what was deleted before does not come back from the recycle bin', async () => {
     await openAll();
-    // An administrator alone restores, and this one created the timesheet.
-    await app.owner.create('psa_timesheet', { psa_project: project.id, owner_id: person.id, period_start: '2026-04-13', period_end: '2026-04-19' });
-    const gone = await booked(person, project.id, '2026-04-15', 2);
+    // An administrator alone restores, and this one created the timesheet, which stays for the hours of another day.
+    const back = await staffedProject(app, manager, [person], 'Closed, brought back');
+    await app.owner.create('psa_timesheet', { psa_project: back.id, owner_id: person.id, period_start: '2026-04-13', period_end: '2026-04-19' });
+    await booked(person, back.id, '2026-04-14', 2);
+    const gone = await booked(person, back.id, '2026-04-15', 2);
     const { data } = expectOk(await person.user.call('DELETE', `/data/psa_time_entry/${gone}`), 'delete');
     await closeThrough(closed);
     const answer = await app.owner.call('POST', `/data/psa_time_entry/recycle-bin/${data.recycleBinEntryId}/restore`);
@@ -168,6 +170,7 @@ describe('up to the closed day, hours stay as they are', () => {
   });
 
   test('a day later they are added, changed, moved and deleted as before', async () => {
+    expectOk(await person.user.call('DELETE', `/data/psa_time_entry/${after}`), 'delete what is there');
     const id = await booked(person, project.id, '2026-05-06', 1);
     expectOk(await change(person.user, id, { hours: 2, notes: 'More' }), 'change');
     expectOk(await change(person.user, id, { entry_date: '2026-05-07' }), 'move');
@@ -241,6 +244,7 @@ describe('the day', () => {
     for (const [n, status] of ['draft', 'submitted', 'rejected', 'approved', 'later'].entries()) {
       const { id } = await team[1].user.create('psa_timesheet', { psa_project: project.id, period_start: shift('2026-06-01', n * 7), period_end: shift('2026-06-07', n * 7) });
       weeks[id] = status;
+      if (['submitted', 'rejected', 'approved'].includes(status)) await booked(team[1], project.id, shift('2026-06-01', n * 7), 1);
       if (['submitted', 'rejected', 'approved'].includes(status)) expectOk(await submit(team[1], id), 'submit');
       if (status === 'rejected') expectOk(await decide(manager.user, id, 'reject'), 'reject');
       if (status === 'approved') expectOk(await decide(manager.user, id, 'approve'), 'approve');
@@ -346,6 +350,7 @@ describe('an approved timesheet is sent back', () => {
     // The only project director manages this project, and an administrator has entered the week for them.
     const project = await staffedProject(app, lead, [], 'Nobody left');
     const { id } = await app.owner.create('psa_timesheet', { psa_project: project.id, owner_id: lead.id, period_start: '2026-03-02', period_end: '2026-03-08' });
+    await app.owner.create('psa_time_entry', { psa_timesheet: id, psa_project: project.id, entry_date: '2026-03-04', hours: 8 });
     expectOk(await submit(lead, id), 'submit');
     expectOk(await decide(user, id, 'approve'), 'approve');
     for (const who of [lead.user, app.owner]) expect(said(await sendBack(who, id)), who.email).toEqual([403, 'FORBIDDEN', 'Nobody sends back their own hours, or those that they entered for somebody else. Ask a project director.']);
@@ -483,8 +488,10 @@ describe('at the same moment', () => {
   test('of hours that everybody books, changes and deletes while time is closed step by step, none on a closed day is later than its closing, and none that was accepted is missing', async () => {
     await openAll();
     const project = await staffedProject(app, manager, team, 'All at once');
+    // What changes and goes stands on another project, since a job takes one entry a day.
+    const before = await staffedProject(app, manager, team, 'All at once, before');
     const days = Array.from({ length: 20 }, (_, n) => shift('2026-10-05', n));
-    const old = await Promise.all(team.map((person) => Promise.all(days.slice(0, 4).map((one) => booked(person, project.id, one, 1)))));
+    const old = await Promise.all(team.map((person) => Promise.all(days.slice(0, 4).map((one) => booked(person, before.id, one, 1)))));
     const writes: { kind: string; day: string; id?: string; answer: Answer }[] = [];
     const closings = ['2026-10-06', '2026-10-09', '2026-10-14', '2026-10-20'];
     await Promise.all([
@@ -510,7 +517,7 @@ describe('at the same moment', () => {
     expect([refused.length > 0, refused.length < writes.length], 'some came before the closing and some after').toEqual([true, true]);
 
     const stored = await app.database.query<{ id: string; day: string; hours: string; created: string; updated: string }>(
-      `select id, entry_date::text as day, hours, created_at::timestamptz::text as created, updated_at::timestamptz::text as updated from psa_time_entry where psa_project = '${project.id}'`,
+      `select id, entry_date::text as day, hours, created_at::timestamptz::text as created, updated_at::timestamptz::text as updated from psa_time_entry where psa_project in ('${project.id}', '${before.id}')`,
     );
     const hours = new Map(stored.map((row) => [row.id, Number(row.hours)]));
     for (const { kind, id, answer, day: one } of writes) {
