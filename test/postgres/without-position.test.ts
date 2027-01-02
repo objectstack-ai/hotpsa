@@ -9,7 +9,8 @@ import { ACCESS, allFields, fieldsFor, POSITIONS, type Position } from './access
  */
 type Row = Record<string, any>;
 const NAMES = Object.keys(ACCESS);
-const TIME = ['psa_timesheet', 'psa_time_entry'];
+/** What somebody decides: hours on a timesheet, and expenses. */
+const DECIDED = ['psa_timesheet', 'psa_time_entry', 'psa_expense'];
 const closed = (object: string) => allFields(object).filter((field) => !fieldsFor(object, []).includes(field));
 /** The fields that hold money. What is known of a person is closed too, and `user` and `active` are words of other answers. */
 const MONEY = NAMES.filter((object) => object !== 'psa_person').flatMap(closed);
@@ -26,6 +27,7 @@ describe.each([
   /** What each of them read before. */
   const before: Record<string, Row[]> = {};
 
+  const isOf = (object: string) => (request: Row) => request.object_name === object;
   const requests = async (user: User) => expectOk(await user.call('GET', '/approvals/requests'), 'requests').data as Row[];
   beforeAll(async () => {
     app = await startApp('objectstack.config.ts', { into });
@@ -46,7 +48,10 @@ describe.each([
       return request.id;
     };
     const ofLeft = await staffedProject(app, approver, team, 'Jasper');
-    for (const person of team) await submitted(person, ofLeft.id);
+    for (const person of team) {
+      await submitted(person, ofLeft.id);
+      await person.user.create('psa_expense', { name: 'Jasper train', psa_project: ofLeft.id, expense_date: '2026-03-04', amount: 84.5, status: 'submitted' });
+    }
 
     const [user] = await app.users(1);
     const [{ id }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${user.email}'`);
@@ -73,7 +78,8 @@ describe.each([
     expect(Object.keys(row).filter((field) => closed(object).includes(field)), `${door}: fields of ${object}`).toEqual([]);
 
   test('the positions had opened prices and cost', () => {
-    const shown = (name: string) => MONEY.filter((field) => before[name].some((request) => field in (request.payload ?? {})));
+    const shown = (name: string, object = 'psa_timesheet') => MONEY.filter((field) => before[name].filter(isOf(object)).some((request) => field in (request.payload ?? {})));
+    for (const name of ['member', 'manager', 'lead', 'finance', 'approver']) expect(shown(name, 'psa_expense'), name).toEqual(['amount']);
     expect(shown('member')).toEqual([]);
     for (const name of ['manager', 'lead', 'approver']) expect(shown(name), name).toEqual(['total_bill_amount']);
     expect(shown('finance').sort()).toEqual(['project_cost', 'total_bill_amount', 'total_cost']);
@@ -94,12 +100,12 @@ describe.each([
     for (const object of NAMES) {
       const list = await user.call('POST', `/data/${object}/query`, {});
       const rows: Row[] = list.ok ? list.data.records : [];
-      // Only what waits for somebody's decision reaches them: the timesheet and its hours.
-      if (!['approver', 'handed'].includes(name) || !TIME.includes(object)) expect(rows, object).toEqual([]);
+      // Only what waits for somebody's decision reaches them: the timesheet and its hours, and expenses. Nobody was handed an expense.
+      if (!['approver', 'handed'].includes(name) || !DECIDED.includes(object) || (name === 'handed' && object === 'psa_expense')) expect(rows, object).toEqual([]);
       else expect(rows.length, object).toBeGreaterThan(0);
       for (const row of rows) {
         expectNoMoney(object, row, 'a list');
-        const { data } = expectOk(await user.call('GET', `/data/${object}/${row.id}?expand=${object === 'psa_timesheet' ? 'psa_project' : 'psa_project,psa_timesheet'}`), 'record');
+        const { data } = expectOk(await user.call('GET', `/data/${object}/${row.id}?expand=${object === 'psa_time_entry' ? 'psa_project,psa_timesheet' : 'psa_project'}`), 'record');
         expectNoMoney(object, data.record ?? data, 'a record');
         for (const field of MONEY) expect(JSON.stringify(data), 'a record with what it refers to').not.toContain(`"${field}"`);
       }
@@ -133,7 +139,7 @@ describe.each([
   test('with the position back they read what it opens', async () => {
     const { user, id } = left.finance;
     expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: id, position: POSITIONS.finance.position }), 'assign');
-    const [request] = await requests(user);
+    const request = (await requests(user)).find(isOf('psa_timesheet'))!;
     expect(request.payload).toMatchObject({ total_cost: 400, total_bill_amount: 800 });
   });
 });

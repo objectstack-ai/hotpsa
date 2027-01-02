@@ -2,6 +2,7 @@
 
 import type { Action } from '@objectstack/spec/ui';
 import { P } from '@objectstack/spec';
+import { sendBackTimesheet } from '../logic/send_back.js';
 
 /**
  * Send an approved timesheet back to Draft, with a reason, while none of its hours is on a closed day and its project is not over:
@@ -54,42 +55,8 @@ export const SendBackAction: Action = {
       },
     },
   },
-  body: {
-    language: 'js',
-    capabilities: ['api.read', 'api.write', 'api.transaction'],
-    source: `
-const refuse = (code, more) => Object.assign(new Error(), { code }, more);
-const refId = (value) => (typeof value === 'string' ? value : value && typeof value.id === 'string' ? value.id : '');
-const date = (value) => (typeof value === 'string' ? value.slice(0, 10) : '');
-const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
-if (reason === '') throw refuse('VALIDATION_FAILED');
-if (reason.length > 1000) throw refuse('VALIDATION_FAILED', { reason: 'long' });
-const user = ctx.user.id;
-const positions = (ctx.session && ctx.session.positions) || [];
-await ctx.api.transaction(async () => {
-  const [sheet] = await ctx.api.object('psa_timesheet').find({ where: { id: ctx.recordId }, fields: ['id', 'status', 'owner_id', 'entered_by', 'psa_project'], lockRows: true });
-  const own = [refId(sheet.owner_id), refId(sheet.entered_by)];
-  if (own.includes(user)) throw refuse('FORBIDDEN', { reason: 'own' });
-  const [project] = await ctx.api.object('psa_project').find({ where: { id: refId(sheet.psa_project) }, fields: ['id', 'project_manager', 'status'], lockRows: true });
-  const [settings] = await ctx.api.object('psa_settings').find({ fields: ['id', 'closed_through'], limit: 1, lockRows: true });
-  const manager = refId(project && project.project_manager);
-  if (manager !== user && !positions.includes('psa_delivery_lead')) {
-    const admin = positions.some((one) => ['platform_admin', 'org_owner', 'org_admin'].includes(one));
-    if (!admin || (manager !== '' && !own.includes(manager))) throw refuse('FORBIDDEN');
-    const directors = await ctx.api.object('sys_user_position').find({ where: { position: 'psa_delivery_lead' }, fields: ['user_id'] });
-    if (directors.some((one) => !own.includes(refId(one.user_id)))) throw refuse('FORBIDDEN');
-  }
-  if (sheet.status !== 'approved') throw refuse('RECORD_LOCKED', { reason: 'status' });
-  if (project && ['closed', 'cancelled'].includes(project.status)) throw refuse('RECORD_LOCKED', { reason: 'project' });
-  const closed = date(settings && settings.closed_through);
-  if (closed !== '') {
-    const [entry] = await ctx.api.object('psa_time_entry').find({ where: { psa_timesheet: sheet.id, entry_date: { $lte: closed } }, fields: ['id', 'entry_date'], limit: 1 });
-    if (entry) throw refuse('RECORD_LOCKED', { params: { closed, day: date(entry.entry_date) } });
-  }
-  await ctx.api.object('psa_timesheet').update({ id: sheet.id, status: 'draft', sent_back_reason: reason });
-});
-`,
-  },
+  handler: sendBackTimesheet,
+  capabilities: ['api.read', 'api.write', 'api.transaction'],
   successMessage: 'Timesheet {{ record.name }} is back in Draft.',
   refreshAfter: true,
 };

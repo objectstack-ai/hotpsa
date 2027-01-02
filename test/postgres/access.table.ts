@@ -28,11 +28,13 @@ export const READERS = {
   project_cost: ['manager', 'lead', 'finance'],
   /** Who sees cost: of the positions, Finance alone knows. An administrator without a position reads and sets it too. */
   mark: ['finance'],
+  /** What somebody paid for a project. Everybody enters it; whose they read is a question of the record. */
+  expense: ['member', 'manager', 'lead', 'finance'],
 } satisfies Record<string, Position[]>;
 export type Group = keyof typeof READERS;
 
 /** What the object itself asks for before it shows a field of the group. So it is closed to whoever holds no position that opens it, administrators too. */
-export const ASKED: Partial<Record<Group, string>> = { price: 'psa.see_price', finance: 'psa.see_people_cost', project_cost: 'psa.see_project_cost' };
+export const ASKED: Partial<Record<Group, string>> = { price: 'psa.see_price', finance: 'psa.see_people_cost', project_cost: 'psa.see_project_cost', expense: 'psa.see_expenses' };
 
 /** Sums over fields that are closed to whoever reads the sum, and for whom that is meant so. */
 export const TOTALS_ALONE: Record<string, Position[]> = { 'psa_project_cost.actual_labor_cost': ['manager', 'lead'] };
@@ -309,6 +311,32 @@ export const ACCESS: Record<string, ObjectAccess> = {
     values: async () => ({ week_start: PAST_MONDAYS.shift(), nothing_to_book: true }),
     change: { nothing_to_book: false },
   },
+
+  psa_expense: {
+    fields: {
+      everyone: ['name', 'psa_project', 'expense_date', 'is_rebilled', 'status', 'approver', 'sent_back_reason'],
+      expense: ['amount'],
+    },
+    rights: {
+      member: { read: 'own', create: true, edit: 'own', delete: true },
+      // What is submitted or approved on the projects that they manage now. The others are in `expense.test.ts`.
+      manager: {
+        read: 'project', create: true, edit: 'own', delete: true,
+        also: { readScope: 'org' },
+        only: [
+          { operation: 'select', using: 'owner_id == current_user.id' },
+          { operation: 'select', using: 'psa_project in current_user.psa_managed_project_ids && status in ["submitted", "approved"]' },
+          { operation: 'select', using: 'true', positions: ['platform_admin'] },
+        ],
+      },
+      lead: { read: 'all', create: true, edit: 'own', delete: true, only: [{ operation: 'select', using: 'true' }] },
+      finance: { read: 'all', create: true, edit: 'own', delete: true, only: [{ operation: 'select', using: 'true' }] },
+    },
+    record: async ({ project, person }) =>
+      (await person.user.create('psa_expense', { name: 'Train there', psa_project: project, expense_date: '2026-03-04', amount: 84.5, status: 'submitted' })).id,
+    values: async ({ project }) => ({ name: 'Train back', psa_project: project, expense_date: '2026-03-05', amount: 84.5 }),
+    change: { name: 'Changed' },
+  },
 };
 
 const fieldsOf = (object: string, reads: (group: Group) => boolean) =>
@@ -318,8 +346,9 @@ const fieldsOf = (object: string, reads: (group: Group) => boolean) =>
 export const fieldsFor = (object: string, positions: Position[]) =>
   fieldsOf(object, (group) => group === 'everyone' || READERS[group].some((one) => positions.includes(one)));
 
-/** The fields of an object that an administrator reads who does not hold Finance. */
-export const fieldsForAdministrator = (object: string) => fieldsOf(object, (group) => !(group in ASKED));
+/** The fields of an object that an administrator reads, who may hold positions too, but not Finance. */
+export const fieldsForAdministrator = (object: string, held: Position[] = []) =>
+  fieldsOf(object, (group) => !(group in ASKED) || READERS[group].some((one) => held.includes(one)));
 
 /** Every field that the table names for an object. */
 export const allFields = (object: string) => Object.values(ACCESS[object].fields).flat();
