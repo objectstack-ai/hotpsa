@@ -1,6 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { ObjectSchema, Field } from '@objectstack/spec/data';
+import { P } from '@objectstack/spec';
 import { SeePeopleCost } from '../security/capabilities.js';
 
 /**
@@ -34,6 +35,7 @@ export const JobCost = ObjectSchema.create({
       required: true,
       storage: { notNull: true },
       deleteBehavior: 'cascade',
+      uiReadonlyWhen: P`true`,
     }),
 
     psa_project_job: Field.lookup('psa_project_job', {

@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { ObjectSchema, Field } from '@objectstack/spec/data';
-import { P, cel } from '@objectstack/spec';
+import { F, P, cel } from '@objectstack/spec';
 import { PROJECT_BILLING_TYPE_OPTIONS, PROJECT_KIND_OPTIONS, PROJECT_STATUS_OPTIONS } from './_options.js';
 import { SeePrice } from '../security/capabilities.js';
 
@@ -176,19 +176,23 @@ export const Project = ObjectSchema.create({
       description: 'The billing cap on the day on which the project was confirmed.',
     }),
 
-    billable_labor_amount: Field.summary({
-      label: 'Billable Labor',
+    jobs_approved_amount: Field.summary({
+      label: 'Approved Amount of the Jobs',
       group: 'financials',
       requiredPermissions: [SeePrice.name],
       scale: 2,
       readonly: true,
-      summaryOperations: {
-        object: 'psa_timesheet',
-        field: 'total_bill_amount',
-        function: 'sum',
-        relationshipField: 'psa_project',
-        filter: { status: 'approved' },
-      },
+      hidden: true,
+      summaryOperations: { object: 'psa_project_job', field: 'approved_amount', function: 'sum', relationshipField: 'psa_project' },
+    }),
+
+    billable_labor_amount: Field.currency({
+      label: 'Billable Labor',
+      group: 'financials',
+      requiredPermissions: [SeePrice.name],
+      readonly: true,
+      expression: F`record.billing_type == null || record.billing_type == "non_billable" ? 0 : coalesce(record.jobs_approved_amount, 0)`,
+      description: 'The approved hours on billable jobs at their prices. Nothing while the project is not billable or has no billing type.',
     }),
 
     team_members: Field.lookup('sys_user', {

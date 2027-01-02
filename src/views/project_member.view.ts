@@ -27,8 +27,8 @@ export const ProjectMemberViews = defineView({
   },
 
   listViews: {
-    no_rate_card: {
-      name: 'no_psa_project_job',
+    without_job: {
+      name: 'without_job',
       type: 'grid',
       label: 'Without a Job',
       userActions: { editInline: true },

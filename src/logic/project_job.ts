@@ -2,10 +2,16 @@
 
 import type { HookContext } from '@objectstack/spec/data';
 import type { HookApi } from '../objects/_hook-api.js';
-import { bringBillableInStep, holdHoursOf, refId, todayIn } from './refs.js';
+import { refId, todayIn } from './refs.js';
 
 type Context = HookContext & { timezone?: string };
 type Doc = Record<string, unknown>;
+
+/** Two jobs of a project have two names. The project is held, so that nobody adds one of this name in the same moment. */
+async function refuseSameName(api: HookApi, project: string, name: unknown, self: unknown): Promise<void> {
+  const same = await api.object('psa_project_job').find({ where: { psa_project: project, name }, fields: ['id'], top: 2 });
+  if (same.some((one) => one.id !== self)) throw Object.assign(new Error(), { code: 'DUPLICATE_VALUE', params: { job: name } });
+}
 
 /** What `project_job_terms` of `project_job.hook.ts` does. */
 export async function keepJobTerms(ctx: Context): Promise<void> {
@@ -14,6 +20,12 @@ export async function keepJobTerms(ctx: Context): Promise<void> {
   if (!api || !input) return;
   const previous = (ctx.previous ?? {}) as Doc;
   const inserting = ctx.event === 'beforeInsert';
+  if (ctx.event === 'beforeRestore') {
+    await api.object('psa_project').find({ where: { id: refId(input.psa_project) }, fields: ['id'], lockRows: true });
+    await refuseSameName(api, refId(input.psa_project), input.name, input.id);
+    return;
+  }
+  if ('is_billable' in input) input.is_billable = input.is_billable !== false;
   if ('original_budget_hours' in input) {
     // The project is being confirmed: `project_terms.hook.ts` writes it, and holds the project.
     if (!inserting && ctx.session?.isSystem) return;
@@ -26,7 +38,6 @@ export async function keepJobTerms(ctx: Context): Promise<void> {
   if (!project || !card) return; // the platform says which one is missing
 
   // One after the other: whoever confirms the project holds it too.
-  if (!inserting && 'is_billable' in input) await holdHoursOf(api, project);
   const [held] = await api.object('psa_project').find({ where: { id: project }, fields: ['id', 'confirmed_on'], lockRows: true });
   const blank = (value: unknown): boolean => value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
   const asked = (key: string): boolean => (inserting ? blank(input[key]) : key in input && blank(input[key]));
@@ -38,8 +49,7 @@ export async function keepJobTerms(ctx: Context): Promise<void> {
   }
   if ('name' in input && typeof input.name === 'string') {
     input.name = input.name.trim();
-    const same = await api.object('psa_project_job').find({ where: { psa_project: project, name: input.name }, fields: ['id'], top: 2 });
-    if (same.some((one) => one.id !== previous.id)) throw Object.assign(new Error(), { code: 'DUPLICATE_VALUE', params: { job: input.name } });
+    await refuseSameName(api, project, input.name, previous.id);
   }
   if (!blank(input.budget_hours) && String(held?.confirmed_on ?? '').slice(0, 10) === todayIn(ctx.timezone)) {
     const stored = inserting ? null : await api.object('psa_project_job').findOne({ where: { id: previous.id }, fields: ['id', 'original_budget_hours'] });
@@ -52,8 +62,10 @@ export async function followJob(ctx: Context): Promise<void> {
   const api = ctx.api as HookApi | undefined;
   const input = (ctx.input ?? {}) as Doc;
   if (!api) return;
-  if (ctx.event === 'afterInsert') {
-    const job = (ctx.result ?? {}) as Doc;
+  if (ctx.event === 'afterInsert' || ctx.event === 'afterRestore') {
+    const job = { ...((ctx.previous ?? {}) as Doc), ...input, ...((ctx.result ?? {}) as Doc) };
+    // One that comes back together with its project brings its record along. One that was deleted alone gets a new one, with the usual cost of now.
+    if (ctx.event === 'afterRestore' && await api.object('psa_job_cost').findOne({ where: { psa_project_job: job.id }, fields: ['id'] })) return;
     const cost = await api.object('psa_project_cost').findOne({ where: { psa_project: refId(job.psa_project) }, fields: ['id'] });
     const card = await api.object('psa_rate_card').findOne({ where: { id: refId(job.rate_card) }, fields: ['id', 'cost_rate'] });
     await api.object('psa_job_cost').insert({ project_cost: cost?.id, psa_project_job: job.id, name: job.name, budget_cost_rate: card?.cost_rate ?? null });
@@ -65,10 +77,6 @@ export async function followJob(ctx: Context): Promise<void> {
     const cost = await api.object('psa_job_cost').findOne({ where: { psa_project_job: id }, fields: ['id'] });
     if (cost) await api.object('psa_job_cost').update({ id: String(cost.id), name: input.name }, { where: { id: cost.id } });
   }
-  if ('is_billable' in input) {
-    const project = await api.object('psa_project').findOne({ where: { id: refId(previous.psa_project) }, fields: ['id', 'billing_type'] });
-    await bringBillableInStep(api, project?.billing_type, [{ id, is_billable: input.is_billable }]);
-  }
 }
 
 /** What `project_job_deleted` of `project_job.hook.ts` does. Nobody is put on the job in that moment: the platform holds a record that another one is about to name. */
@@ -79,4 +87,11 @@ export async function clearJob(ctx: Context): Promise<void> {
   if (!api || !id) return;
   const cost = await api.object('psa_job_cost').findOne({ where: { psa_project_job: id }, fields: ['id'] });
   if (cost) await api.object('psa_job_cost').delete({ where: { id: cost.id } });
+}
+
+/** What `job_cost_place` of `project_job.hook.ts` does. */
+export async function keepJobCostPlace(ctx: Context): Promise<void> {
+  const input = (ctx.input ?? {}) as Doc;
+  const previous = (ctx.previous ?? {}) as Doc;
+  if ('project_cost' in input && refId(input.project_cost) !== refId(previous.project_cost)) throw Object.assign(new Error(), { code: 'VALIDATION_FAILED' });
 }

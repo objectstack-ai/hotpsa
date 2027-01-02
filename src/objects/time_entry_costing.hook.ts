@@ -23,6 +23,7 @@ const timeEntryCosting: Hook = {
         approved: { message: 'This timesheet has been approved, so its hours stay as they are.' },
         project_closed: { message: '{{project}} is Closed, so no hours can be booked on it. Book them on an open project.' },
         project_cancelled: { message: '{{project}} is Cancelled, so no hours can be booked on it. Book them on an open project.' },
+        job_gone: { message: 'The job of these hours has been deleted, so they cannot be restored. Enter them again on another job.' },
         restored: { message: 'The timesheet of these hours now has another person, project or period, so they cannot be restored to it. Enter them again where they belong.' },
       },
     },

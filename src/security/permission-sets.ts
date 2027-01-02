@@ -27,11 +27,11 @@ import { TIME_POLICIES, TIME_RIGHTS } from './time.rights.js';
 /** Money. `bill`: what the customer pays. `cost`: what people cost. `project_cost`: what a project costs, and its margin. */
 const MONEY_FIELDS = {
   bill: [
-    'psa_rate_card.bill_rate', 'psa_project_job.bill_rate',
+    'psa_rate_card.bill_rate', 'psa_project_job.bill_rate', 'psa_project_job.approved_at_price', 'psa_project_job.approved_amount',
     'psa_time_entry.bill_rate', 'psa_time_entry.bill_amount',
     'psa_timesheet.total_bill_amount',
     'psa_project.planned_revenue', 'psa_project.original_contract_value', 'psa_project.billing_cap', 'psa_project.original_billing_cap',
-    'psa_project.billable_labor_amount',
+    'psa_project.jobs_approved_amount', 'psa_project.billable_labor_amount',
   ],
   cost: [
     'psa_rate_card.cost_rate', 'psa_job_cost.budget_cost_rate',

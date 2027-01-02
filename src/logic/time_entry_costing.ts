@@ -3,8 +3,8 @@
 import type { HookContext } from '@objectstack/spec/data';
 import type { HookApi } from '../objects/_hook-api.js';
 import { roundToCent } from './money.js';
-import { onlyBillable, refId } from './refs.js';
-import { isBillable, jobOfHours } from './time_entry_job.js';
+import { onlyState, refId } from './refs.js';
+import { jobOfHours } from './time_entry_job.js';
 
 /** What `time_entry_costing.hook.ts` does. */
 export async function costTimeEntry(ctx: HookContext): Promise<void> {
@@ -36,23 +36,24 @@ export async function costTimeEntry(ctx: HookContext): Promise<void> {
   let stored = previous;
   const pick = (key: string): unknown => (key in input ? input[key] : stored[key]);
   const byPerson = Boolean(ctx.user?.id);
-  // `bringBillableInStep` holds all timesheets of the project, and changes nothing else of the hours.
-  if (ctx.event === 'beforeUpdate' && onlyBillable(ctx)) return;
+  // The timesheet is being saved, and holds itself.
+  if (ctx.event === 'beforeUpdate' && onlyState(ctx)) return;
 
   const sheetId = refId(pick('psa_timesheet'));
   if (!sheetId) return;
   if (ctx.event === 'afterRestore') {
     // By now its timesheet is back too, or was there all along. One that was deleted in the same moment is not.
-    if (await api.object('psa_timesheet').findOne({ where: { id: sheetId }, fields: ['id'] })) {
-      // It comes back as it was. The project or its job may say something else by now.
+    const back = await api.object('psa_timesheet').findOne({ where: { id: sheetId }, fields: ['id', 'status'] });
+    if (back) {
       const entry = { ...previous, ...input, ...((ctx.result as object | null) ?? {}) } as Record<string, unknown>;
-      const project = await api.object('psa_project').findOne({ where: { id: refId(entry.psa_project) }, fields: ['id', 'billing_type'] });
-      const job = refId(entry.psa_project_job) ? await api.object('psa_project_job').findOne({ where: { id: refId(entry.psa_project_job) }, fields: ['id', 'is_billable'] }) : null;
-      const billable = isBillable(project, job, entry.not_billable);
-      if (billable !== entry.is_billable) await api.object('psa_time_entry').update({ id: String(entry.id), is_billable: billable }, { where: { id: entry.id } });
+      if (entry.timesheet_status !== back.status) await api.object('psa_time_entry').update({ id: String(entry.id), timesheet_status: back.status }, { where: { id: entry.id } });
       return;
     }
     throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE', reason: 'timesheet' });
+  }
+  if (ctx.event === 'beforeRestore' && refId(input.psa_project_job)
+    && !(await api.object('psa_project_job').findOne({ where: { id: refId(input.psa_project_job) }, fields: ['id'] }))) {
+    throw Object.assign(new Error(), { code: 'RECORD_LOCKED', reason: 'job_gone' });
   }
   const fromId = ctx.event === 'beforeUpdate' ? refId(previous.psa_timesheet) : '';
   const sheetIds = [sheetId, fromId].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
@@ -148,32 +149,30 @@ export async function costTimeEntry(ctx: HookContext): Promise<void> {
   const again = ctx.event === 'beforeInsert' || moved || day !== storedDay || (given !== undefined && given !== refId(stored.psa_project_job));
   let costRate = amount(stored.cost_rate);
   let billRate = amount(stored.bill_rate);
-  if (again || 'not_billable' in input || 'is_billable' in input) {
-    const project = sheetProject
-      ? await api.object('psa_project').findOne({ where: { id: sheetProject }, fields: ['id', 'name', 'status', 'billing_type'] })
-      : null;
-    let job: Record<string, unknown> | null = null;
-    // A job of the project before is none here.
-    const chosen = given ?? (refId(stored.psa_project) === sheetProject ? refId(stored.psa_project_job) : '');
+  const hours = num(pick('hours'));
+  // Hours that were booked before a project was closed can be taken back, and no more are added.
+  const more = ctx.event === 'beforeUpdate' && hours > num(stored.hours);
+  if (again || more) {
+    const project = sheetProject ? await api.object('psa_project').findOne({ where: { id: sheetProject }, fields: ['id', 'name', 'status'] }) : null;
+    if (project && byPerson && !ctx.session?.isSystem && (project.status === 'closed' || project.status === 'cancelled')) {
+      throw Object.assign(new Error(), { code: 'RECORD_LOCKED', reason: `project_${project.status}`, params: { project: String(project.name ?? '') } });
+    }
     if (again && project) {
-      if (byPerson && !ctx.session?.isSystem && (project.status === 'closed' || project.status === 'cancelled')) {
-        throw Object.assign(new Error(), { code: 'RECORD_LOCKED', reason: `project_${project.status}`, params: { project: String(project.name ?? '') } });
-      }
-      job = await jobOfHours(api, project, sheetOwner || (ctx.user?.id ?? ''), chosen, byPerson);
+      // A job of the project before is none here.
+      const chosen = given ?? (refId(stored.psa_project) === sheetProject ? refId(stored.psa_project_job) : '');
+      const job = await jobOfHours(api, project, sheetOwner || (ctx.user?.id ?? ''), chosen, byPerson);
       const card = job ? await api.object('psa_rate_card').findOne({ where: { id: refId(job.rate_card) }, fields: ['id', 'cost_rate'] }) : null;
       costRate = amount(card?.cost_rate);
       billRate = amount(job?.bill_rate);
       input.psa_project_job = job ? job.id : null;
       input.cost_rate = costRate;
       input.bill_rate = billRate;
-    } else if (chosen) {
-      job = await api.object('psa_project_job').findOne({ where: { id: chosen }, fields: ['id', 'is_billable'] });
     }
-    if ('not_billable' in input) input.not_billable = input.not_billable === true;
-    input.is_billable = isBillable(project, job, pick('not_billable'));
   }
+  if (ctx.event === 'beforeInsert' || 'not_billable' in input) input.not_billable = input.not_billable === true;
+  // A copy, so that the job can sum its approved hours. `timesheet_state.hook.ts` keeps it in step.
+  input.timesheet_status = sheet.status;
 
-  const hours = num(pick('hours'));
   // Without a cost the hours have none, which is not zero.
   input.cost_amount = costRate === null ? null : roundToCent(hours * costRate);
   input.bill_amount = roundToCent(hours * (billRate ?? 0));

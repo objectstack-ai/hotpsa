@@ -1,19 +1,17 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import type { Hook } from '@objectstack/spec/data';
-import { clearJob, followJob, keepJobTerms } from '../logic/project_job.js';
+import { clearJob, followJob, keepJobCostPlace, keepJobTerms } from '../logic/project_job.js';
 
 /**
- * A job on a project (`project_job.object.ts`). As the system: who may edit the project need not be able to read the usual cost, or to edit the
- * hours on it.
+ * A job on a project (`project_job.object.ts`). As the system: who may edit the project need not be able to read the usual cost.
  *
- * ⛔ It holds the project, and for *Billable* its timesheets before that, in the order that `time_entry_turn.hook.ts` names. The job itself and
- * its record of cost come after the project.
+ * ⛔ It holds the project, in the order that `time_entry_turn.hook.ts` names. The job itself and its record of cost come after that.
  */
 const projectJobTerms: Hook = {
   name: 'project_job_terms',
   object: 'psa_project_job',
-  events: ['beforeInsert', 'beforeUpdate'],
+  events: ['beforeInsert', 'beforeUpdate', 'beforeRestore'],
   priority: 100,
   runAs: 'system',
   refusals: {
@@ -32,10 +30,10 @@ const projectJobTerms: Hook = {
 const projectJobFollow: Hook = {
   name: 'project_job_follow',
   object: 'psa_project_job',
-  events: ['afterInsert', 'afterUpdate'],
+  events: ['afterInsert', 'afterUpdate', 'afterRestore'],
   priority: 100,
   runAs: 'system',
-  description: 'Give a new job its record of cost, and bring Billable of its hours in step with the job.',
+  description: 'Give a job its record of cost, under the same name.',
   handler: followJob,
   capabilities: ['api.read', 'api.write'],
 };
@@ -51,4 +49,14 @@ const projectJobDeleted: Hook = {
   capabilities: ['api.read', 'api.write'],
 };
 
-export default [projectJobTerms, projectJobFollow, projectJobDeleted];
+const jobCostPlace: Hook = {
+  name: 'job_cost_place',
+  object: 'psa_job_cost',
+  events: ['beforeUpdate'],
+  priority: 100,
+  refusals: { VALIDATION_FAILED: { message: 'The cost of a job stays with the project of the job.', status: 400 } },
+  description: 'Keep the cost of a job under the project on which the job is.',
+  handler: keepJobCostPlace,
+};
+
+export default [projectJobTerms, projectJobFollow, projectJobDeleted, jobCostPlace];

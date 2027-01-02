@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { ObjectSchema, Field } from '@objectstack/spec/data';
-import { P } from '@objectstack/spec';
+import { F, P } from '@objectstack/spec';
 import { SeePrice } from '../security/capabilities.js';
 
 /**
@@ -10,7 +10,8 @@ import { SeePrice } from '../security/capabilities.js';
  * ⛔ Nothing that tells its cost stands here: that is in a record beside it, which fewer people read (`job_cost.object.ts`).
  *
  * An hour takes the price when it is booked (`time_entry_costing.hook.ts`), so another price here leaves the hours so far as they are. *Billable*
- * is another matter: it holds for all hours on the job, also those booked before (`project_job.hook.ts`).
+ * is another matter: it holds for all hours on the job, also those booked before. So nothing of it is written on the hours: the job sums them, and
+ * counts the sum or not.
  */
 export const ProjectJob = ObjectSchema.create({
   name: 'psa_project_job',
@@ -27,6 +28,7 @@ export const ProjectJob = ObjectSchema.create({
   fieldGroups: [
     { key: 'basic', label: 'Job', icon: 'hard-hat' },
     { key: 'budget', label: 'Budget', icon: 'gauge' },
+    { key: 'work', label: 'Work', icon: 'clock' },
   ],
 
   relatedLists: [
@@ -98,6 +100,32 @@ export const ProjectJob = ObjectSchema.create({
       scale: 2,
       readonly: true,
       description: 'The budget hours on the day on which the project was confirmed. A job that was added later has none.',
+    }),
+
+    approved_at_price: Field.summary({
+      label: 'Approved at Bill Rates',
+      group: 'work',
+      requiredPermissions: [SeePrice.name],
+      scale: 2,
+      readonly: true,
+      hidden: true,
+      summaryOperations: {
+        object: 'psa_time_entry',
+        field: 'bill_amount',
+        function: 'sum',
+        relationshipField: 'psa_project_job',
+        filter: { timesheet_status: 'approved', not_billable: false },
+      },
+      description: 'The approved hours at their prices, whether the job is billable or not.',
+    }),
+
+    approved_amount: Field.currency({
+      label: 'Approved Amount',
+      group: 'work',
+      requiredPermissions: [SeePrice.name],
+      readonly: true,
+      expression: F`record.is_billable == true ? coalesce(record.approved_at_price, 0) : 0`,
+      description: 'The approved hours at their prices, without those marked Not Billable. Nothing while the job is not billable.',
     }),
   },
 

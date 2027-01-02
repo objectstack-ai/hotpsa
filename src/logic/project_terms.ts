@@ -2,7 +2,7 @@
 
 import type { HookContext } from '@objectstack/spec/data';
 import type { HookApi } from '../objects/_hook-api.js';
-import { bringBillableInStep, holdHoursOf, refId, todayIn } from './refs.js';
+import { refId, todayIn } from './refs.js';
 
 type Context = HookContext & { timezone?: string };
 type Doc = Record<string, unknown>;
@@ -29,16 +29,7 @@ export async function keepProjectTerms(ctx: Context): Promise<void> {
 
   const previous = (ctx.previous ?? {}) as Doc;
   const id = refId(previous.id);
-  if (!['status', 'billing_type', ...KEPT.map(([current]) => current)].some((key) => key in input)) return;
-  if ('billing_type' in input) {
-    // ⛔ Staffing rows come before timesheets. `project_manager_needed` takes them for another manager, after this.
-    if ('project_manager' in input) {
-      const people = [refId(previous.project_manager), refId(input.project_manager)];
-      const rows = await api.object('psa_project_member').find({ where: { psa_project: id, person: { $in: people } }, fields: ['id'] });
-      for (const row of rows.map((one) => String(one.id)).sort()) await api.object('psa_project_member').find({ where: { id: row }, fields: ['id'], lockRows: true });
-    }
-    await holdHoursOf(api, id);
-  }
+  if (!['status', ...KEPT.map(([current]) => current)].some((key) => key in input)) return;
   const [held] = await api.object('psa_project').find({
     where: { id },
     fields: ['id', 'status', 'confirmed_on', ...KEPT.flat()],
@@ -59,13 +50,9 @@ export async function followProjectTerms(ctx: Context): Promise<void> {
   const api = ctx.api as HookApi | undefined;
   const input = (ctx.input ?? {}) as Doc;
   const id = refId(((ctx.previous ?? {}) as Doc).id);
-  if (!api || !id || !('confirmed_on' in input || 'billing_type' in input)) return;
-  const jobs = await api.object('psa_project_job').find({ where: { psa_project: id }, fields: ['id', 'is_billable', 'budget_hours', 'original_budget_hours'] });
-  if ('confirmed_on' in input) {
-    const planned = jobs.filter((job) => (job.budget_hours ?? null) !== null && (job.original_budget_hours ?? null) === null);
-    if (planned.length > 0) {
-      await api.object('psa_project_job').updateEach(planned.map((job) => ({ where: { id: String(job.id) }, data: { original_budget_hours: job.budget_hours } })));
-    }
-  }
-  if ('billing_type' in input) await bringBillableInStep(api, input.billing_type, jobs);
+  if (!api || !id || !('confirmed_on' in input)) return;
+  const jobs = await api.object('psa_project_job').find({ where: { psa_project: id }, fields: ['id', 'budget_hours', 'original_budget_hours'] });
+  const planned = jobs.filter((job) => (job.budget_hours ?? null) !== null && (job.original_budget_hours ?? null) === null);
+  if (planned.length === 0) return;
+  await api.object('psa_project_job').updateEach(planned.map((job) => ({ where: { id: String(job.id) }, data: { original_budget_hours: job.budget_hours } })));
 }
