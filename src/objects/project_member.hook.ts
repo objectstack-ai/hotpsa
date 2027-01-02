@@ -10,12 +10,13 @@ import type { HookApi } from './_hook-api.js';
  * The staffing is where it stands who manages a project; the project holds a copy. A manager
  * chosen on the project arrives here as a staffing row (`project_staffing.hook.ts`).
  * The turn and the sync run as the system: whoever staffs a project need not be able to edit it.
+ * A row that comes back from the recycle bin is judged and followed like a new one (`project_member_job.hook.ts` too).
  * A hook body runs with no module scope, so each one declares its own helpers.
  */
 const projectStaffingTurn: Hook = {
   name: 'project_staffing_turn',
   object: 'psa_project_member',
-  events: ['beforeInsert', 'beforeUpdate', 'beforeDelete'],
+  events: ['beforeInsert', 'beforeUpdate', 'beforeDelete', 'beforeRestore'],
   priority: 50,
   runAs: 'system',
   description: 'Let only one change at a time decide who is on a project, so that none of them overlooks another.',
@@ -43,7 +44,7 @@ const projectStaffingTurn: Hook = {
 const projectTeamSync: Hook = {
   name: 'project_team_sync',
   object: 'psa_project_member',
-  events: ['afterInsert', 'afterUpdate', 'afterDelete'],
+  events: ['afterInsert', 'afterUpdate', 'afterDelete', 'afterRestore'],
   priority: 100,
   runAs: 'system',
   description: 'Keep the project\'s Team and Project Manager in step with its staffing rows.',
@@ -100,7 +101,7 @@ const projectTeamSync: Hook = {
 const projectMemberUnique: Hook = {
   name: 'project_member_unique',
   object: 'psa_project_member',
-  events: ['beforeInsert', 'beforeUpdate'],
+  events: ['beforeInsert', 'beforeUpdate', 'beforeRestore'],
   priority: 100,
   refusals: {
     DUPLICATE_VALUE: {
