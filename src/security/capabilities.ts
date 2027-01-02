@@ -26,6 +26,13 @@ export const SeeProjectCost = defineCapability({
   description: 'Needed to see the cost and the margin of a project, beside a permission set that opens those fields. The positions Project Manager, Project Director and Project Accountant give both. Except for a project accountant, a person also needs Sees Cost, and a project manager sees only the projects that they manage.',
   scope: 'org',
 });
+/** What people paid for a project. Everybody with a position enters expenses; whose they read is decided by `expenses.rights.ts`. */
+export const SeeExpenses = defineCapability({
+  name: 'psa.see_expenses',
+  label: 'See Amounts of Expenses',
+  description: 'Needed to enter and to see the amount of an expense, beside a permission set that opens that field. Each of the four positions gives both. Whose expenses somebody sees is decided by the position and by who manages the project.',
+  scope: 'org',
+});
 /** Asked for by the actions that close time and open it again. An administrator holds it with the position too, and not by being one. */
 export const CloseTime = defineCapability({
   name: 'psa.close_time',

@@ -258,6 +258,23 @@ describe('an hour is billable', () => {
     }
     // Written hour by hour, one of these alone took the whole half minute that a hook has, and failed.
     expect(Date.now() - began).toBeLessThan(15_000);
+
+    // All of it in one moment: a week is approved, everybody books on, and the job and the billing type change. The 25 hours are added at 100.
+    const [waits] = await app.database.query<Row>(`select id, psa_timesheet from psa_time_entry where psa_project = '${id}' and owner_id = '${one.id}' and entry_date = '${day(2, 0)}' limit 1`);
+    expectOk(await patch(one.user, 'psa_timesheet', waits.psa_timesheet, { status: 'submitted' }), 'submit');
+    const [request] = await app.database.query<Row>(`select id from sys_approval_request where status = 'pending' and record_id = '${waits.psa_timesheet}'`);
+    const from = Date.now();
+    const answers = await Promise.all([
+      manager.user.call('POST', `/approvals/requests/${request.id}/approve`, { comment: 'ok' }),
+      ...crew.flatMap((person) => [day(4, 5), day(5, 5), day(17, 0)].map((date) => book(person.user, id, date, 1))),
+      patch(manager.user, 'psa_project_job', job, { is_billable: false }),
+      patch(lead.user, 'psa_project', id, { billing_type: 'time_and_materials' }),
+    ]);
+    expect(answers.filter((answer) => !answer.ok).map(refused)).toEqual([]);
+    expect((await state()).earned).toBe(0);
+    expectOk(await patch(manager.user, 'psa_project_job', job, { is_billable: true }), 'billable');
+    expect(await state()).toEqual({ earned: 7500, sheets: { sheets: 68, amount: 161_200 } });
+    expect(Date.now() - from).toBeLessThan(15_000);
   });
 
   test('and counts once its timesheet is approved, and no longer when that is undone', async () => {

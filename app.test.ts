@@ -78,6 +78,7 @@ describe('the project boots and serves what src/ holds', () => {
       psa_rate_card: 'green',
       psa_project_cost: 'green',
       psa_job_cost: 'green',
+      psa_expense: 'green',
     });
   });
 

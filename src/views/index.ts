@@ -11,3 +11,4 @@ export { TimesheetViews } from './timesheet.view.js';
 export { TimeEntryViews } from './time_entry.view.js';
 export { PersonWeekViews } from './person_week.view.js';
 export { SettingsViews } from './settings.view.js';
+export { ExpenseViews } from './expense.view.js';

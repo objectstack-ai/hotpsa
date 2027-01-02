@@ -34,7 +34,7 @@ export const Settings = ObjectSchema.create({
       group: 'basic',
       readonly: true,
       trackHistory: true,
-      description: 'Up to and including this day no hours are added, changed, moved or deleted. What was entered before can still be submitted, approved or rejected. A project accountant changes it with Close Time and Open Time Again.',
+      description: 'Up to and including this day no hours or expenses are added, changed, moved or deleted. What was entered before can still be submitted, approved or rejected. A project accountant changes it with Close Time and Open Time Again.',
     }),
 
     estimate_old_after: Field.number({
