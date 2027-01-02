@@ -140,6 +140,7 @@ for (const position of positions) {
     test(EXPORTERS.includes(position) ? 'exports what it reads' : 'exports nothing', async () => {
       const answer = await user().call('GET', `/data/${object}/export?format=json`);
       if (!EXPORTERS.includes(position)) return expect([answer.status, answer.code]).toEqual([403, 'EXPORT_NOT_PERMITTED']);
+      if (isClosed()) return expect([answer.status, answer.data]).toEqual([403, undefined]);
       const rows = (expectOk(answer, 'export').data as Row[]).filter((row) => all(object).includes(row.id));
       expect(rows.map((row) => row.id).sort(), 'the records in the export').toEqual(mine());
       for (const row of rows) checkFields(object, row, [position], 'an export');
@@ -230,7 +231,12 @@ test('no refusal tells a delivery lead what a rate card costs', async () => {
 });
 
 const readsAs = async (user: User, held: Position[], recordOf = (object: string) => records[object].member) => {
-  for (const object of NAMES) checkFields(object, record(expectOk(await user.call('GET', `/data/${object}/${recordOf(object)}`), object)), held, held.join(' and '));
+  for (const object of NAMES) {
+    const answer = await user.call('GET', `/data/${object}/${recordOf(object)}`);
+    // An object that is closed to each of the positions is closed to who holds them all.
+    if (held.every((position) => ACCESS[object].rights[position].read === 'none')) expect([answer.status, answer.data], object).toEqual([403, undefined]);
+    else checkFields(object, record(expectOk(answer, object)), held, held.join(' and '));
+  }
 };
 const alsoHolds = async (person: Person, position: Position) =>
   expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: person.id, position: POSITIONS[position].position }), 'assign');

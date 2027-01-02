@@ -15,6 +15,7 @@ export const ProjectCostViews = defineView({
       { field: 'actual_labor_cost', width: 160, align: 'right' },
       { field: 'gross_margin', width: 160, align: 'right' },
       { field: 'gross_margin_percent', width: 140, align: 'right' },
+      { field: 'cost_incomplete', width: 150, align: 'center' },
     ],
     sort: [{ field: 'name', order: 'asc' }],
     pagination: { pageSize: 50 },

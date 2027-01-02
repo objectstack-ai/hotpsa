@@ -38,7 +38,9 @@ export type Group = keyof typeof READERS;
 export const ASKED: Partial<Record<Group, string>> = { price: 'psa.see_price', finance: 'psa.see_people_cost', project_cost: 'psa.see_project_cost', expense: 'psa.see_expenses' };
 
 /** Sums over fields that are closed to whoever reads the sum, and for whom that is meant so. */
-export const TOTALS_ALONE: Record<string, Position[]> = { 'psa_project_cost.actual_labor_cost': ['manager', 'lead'] };
+export const TOTALS_ALONE: Record<string, Position[]> = {
+  'psa_project_cost.known_labor_cost': ['manager', 'lead'], 'psa_project_cost.entries_without_cost': ['manager', 'lead'],
+};
 
 /** What an action asks for, and who holds it. No field asks for one of these. */
 export const ACTS: Record<string, Position[]> = { 'psa.close_time': ['finance'] };
@@ -157,6 +159,23 @@ export const ACCESS: Record<string, ObjectAccess> = {
     change: { weekly_hours: 32 },
   },
 
+  // Of the positions, for Finance alone: the others do not even find out who has a cost of their own.
+  psa_person_cost: {
+    fields: { everyone: ['person', 'valid_from'], finance: ['cost_rate'] },
+    rights: {
+      member: { read: 'none' },
+      manager: { read: 'none' },
+      lead: { read: 'none' },
+      finance: { read: 'all', create: true, edit: 'all', delete: true },
+    },
+    record: async ({ id, person, finance }) => {
+      const one = await id(`select id from psa_person where "user" = '${person.id}'`);
+      return (await finance.user.create('psa_person_cost', { person: one, valid_from: '2026-06-01', cost_rate: 61 })).id;
+    },
+    values: async ({ id, person }) => ({ person: await id(`select id from psa_person where "user" = '${person.id}'`), valid_from: MONDAYS.shift(), cost_rate: 62 }),
+    change: { cost_rate: 63 },
+  },
+
   psa_project: {
     fields: {
       everyone: [
@@ -180,7 +199,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
   psa_project_cost: {
     fields: {
       everyone: ['name', 'psa_project', 'project_manager'],
-      project_cost: ['actual_labor_cost', 'gross_margin', 'gross_margin_percent'],
+      project_cost: ['actual_labor_cost', 'known_labor_cost', 'entries_without_cost', 'cost_incomplete', 'gross_margin', 'gross_margin_percent'],
     },
     // Of people who are marked with *Sees Cost*. What becomes of the others is in `project-cost.test.ts`. Asked anew on each read: that the person
     // is among the people, active and marked, and for a project manager that they manage the project now.
@@ -283,7 +302,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
     fields: {
       everyone: ['name', 'psa_project', 'period_start', 'period_end', 'status', 'approver', 'entered_by', 'sent_back_reason', 'total_hours', 'not_billable_hours', 'notes'],
       price: ['total_bill_amount'],
-      finance: ['total_cost', 'project_cost'],
+      finance: ['total_cost', 'known_cost', 'entries_without_cost', 'project_cost'],
     },
     rights: {
       member: { read: 'own', create: true, edit: 'own', delete: true },
@@ -309,7 +328,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
     fields: {
       everyone: ['psa_project', 'psa_project_job', 'entry_date', 'psa_timesheet', 'hours', 'not_billable', 'is_billable', 'timesheet_status', 'notes'],
       price: ['bill_rate', 'bill_amount'],
-      finance: ['cost_rate', 'cost_amount'],
+      finance: ['cost_rate', 'cost_amount', 'cost_source'],
     },
     rights: {
       member: { read: 'own', create: true, edit: 'own', delete: true },

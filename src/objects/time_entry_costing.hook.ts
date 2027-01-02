@@ -5,7 +5,7 @@ import { costTimeEntry } from '../logic/time_entry_costing.js';
 
 /**
  * `time_entry_costing` (as the system, since the person may not read the cost rate) copies
- * price and cost of the job, keeps the amounts, and holds the entry to its timesheet: an
+ * the price of the job and what the hour costs (`src/logic/person_cost.ts`), keeps the amounts, and holds the entry to its timesheet: an
  * entry is saved before the week is submitted, and is in it, or it is refused. Which job it is: `src/logic/time_entry_job.ts`.
  */
 const timeEntryCosting: Hook = {
@@ -58,7 +58,7 @@ const timeEntryCosting: Hook = {
       },
     },
   },
-  description: 'Find the job of the hours, copy its price and cost, keep cost and amount to bill, and keep entries inside an open timesheet.',
+  description: 'Find the job of the hours, copy its price and what the person costs on that day, keep cost and amount to bill, and keep entries inside an open timesheet.',
   handler: costTimeEntry,
   capabilities: ['api.read', 'api.write'],
 };
