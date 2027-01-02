@@ -40,10 +40,12 @@ pnpm install
 pnpm dev
 ```
 
-Open `http://localhost:3000/_console/` and sign in as `admin@objectos.ai` / `admin123`. This account exists only for trying, and is a Project Accountant, so it sees prices, cost and margin.
+Open `http://localhost:3000/_console/` and sign in as `admin@objectos.ai` / `admin123`. This account is a Project Accountant, so it sees prices, cost and margin.
 
 The first start takes about half a minute. It loads a made-up company at work: eight people, eight projects and eight weeks of hours, some of them waiting for approval. It prints four
-people to sign in as, with the same password, so that you can see what each position sees. What you change is still there at the next start, except the staffing of a project manager, whose job and
+people to sign in as, with the same password, so that you can see what each position sees. ⚠️ These five accounts exist only under `pnpm dev`, because their password is public. An installation has none of them.
+
+What you change is still there at the next start, except the staffing of a project manager, whose job and
 share are set again.
 
 ## Run your own
@@ -76,5 +78,5 @@ The sample projects are left out by a server with `NODE_ENV=development`.
 HotPSA is licensed under [AGPL-3.0 only](LICENSE). Copyright (C) 2027 ObjectStack AI LLC. The text of the licence decides. For other terms there is a
 commercial licence: [sales@objectstack.ai](mailto:sales@objectstack.ai).
 
-The project, staffing and time model was adapted from the Project Delivery module of [HotCRM](https://github.com/objectstack-ai/hotcrm), which is under Apache-2.0. So are the skills in `.claude/skills/`, which come from
+Parts of it, such as the project, staffing and time model, were adapted from [HotCRM](https://github.com/objectstack-ai/hotcrm), which is under Apache-2.0. So are the skills in `.claude/skills/`, which come from
 [ObjectStack](https://github.com/objectstack-ai/objectstack); [their licence](.claude/skills/LICENSE) is the text of both.

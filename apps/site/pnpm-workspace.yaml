@@ -6,3 +6,8 @@ allowBuilds:
   sharp: true
 # Its script only checks the downloaded program, which works without it.
 ignoredBuiltDependencies: [workerd]
+# Patched versions that Next and wrangler do not ask for yet. Delete a line once they do.
+overrides:
+  postcss: ^8.5.35
+  sharp: ^0.35.6
+  ws: ^8.23.4
