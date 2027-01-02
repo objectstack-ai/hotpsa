@@ -3,7 +3,7 @@
 import { defineView } from '@objectstack/spec/ui';
 
 /**
- * Staffing, grouped by project, and the rows with no rate card (booked at zero cost).
+ * Staffing, grouped by project, and the rows without a job, who can book no hours.
  */
 export const ProjectMemberViews = defineView({
   list: {
@@ -16,11 +16,10 @@ export const ProjectMemberViews = defineView({
       { field: 'person', width: 180, link: true, pinned: 'left' },
       { field: 'psa_project', width: 240 },
       { field: 'responsibility', width: 160 },
-      { field: 'rate_card', width: 180 },
+      { field: 'psa_project_job', width: 180 },
       { field: 'allocation_percent', width: 120, align: 'right' },
       { field: 'start_date', width: 120 },
       { field: 'end_date', width: 120 },
-      { field: 'is_billable', width: 100, align: 'center' },
     ],
     grouping: { fields: [{ field: 'psa_project', order: 'asc', collapsed: false }] },
     sort: [{ field: 'person_name', order: 'asc' }],
@@ -29,27 +28,26 @@ export const ProjectMemberViews = defineView({
 
   listViews: {
     no_rate_card: {
-      name: 'no_rate_card',
+      name: 'no_psa_project_job',
       type: 'grid',
-      label: 'No Rate Card',
+      label: 'Without a Job',
       userActions: { editInline: true },
       data: { provider: 'object', object: 'psa_project_member' },
       columns: [
         { field: 'person', width: 180, link: true, pinned: 'left' },
         { field: 'psa_project', width: 240 },
         { field: 'responsibility', width: 160 },
-        { field: 'rate_card', width: 180 },
+        { field: 'psa_project_job', width: 180 },
         { field: 'start_date', width: 120 },
         { field: 'end_date', width: 120 },
-        { field: 'is_billable', width: 100, align: 'center' },
       ],
-      filter: [{ field: 'rate_card', operator: 'is_empty' }],
+      filter: [{ field: 'psa_project_job', operator: 'is_empty' }],
       grouping: { fields: [{ field: 'psa_project', order: 'asc', collapsed: false }] },
       sort: [{ field: 'person_name', order: 'asc' }],
       pagination: { pageSize: 50 },
       emptyState: {
-        title: 'Nobody without a rate card to show',
-        message: 'This list holds the people staffed without a rate card.',
+        title: 'Everybody is on a job',
+        message: 'This list holds the people who are on a project without a job. They read the project, and cannot book hours on it.',
       },
     },
   },

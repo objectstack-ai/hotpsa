@@ -6,8 +6,11 @@ import { SeePeopleCost, SeePrice } from '../security/capabilities.js';
 /**
  * A day's hours in a timesheet, with the cost and the amount to bill they stand for.
  *
- * A line names its project and date; its timesheet is found or created for it, and the
- * rates are copied once (`time_entry_costing.hook.ts`).
+ * A line names its project, its job there and its date; its timesheet is found or created for it. Cost and price are
+ * copied when it is first saved, and again when its project, job or date changes (`time_entry_costing.hook.ts`).
+ *
+ * The person says that an hour is not billable (`not_billable`). Whether it is, `is_billable` holds: the billing type of the project and
+ * the job have a say too, as they are now (`project_terms.hook.ts`, `project_job.hook.ts`).
  */
 export const TimeEntry = ObjectSchema.create({
   name: 'psa_time_entry',
@@ -19,7 +22,7 @@ export const TimeEntry = ObjectSchema.create({
 
   sharingModel: 'controlled_by_parent',
   nameField: 'entry_date',
-  highlightFields: ['psa_project', 'hours', 'is_billable'],
+  highlightFields: ['psa_project', 'psa_project_job', 'hours', 'is_billable'],
 
   fieldGroups: [
     { key: 'basic', label: 'Time Entry', icon: 'timer' },
@@ -31,6 +34,15 @@ export const TimeEntry = ObjectSchema.create({
       label: 'Project',
       group: 'basic',
       description: 'The project the hours are for. On a new line, the timesheet for this project and week is found or created for you.',
+    }),
+
+    psa_project_job: Field.lookup('psa_project_job', {
+      label: 'Job',
+      group: 'basic',
+      deleteBehavior: 'restrict',
+      dependsOn: ['psa_project'],
+      lookupFilters: [{ field: 'active', operator: 'eq', value: true }],
+      description: 'The job the hours are for. Filled in for you when you are on one job of the project. With several, choose one of yours.',
     }),
 
     entry_date: Field.date({
@@ -58,10 +70,18 @@ export const TimeEntry = ObjectSchema.create({
       max: 24,
     }),
 
+    not_billable: Field.boolean({
+      label: 'Not Billable',
+      group: 'basic',
+      defaultValue: false,
+      description: 'Tick it when the customer does not pay for these hours, although they pay for the job.',
+    }),
+
     is_billable: Field.boolean({
       label: 'Billable',
       group: 'basic',
-      defaultValue: true,
+      readonly: true,
+      description: 'Whether the customer pays for these hours: the billing type of the project, the job and the hours themselves all have to say so.',
     }),
 
     notes: Field.textarea({ label: 'Notes', group: 'basic' }),
@@ -99,6 +119,7 @@ export const TimeEntry = ObjectSchema.create({
   indexes: [
     { fields: ['psa_timesheet'] },
     { fields: ['psa_project'] },
+    { fields: ['psa_project_job'] },
     { fields: ['owner_id', 'entry_date'] },
     { fields: ['entry_date'] },
   ],

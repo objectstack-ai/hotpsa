@@ -29,7 +29,7 @@ export const Timesheet = ObjectSchema.create({
   ],
 
   relatedLists: [
-    { list: 'psa_time_entry', columns: ['entry_date', 'hours', 'is_billable', 'notes', 'cost_amount'] },
+    { list: 'psa_time_entry', columns: ['entry_date', 'psa_project_job', 'hours', 'is_billable', 'notes', 'cost_amount'] },
     '*',
   ],
 

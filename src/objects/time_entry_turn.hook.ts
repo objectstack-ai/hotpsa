@@ -131,7 +131,8 @@ const timeEntryMoveTurn: Hook = {
       top: 1,
     })).length > 0;
     if (await covered()) return;
-    await api.object('psa_project_member').find({ where: { psa_project: projectId, person: owner }, fields: ['id'], lockRows: true });
+    const rows = await api.object('psa_project_member').find({ where: { psa_project: projectId, person: owner }, fields: ['id'] });
+    for (const id of rows.map((row) => String(row.id)).sort()) await api.object('psa_project_member').find({ where: { id }, fields: ['id'], lockRows: true });
     if (await covered()) return; // started while this waited: `time_entry_costing.hook.ts` holds it before the projects
     const leaving = refId(previous.psa_timesheet);
     if (leaving) await api.object('psa_timesheet').find({ where: { id: leaving }, fields: ['id'], lockRows: true });

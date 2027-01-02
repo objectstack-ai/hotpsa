@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { expectOk, startApp, type RunningApp } from '../kit/app';
-import { people, staffedProject, type Person } from '../kit/people';
+import { addJob, people, putOnJob, staffedProject, type Person } from '../kit/people';
 
 let app: RunningApp;
 let manager: Person;
@@ -62,19 +62,19 @@ test('a timesheet made by hand in the same moment as a booking is not a second o
 test('bookings do not undo what the manager changes on the staffing in the same moment', async () => {
   const mondays = Array.from({ length: 12 }, (_, week) => new Date(Date.UTC(2026, 2, 2 + 7 * week)).toISOString().slice(0, 10));
   // One round alone misses the fault often: six people, one after the other, each with twelve new weeks at once.
-  const project = await staffedProject(app, manager, team, 'Not billed');
+  const project = await staffedProject(app, manager, team, 'Half the time');
   const rows = await app.database.query<{ id: string; person: string }>(`select id, person from psa_project_member where psa_project = '${project.id}'`);
   for (const person of team) {
     const { id } = rows.find((row) => row.person === person.id)!;
     const bookings = mondays.map((day) => book(person, project.id, day, 1));
     await new Promise((done) => setTimeout(done, 40)); // the bookings are waiting for each other
-    expectOk(await manager.user.call('PATCH', `/data/psa_project_member/${id}`, { is_billable: false }), 'not billable');
+    expectOk(await manager.user.call('PATCH', `/data/psa_project_member/${id}`, { allocation_percent: 50 }), 'half the time');
     for (const answer of await Promise.all(bookings)) expectOk(answer, 'book');
   }
-  const kept = await app.database.query<{ is_billable: boolean }>(
-    `select is_billable from psa_project_member where psa_project = '${project.id}' and person <> '${manager.id}'`,
+  const kept = await app.database.query<{ allocation_percent: string }>(
+    `select allocation_percent from psa_project_member where psa_project = '${project.id}' and person <> '${manager.id}'`,
   );
-  expect(kept.map((row) => row.is_billable)).toEqual(Array(6).fill(false));
+  expect(kept.map((row) => Number(row.allocation_percent))).toEqual(Array(6).fill(50));
 });
 
 test('who starts a week is not named as the one who last changed the staffing', async () => {

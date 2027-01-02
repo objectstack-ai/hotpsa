@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import * as objects from '../../src/objects/index';
 import { expectOk, startApp, type Answer, type RunningApp, type User } from '../kit/app';
-import { people, staffedProject, type Person } from '../kit/people';
+import { inPeople, people, staffedProject, type Person } from '../kit/people';
 import { ACCESS, allFields, EXPORTERS, fieldsFor, fieldsForAdministrator, PLATFORM_FIELDS, POSITIONS, unknownField, type Place, type Position, type Reach } from './access.table';
 
 /**
@@ -31,7 +31,7 @@ const newcomer = async () => {
   return { user, id: await id(`select id from sys_user where email = '${user.email}'`) };
 };
 /** Finance marks somebody, so that they read the cost of the projects they manage or direct. */
-const seesCost = (person: Person) => who.finance.user.create('psa_person', { user: person.id, sees_cost: true });
+const seesCost = (person: Person) => inPeople(app, person, { sees_cost: true });
 /** A project, as the place of each one on its team. */
 const at = async (name: string, manager: Person, team: Person[]) => {
   const { id: project } = await staffedProject(app, manager, team, name);
@@ -308,8 +308,8 @@ describe('somebody with several rights reads what any of them opens', () => {
     await alsoHolds({ user, id }, 'manager');
     for (const object of NAMES) {
       const read = await user.call('GET', `/data/${object}/${records[object].member}`);
-      // The position shows them cost and margin, and so of the projects alone that they manage, once they are marked.
-      if (object === 'psa_project_cost') expect(read.status, object).toBe(404);
+      // The position shows them cost and margin, and so of the projects alone that they manage, once they are marked. The cost of a job stands under that.
+      if (['psa_project_cost', 'psa_job_cost'].includes(object)) expect(read.status, object).toBe(404);
       else expectOk(read, `${object} as a manager too`);
     }
     await alsoHolds({ user, id }, 'finance');

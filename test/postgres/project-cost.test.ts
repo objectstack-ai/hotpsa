@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp, type User } from '../kit/app';
 import { NightlyFlow } from '../../src/flows/nightly.flow';
-import { people, rateCard, staffedProject, type Person } from '../kit/people';
+import { addJob, inPeople, people, putOnJob, staffedProject, type Person } from '../kit/people';
 
 /**
  * Who reads the cost and the margin of a project, and that it follows each change at once: rules 1, 2, 5 and 6 and example 27 of the design
@@ -28,7 +28,7 @@ const costOf = async (project: string) => (await one(`select id from psa_project
 const personOf = async ({ id }: Person) => (await one(`select id from psa_person where "user" = '${id}'`)).id as string;
 /** Puts somebody among the people, marked with *Sees Cost*. */
 const marked = async (...those: Person[]) => {
-  for (const { id } of those) await finance.user.create('psa_person', { user: id, sees_cost: true });
+  for (const person of those) await inPeople(app, person, { sees_cost: true });
 };
 const setPerson = async (person: Person, change: Row) => expectOk(await finance.user.call('PATCH', `/data/psa_person/${await personOf(person)}`, change), 'change the person');
 const give = async ({ id }: Person, position: string) => expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: id, position }), 'give the position');
@@ -204,12 +204,11 @@ test('whoever made the project, or its first booking, reads its cost no more tha
   const [lead] = await people(app, 1, DIRECTOR);
   const [worker] = await people(app, 1, 'psa_team_member');
   await marked(maker, worker);
-  const card = await rateCard(app, 'Dune card');
   const customer = await maker.user.create('psa_customer', { name: 'Dune customer' });
   const values = { psa_customer: customer.id, kind: 'delivery', billing_type: 'fixed_fee', project_manager: manager.id, planned_revenue: 500 };
   const { id } = await maker.user.create('psa_project', { name: 'Dune', ...values });
   await lead.user.create('psa_project', { name: 'Dune two', ...values });
-  await manager.user.create('psa_project_member', { psa_project: id, person: worker.id, responsibility: 'consultant', rate_card: card.id });
+  await putOnJob(app, manager, id, worker, await addJob(app, manager, id, 'Dune job'));
   await worker.user.create('psa_time_entry', { psa_project: id, entry_date: '2026-03-04', hours: 8 });
   // The team member has the mark, and holds no position that opens cost.
   for (const person of [maker, worker, lead, manager]) for (const name of ['Dune', 'Dune two']) await expectNothing(person, name);

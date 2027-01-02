@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp } from '../kit/app';
-import { people, staffedProject, type Person } from '../kit/people';
+import { inPeople, people, staffedProject, type Person } from '../kit/people';
 
 let app: RunningApp;
 let before: Person; // manages a project first
@@ -50,8 +50,9 @@ const EVERYTHING = { timesheet: 200, request: 200, inbox: true };
 
 /** `after` is staffed as a project manager beside `before`, who stays the manager until `leave`. */
 const join = async (project: string) => {
-  const [row] = await app.database.query<{ rate_card: string }>(`select rate_card from psa_project_member where psa_project = '${project}' limit 1`);
-  const staffing = { psa_project: project, person: after.id, responsibility: 'project_manager', rate_card: row.rate_card };
+  const [row] = await app.database.query<{ psa_project_job: string }>(`select psa_project_job from psa_project_member where psa_project = '${project}' limit 1`);
+  const staffing = { psa_project: project, person: after.id, responsibility: 'project_manager', psa_project_job: row.psa_project_job };
+  await inPeople(app, after);
   return lead.user.call('POST', '/data/psa_project_member', staffing);
 };
 const leave = async (project: string) => {

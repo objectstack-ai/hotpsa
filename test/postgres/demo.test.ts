@@ -58,7 +58,7 @@ describe('the demo of `pnpm dev`', () => {
   const costOf = async (name: string) =>
     Number((await database.query<{ cost: string }>(`select actual_labor_cost as cost from psa_project_cost where name = '${name}'`))[0].cost);
   const counted = async () => {
-    const tables = ['sys_user', 'sys_user_position', 'psa_person', 'psa_customer', 'psa_contact', 'psa_rate_card', 'psa_project', 'psa_project_member', 'psa_timesheet', 'psa_time_entry', 'sys_approval_request', 'sys_approval_action'];
+    const tables = ['sys_user', 'sys_user_position', 'psa_person', 'psa_customer', 'psa_contact', 'psa_rate_card', 'psa_project', 'psa_project_job', 'psa_job_cost', 'psa_project_member', 'psa_timesheet', 'psa_time_entry', 'sys_approval_request', 'sys_approval_action'];
     const [row] = await database.query<Record<string, string>>(`select ${tables.map((name) => `(select count(*) from ${name}) as ${name}`).join(', ')}`);
     return Object.fromEntries(Object.entries(row).map(([name, count]) => [name, Number(count)]));
   };
@@ -76,7 +76,7 @@ describe('the demo of `pnpm dev`', () => {
     expect(log).not.toMatch(/\[SeedLoader\] Cannot|dropped record|Failed to load plugin/);
     // Nine users: the eight of the demo and the administrator.
     expect(await counted()).toMatchObject({
-      sys_user: 9, psa_person: 8, psa_customer: 4, psa_contact: 4, psa_rate_card: 5, psa_project: 8, psa_project_member: 26, psa_timesheet: 140, psa_time_entry: 503,
+      sys_user: 9, psa_person: 8, psa_customer: 4, psa_contact: 4, psa_rate_card: 5, psa_project: 8, psa_project_job: 13, psa_job_cost: 13, psa_project_member: 26, psa_timesheet: 140, psa_time_entry: 503,
     });
     expect(await database.query('select name, status from psa_project order by name')).toEqual(
       ['active', 'active', 'active', 'draft', 'active', 'on_hold', 'active', 'completed'].map((status, i) => ({ name: PROJECTS[i], status })),
@@ -85,8 +85,8 @@ describe('the demo of `pnpm dev`', () => {
       { status: 'approved', weeks: 119 }, { status: 'draft', weeks: 14 }, { status: 'rejected', weeks: 1 }, { status: 'submitted', weeks: 6 },
     ]);
     // Route Planning Assessment, by hand from `src/data/company.seed.ts`:
-    //   Marcus 20 + 20 + 16 +  9 =  65 h, cost 880 a day =  110 an hour  7,150, billed at 1,600 a day = 200 an hour  13,000
-    //   Elena  36 + 36 + 35 + 15 = 122 h, the same rate card            13,420                                       24,400
+    //   Marcus 20 + 20 + 16 +  9 =  65 h, at 110 an hour                 7,150, billed at 200 an hour                  13,000
+    //   Elena  36 + 36 + 35 + 15 = 122 h, the same job                  13,420                                       24,400
     //   Tom    16 + 14 + 15 +  7 =  52 h at 65                            3,380                  at 130               6,760
     //   Yuki   13 + 14 + 14 +  7 =  48 h at 65                            3,120                  at 130               6,240
     //                              287 h                                 27,070                                      50,400
@@ -108,9 +108,9 @@ describe('the demo of `pnpm dev`', () => {
       from psa_project p where status = 'active' and project_manager is not null`);
     expect(teams).toHaveLength(5);
     for (const { others } of teams) expect([2, 3, 4]).toContain(others);
-    // Whoever books has a rate card, and is not alone on it: its cost would tell what they cost.
-    expect(await database.query(`select person_name from psa_project_member m where rate_card is null and exists (select 1 from psa_timesheet t where t.psa_project = m.psa_project)`)).toEqual([]);
-    expect(await database.query('select rate_card from psa_project_member where rate_card is not null group by psa_project, rate_card having count(*) < 2')).toEqual([]);
+    // Whoever books has a job, and is not alone on it: its cost would tell what they cost.
+    expect(await database.query(`select person_name from psa_project_member m where psa_project_job is null and exists (select 1 from psa_timesheet t where t.psa_project = m.psa_project)`)).toEqual([]);
+    expect(await database.query('select psa_project_job from psa_project_member where psa_project_job is not null group by psa_project_job having count(*) < 2')).toEqual([]);
     // Eight weeks and this one, each from a Monday to a Sunday, and no hours on a day to come.
     const [weeks] = await database.query(`
       select count(distinct period_start)::int as weeks, bool_and(extract(isodow from period_start) = 1 and period_end::date - period_start::date = 6) as whole,

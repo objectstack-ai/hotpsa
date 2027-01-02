@@ -1,0 +1,113 @@
+// Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
+
+import { ObjectSchema, Field } from '@objectstack/spec/data';
+import { P } from '@objectstack/spec';
+import { SeePrice } from '../security/capabilities.js';
+
+/**
+ * A job on a project: the capacity in which people work on it, such as architect or consultant. It carries the price.
+ *
+ * ⛔ Nothing that tells its cost stands here: that is in a record beside it, which fewer people read (`job_cost.object.ts`).
+ *
+ * An hour takes the price when it is booked (`time_entry_costing.hook.ts`), so another price here leaves the hours so far as they are. *Billable*
+ * is another matter: it holds for all hours on the job, also those booked before (`project_job.hook.ts`).
+ */
+export const ProjectJob = ObjectSchema.create({
+  name: 'psa_project_job',
+  label: 'Job',
+  pluralLabel: 'Jobs',
+  icon: 'hard-hat',
+  color: 'teal',
+  description: 'A job on a project, with its price and its budget of hours',
+
+  sharingModel: 'controlled_by_parent',
+  nameField: 'name',
+  highlightFields: ['psa_project', 'bill_rate', 'is_billable', 'budget_hours', 'active'],
+
+  fieldGroups: [
+    { key: 'basic', label: 'Job', icon: 'hard-hat' },
+    { key: 'budget', label: 'Budget', icon: 'gauge' },
+  ],
+
+  relatedLists: [
+    { list: 'psa_project_member', columns: ['person', 'responsibility', 'allocation_percent', 'start_date', 'end_date'] },
+    { list: 'psa_time_entry', columns: ['entry_date', 'owner_id', 'hours', 'is_billable', 'notes'] },
+    '*',
+  ],
+
+  fields: {
+    psa_project: Field.masterDetail('psa_project', {
+      label: 'Project',
+      group: 'basic',
+      required: true,
+      storage: { notNull: true },
+      deleteBehavior: 'cascade',
+      uiReadonlyWhen: P`has(record.id) && record.id != null`,
+    }),
+
+    rate_card: Field.lookup('psa_rate_card', {
+      label: 'Rate Card',
+      group: 'basic',
+      required: true,
+      deleteBehavior: 'restrict',
+      lookupFilters: [{ field: 'active', operator: 'eq', value: true }],
+      uiReadonlyWhen: P`has(record.id) && record.id != null`,
+      description: 'The job that is sold here. It gives the name and the price, which can both be changed for this project. It cannot be changed later.',
+    }),
+
+    name: Field.text({
+      label: 'Job',
+      group: 'basic',
+      maxLength: 120,
+      description: 'What the job is called on this project. Left empty, it is the name on the rate card.',
+    }),
+
+    bill_rate: Field.currency({
+      label: 'Bill Rate',
+      group: 'basic',
+      requiredPermissions: [SeePrice.name],
+      min: 0,
+      description: 'What an hour is billed at. Left empty, it is the usual bill rate of the rate card. Another price holds for hours that are booked from then on.',
+    }),
+
+    is_billable: Field.boolean({
+      label: 'Billable',
+      group: 'basic',
+      defaultValue: true,
+      description: 'Whether the customer pays for the hours on this job. Changing it changes all hours on the job, also those of before.',
+    }),
+
+    active: Field.boolean({
+      label: 'Active',
+      group: 'basic',
+      defaultValue: true,
+      description: 'Untick it when nobody is to work on this job any more. What was booked on it stays.',
+    }),
+
+    budget_hours: Field.number({
+      label: 'Budget Hours',
+      group: 'budget',
+      scale: 2,
+      min: 0,
+      description: 'How many hours are planned for this job.',
+    }),
+
+    original_budget_hours: Field.number({
+      label: 'Budget Hours Agreed at the Start',
+      group: 'budget',
+      scale: 2,
+      readonly: true,
+      description: 'The budget hours on the day on which the project was confirmed. A job that was added later has none.',
+    }),
+  },
+
+  indexes: [
+    { fields: ['psa_project'] },
+    { fields: ['rate_card'] },
+  ],
+
+  enable: {
+    apiEnabled: true,
+    apiMethods: ['get', 'list', 'create', 'update', 'delete'],
+  },
+});
