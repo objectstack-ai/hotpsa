@@ -23,7 +23,7 @@ const ask = (monday: string, user: User = app.owner) => user.action('psa_person_
 const said = ({ status, code, message }: Answer) => [status, code, message];
 const closedFor = (day: string) => [
   409, 'RECORD_LOCKED',
-  `Time is closed through ${day}, so hours of that week can no longer be entered, and nobody is asked for them any more. To ask for it, have a project accountant open days of that week again.`,
+  `Time is closed through ${day}, so hours of that week can no longer be entered, and nobody is asked for them any more. What was entered before can still be submitted. To ask for it, have a project accountant open days of that week again.`,
 ];
 const asked = async (week: string) =>
   (await app.database.query<{ person: string }>(`select person from psa_person_week where week_start::date = '${week}' and checked_at is not null order by person`)).map((row) => row.person);
@@ -109,6 +109,8 @@ describe('a week that is asked for by hand while time is closed', () => {
     ]);
     expect((await book('2026-02-14')).code).toBe('RECORD_LOCKED');
     expectOk(await book('2026-02-15'), 'book on the day that it names');
+    await closeThrough('2026-02-15');
+    expect(said(await ask('2026-02-16')), 'closed after everybody was asked').toEqual(closedFor('2026-02-15'));
 
     await closeThrough('2026-02-02');
     expectOk(await ask('2026-02-09'), 'ask');
@@ -156,5 +158,21 @@ describe('a week that is asked for by hand while time is closed', () => {
     expectOk(await closing, 'close');
     await asking;
     expect(await asked('2026-02-23')).toContain(first.person);
+  });
+
+  test('whose last day is closed before the reminder is sent, reminds nobody', async () => {
+    await closeThrough('2026-01-28');
+    // No call can be timed to come between the two, so the database closes the week in the moment in which the first person is asked.
+    await app.database.query(`create function close_week() returns trigger language plpgsql as $$ begin update psa_settings set closed_through = '2026-02-01'; return null; end $$;
+      create trigger close_week after insert on psa_person_week execute function close_week()`);
+    try {
+      expect(said(await ask('2026-02-02'))).toEqual(closedFor('2026-02-01'));
+    } finally {
+      await app.database.query('drop trigger close_week on psa_person_week; drop function close_week()');
+    }
+    expect(await asked('2026-01-26')).toHaveLength(1);
+    const runs = () => app.database.query(`select r.status from sys_automation_run r join psa_person_week w on w.id = r.trigger_record_id where r.flow_name = 'timesheet_reminder' and w.week_start::date = '2026-01-26'`);
+    await expect.poll(runs, { timeout: 30_000 }).toEqual([{ status: 'completed' }]);
+    expect(await app.database.query(`select id from sys_inbox_message where title like '%January 26, 2026%'`)).toEqual([]);
   });
 });

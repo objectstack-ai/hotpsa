@@ -51,7 +51,7 @@ export const RemindForWeekAction: Action = {
   refusals: {
     VALIDATION_FAILED: { message: 'Choose a Monday that is not in the future. The week before it is asked for.', status: 400 },
     RECORD_LOCKED: {
-      message: 'Time is closed through {{closed}}, so hours of that week can no longer be entered, and nobody is asked for them any more. To ask for it, have a project accountant open days of that week again.',
+      message: 'Time is closed through {{closed}}, so hours of that week can no longer be entered, and nobody is asked for them any more. What was entered before can still be submitted. To ask for it, have a project accountant open days of that week again.',
       status: 409,
       params: ['closed'],
     },
