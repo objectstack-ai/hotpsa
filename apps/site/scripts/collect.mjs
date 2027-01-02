@@ -1,7 +1,8 @@
 // Collects what the site shows from the files that own it, so that nothing is written twice:
 //
 //   docs/manual/*.md   the manual                    → /docs/manual/…
-//   README.md          what it does, and trying it   → /docs/what, /docs/try
+//   docs/what-it-does.md  what it does, in full      → /docs/what
+//   README.md          trying it                     → /docs/try
 //   docs/ROADMAP.md    the versions and their state  → the home page
 //   content/           the pages only the site has
 //
@@ -32,6 +33,8 @@ const relink = (text, from) => {
   return text.replace(/\]\((?!https?:|mailto:|#|\/)([^)\s#]+)(#[^)\s]*)?\)/g, (_, path, hash = '') => {
     const file = new URL(path, `file:///${from}`).pathname.slice(1);
     if (!existsSync(join(repo, file))) fail(`${from}: ${path} leads nowhere`);
+    if (file === 'docs/what-it-does.md') return `](/docs/what${hash})`;
+    if (file === 'README.md' && hash === '#try-it') return '](/docs/try)';
     const page = /^docs\/manual\/([^/]+)\.md$/.exec(file)?.[1];
     return page ? `](/docs/manual/${page}${hash})` : `](${github}${file}${hash})`;
   });
@@ -39,30 +42,18 @@ const relink = (text, from) => {
 
 // ── The manual ──────────────────────────────────────────────────────────────
 // Plain Markdown that the app can show too: the title is its first line, and the sentence below it says what the page is for.
+const copy = (from, to) => {
+  const [, title, description, body] = /^# (.+)\n\n(.+)\n\n([\s\S]+)$/.exec(read(from)) ?? fail(`${from} does not begin with a title and one line of description`);
+  write(to, `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\n---\n\n${relink(body, from)}`);
+};
 const manual = ['administrator', 'project-accountant', 'project-director', 'project-manager', 'project-team-member', 'numbers'];
 for (const file of readdirSync(join(repo, 'docs/manual'))) if (!manual.includes(file.replace(/\.md$/, ''))) fail(`docs/manual/${file} is not in the menu: add it to scripts/collect.mjs`);
-for (const page of manual) {
-  const from = `docs/manual/${page}.md`;
-  const [, title, description, body] = /^# (.+)\n\n(.+)\n\n([\s\S]+)$/.exec(read(from)) ?? fail(`${from} does not begin with a title and one line of description`);
-  write(`docs/(manual)/manual/${page}.md`, `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\n---\n\n${relink(body, from)}`);
-}
+for (const page of manual) copy(`docs/manual/${page}.md`, `docs/(manual)/manual/${page}.md`);
+copy('docs/what-it-does.md', 'docs/(start)/what.md');
 
-// ── Sections of the README ──────────────────────────────────────────────────
-const readme = `${read('README.md')}\n## `;
-// A new section has to be shown, or named here as one that the site leaves out.
-const shown = ['What it does today', 'Not here yet', 'Run it'];
-const leftOut = ['Check a change', 'Origin', 'License'];
-const unknown = [...readme.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading).filter((heading) => ![...shown, ...leftOut].includes(heading));
-if (unknown.length > 0) fail(`README.md has a new section: ${unknown.join(', ')}. Show it, or add it to leftOut`);
-const section = (heading) => readme.split(`\n## ${heading}\n`)[1]?.split('\n## ')[0].trim() ?? fail(`README.md has no section "${heading}"`);
-const page = (path, title, description, body) => write(`docs/${path}.md`, `---\ntitle: ${title}\ndescription: ${description}\n---\n\n${relink(body, 'README.md')}\n`);
-page('(start)/what', 'What HotPSA Does', 'What it does today, who may see what, and what is not here yet.', `${section('What it does today')}\n\n## Not Here Yet\n\n${section('Not here yet')}`);
-page(
-  '(start)/try',
-  'Try the Demo Company',
-  'Start HotPSA on your own computer, with a small consulting firm in it.',
-  `You need [Node.js](https://nodejs.org) 24 and [pnpm](https://pnpm.io/installation) 10. Get HotPSA first:\n\n\`\`\`bash\ngit clone https://github.com/objectstack-ai/hotpsa.git\ncd hotpsa\n\`\`\`\n\nThen start it:\n\n${section('Run it')}`,
-);
+// ── Trying it, from the README ──────────────────────────────────────────────
+const tryIt = `${read('README.md')}\n## `.split('\n## Try it\n')[1]?.split('\n## ')[0].trim() ?? fail('README.md has no section "Try it"');
+write('docs/(start)/try.md', `---\ntitle: Try the Demo Company\ndescription: Start HotPSA on your own computer, with a small consulting firm in it.\n---\n\n${relink(tryIt, 'README.md')}\n`);
 
 // ── The pages of the site itself ────────────────────────────────────────────
 for (const file of readdirSync(join(site, 'content'), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => relative(join(site, 'content'), join(entry.parentPath, entry.name)))) {

@@ -37,7 +37,7 @@ it('a responsibility on a project is not called like a position, but for Project
   expect(options?.map(({ label }) => label).filter((label) => positions?.includes(label))).toEqual(['Project Manager']);
 });
 
-it.each(['README.md', 'listing/README.md'])('%s calls the app and the positions what the app calls them', (file) => {
+it.each(['docs/what-it-does.md', 'listing/README.md'])('%s calls the app and the positions what the app calls them', (file) => {
   const text = readFileSync(file, 'utf8');
   const [, rows] = text.match(/^\| Position \| Can \|\n.*\n((?:\|.*\n)+)/m)!;
   const names = [...rows.matchAll(/^\| ([^|]+) \|/gm)].map(([, name]) => name);
