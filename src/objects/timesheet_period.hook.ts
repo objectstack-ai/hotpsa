@@ -17,6 +17,7 @@ const timesheetPeriod: Hook = {
       status: 400,
       params: ['from', 'to'],
       reasons: {
+        no_day: { message: 'Write the days of a timesheet as year, month and day, such as 2026-01-31, and only days that exist.' },
         several_weeks: { message: 'A timesheet is always a whole week, from Monday to Sunday, and {{from}} and {{to}} are not in the same one. Create a timesheet for each week.' },
       },
     },
@@ -36,9 +37,12 @@ const timesheetPeriod: Hook = {
       const at = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(T.*)?$/.test(value) && Number.isFinite(Date.parse(value)) ? Date.parse(`${date(value)}T00:00:00Z`) : NaN;
       return Number.isFinite(at) && new Date(at).toISOString().startsWith(date(value)) ? new Date(at - ((new Date(at).getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10) : '';
     };
+    const isEmpty = (value: unknown): boolean => value === undefined || value === null || value === '';
+    if (isEmpty(input.period_start)) return; // the field is required, and says so itself
     const monday = mondayOf(input.period_start);
     const last = mondayOf(input.period_end);
-    if (!monday || (input.period_end && !last)) return; // the fields themselves refuse no day, and what is none
+    // ⛔ Nothing unread is handed on: the platform takes more forms of a date than this hook, and would save those days as they are.
+    if (!monday || (!last && !isEmpty(input.period_end))) throw Object.assign(new Error(), { code: 'VALIDATION_FAILED', reason: 'no_day' });
     if (last && last !== monday) {
       throw Object.assign(new Error(), { code: 'VALIDATION_FAILED', reason: 'several_weeks', params: { from: date(input.period_start), to: date(input.period_end) } });
     }

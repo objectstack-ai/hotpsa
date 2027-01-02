@@ -120,10 +120,17 @@ describe('a new timesheet', () => {
       expect(imported).toMatchObject({ ok: 0, errors: 1 });
       expect(JSON.stringify(imported)).toContain(SEVERAL(from, to)[2]);
     }
-    for (const values of [
-      {}, { period_end: '2025-08-10' }, { period_start: 'soon' }, { period_start: '2025-02-30' }, { period_start: '2025-08-05x' }, { period_start: '+002025-08-05' },
-      { period_start: '2025-08-05', period_end: 'later' }, { period_start: '2025-08-31', period_end: '2025-08-32' },
-    ]) expect((await create(team[4], values)).status, JSON.stringify(values)).toBe(400);
+    for (const values of [{}, { period_end: '2025-08-10' }, { period_start: '', period_end: '2025-08-31' }, { period_start: null, period_end: '2025-08-31' }]) {
+      expect((await create(team[4], values)).status, JSON.stringify(values)).toBe(400);
+    }
+    // The platform alone would take some of these, such as a time after a space, and save the days as they are.
+    const unread = ['soon', '2025-02-30', '2025-08-05x', '+002025-08-05', '2025-08-05 00:00:00', '2025-08-05 ', ' 2025-08-05', '2025-08-05Z', 0, false];
+    const NO_DAY = [400, 'VALIDATION_FAILED', 'Write the days of a timesheet as year, month and day, such as 2026-01-31, and only days that exist.'];
+    for (const day of unread) {
+      for (const values of [{ period_start: day }, { period_start: day, period_end: '2025-08-31' }, { period_start: '2025-08-05', period_end: day }]) {
+        expect(said(await create(team[4], values)), JSON.stringify(values)).toEqual(NO_DAY);
+      }
+    }
     expect(await daysOf(`owner_id = '${team[4].id}'`)).toEqual([]);
   });
 });
