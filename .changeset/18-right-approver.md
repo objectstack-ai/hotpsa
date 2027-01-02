@@ -9,6 +9,6 @@ A timesheet goes to whoever manages the project when it is submitted. Before, it
 - Nobody approves their own hours, or a timesheet that they created for somebody else. The new field *Entered By* shows who created a timesheet.
 - Project managers see a timesheet from the moment it is submitted, and no longer while it is a draft.
 
-**When a project gets another manager,** timesheets that are already waiting stay with the previous one, who can still open and decide them. To move one, the person recalls it and submits it again. The previous manager or an administrator can also hand the request on to somebody else in the Inbox. After that, the field *Approver* still names the previous manager: they go on seeing the timesheet, and the new one decides it but no longer finds it afterwards.
+**When a project gets another manager,** timesheets that are already waiting stay with the previous one, who can still open and decide them. To move one, the person recalls it and submits it again. The previous manager or an administrator can also hand the request on to somebody else in the Inbox. After that, the field *Approver* still names the previous manager, who no longer reads the timesheet. The one who was asked instead decides it, and the new manager reads it.
 
 Timesheets that were started before this update have no *Entered By*. Their approver is set again when they are submitted.
