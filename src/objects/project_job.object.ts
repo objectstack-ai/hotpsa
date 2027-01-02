@@ -14,6 +14,9 @@ import { SeePrice } from '../security/capabilities.js';
  * counts the sum or not. The billing type of the project has the same say when the amounts are read. On a job that is there it is changed with a
  * button that says so and asks first (`change_billable.action.ts`), and not in the form.
  *
+ * What is left follows from the estimate, or without one from the budget (`project_job_estimate.hook.ts`). It is stored, as lists filter by it, and worked
+ * out again with each booking, and every night.
+ *
  * Every hour is in one of three sums, by the state of its timesheet: approved, submitted, or not submitted (draft, rejected and sent back).
  */
 export const ProjectJob = ObjectSchema.create({
@@ -26,12 +29,14 @@ export const ProjectJob = ObjectSchema.create({
 
   sharingModel: 'controlled_by_parent',
   nameField: 'name',
-  highlightFields: ['psa_project', 'bill_rate', 'is_billable', 'budget_hours', 'active'],
+  highlightFields: ['psa_project', 'bill_rate', 'is_billable', 'budget_hours', 'hours_left', 'estimate_mark', 'active'],
+  actionLayout: { record: { pinned: ['estimate_hours_left'] } },
 
   fieldGroups: [
     { key: 'basic', label: 'Job', icon: 'hard-hat' },
     { key: 'budget', label: 'Budget', icon: 'gauge' },
     { key: 'work', label: 'Work', icon: 'clock' },
+    { key: 'estimate', label: 'Hours Left', icon: 'hourglass' },
   ],
 
   relatedLists: [
@@ -202,11 +207,83 @@ export const ProjectJob = ObjectSchema.create({
       expression: F`record.is_billable == true && record.psa_project.billing_type != null && record.psa_project.billing_type != "non_billable" ? coalesce(record.submitted_at_price, 0) : 0`,
       description: 'The submitted hours at their prices, without those marked Not Billable. Nothing while the job or the project is not billable.',
     }),
+
+    // Whoever writes it enters an estimate. The form does not offer it: `estimate_hours_left.action.ts`.
+    hours_left: Field.number({
+      label: 'Hours Left',
+      group: 'estimate',
+      scale: 2,
+      min: 0,
+      uiReadonly: true,
+      description: 'How many hours the job still needs: the expected hours without those approved or submitted. Without an estimate it is the budget hours without them. To change it, choose Estimate Hours Left.',
+    }),
+
+    amount_left: Field.currency({
+      label: 'Amount Left',
+      group: 'estimate',
+      requiredPermissions: [SeePrice.name],
+      readonly: true,
+      description: 'The hours left at the bill rate of the job. Nothing while the job or the project is not billable.',
+    }),
+
+    estimate_mark: Field.select({
+      label: 'Estimate',
+      group: 'estimate',
+      readonly: true,
+      options: [
+        { value: 'not_estimated', label: 'Not Estimated', color: '#64748B' },
+        { value: 'no_forecast', label: 'No Forecast', color: '#64748B' },
+        { value: 'missing', label: 'Estimate Missing', color: '#DC2626' },
+        { value: 'used_up', label: 'Used Up', color: '#DC2626' },
+        { value: 'out_of_date', label: 'Out of Date', color: '#EA580C' },
+      ],
+      description: 'Not Estimated: what is left comes from the budget hours. Estimate Missing and No Forecast: there are no budget hours either, so nobody knows what is left. Used Up: more hours are done than were expected. Out of Date: the estimate is old, and hours were added since. Empty when the estimate holds.',
+    }),
+
+    expected_hours: Field.number({
+      label: 'Expected Hours',
+      group: 'estimate',
+      scale: 2,
+      readonly: true,
+      description: 'How many hours the job will have in the end: those that were done when the hours left were entered, and these. Empty without an estimate.',
+    }),
+
+    estimated_on: Field.date({
+      label: 'Estimated On',
+      group: 'estimate',
+      readonly: true,
+      description: 'The day on which the hours left were entered.',
+    }),
+
+    estimated_done_hours: Field.number({
+      label: 'Done When Estimated',
+      group: 'estimate',
+      scale: 2,
+      readonly: true,
+      description: 'The approved and submitted hours at the moment when the hours left were entered.',
+    }),
+
+    project_manager: Field.lookup('sys_user', {
+      label: 'Project Manager',
+      group: 'estimate',
+      readonly: true,
+      hidden: true,
+      description: 'Who manages the project, copied here so that Estimates to Update shows each project manager their own jobs.',
+    }),
+
+    estimate_checked_on: Field.date({
+      label: 'Estimate Checked For',
+      group: 'estimate',
+      readonly: true,
+      hidden: true,
+      description: 'Always empty. The nightly run and a change of the project name the day here for which the estimate is worked out again.',
+    }),
   },
 
   indexes: [
     { fields: ['psa_project'] },
     { fields: ['rate_card'] },
+    { fields: ['estimate_mark'] },
   ],
 
   enable: {

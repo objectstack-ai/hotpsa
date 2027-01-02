@@ -86,9 +86,9 @@ export interface RunningApp {
   users(count: number, permissionSet?: string): Promise<User[]>;
   /**
    * Starts one more server on the same database, and answers its address: on the same build, as a customer does who runs several, or on that of another
-   * config file, as a customer does who upgrades.
+   * config file, as a customer does who upgrades. `more`: settings of this server alone.
    */
-  startAnother(configFile?: string): Promise<string>;
+  startAnother(configFile?: string, more?: Record<string, string>): Promise<string>;
   /** Ends one of the servers at once, as a power cut does: nothing it was doing is finished. */
   kill(origin: string): Promise<void>;
   /** What the servers have printed so far, to look into a call that failed. */
@@ -166,9 +166,9 @@ export const startApp = async (configFile: string, { into, settings }: { into?: 
     const secrets = newSecrets();
     let log = '';
     const servers = new Map<string, ChildProcess>();
-    const serve = async (directory: string, artifact: string) => {
+    const serve = async (directory: string, artifact: string, more?: Record<string, string>) => {
       const origin = `http://localhost:${await freePort()}`;
-      const server = spawnServer(directory, artifact, origin, { ...secrets, OS_DATABASE_URL: database.url, ...settings });
+      const server = spawnServer(directory, artifact, origin, { ...secrets, OS_DATABASE_URL: database.url, ...settings, ...more });
       servers.set(origin, server);
       if (server.pid) cleanup.add('processGroup', server.pid);
       for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) => (log += chunk));
@@ -204,11 +204,11 @@ export const startApp = async (configFile: string, { into, settings }: { into?: 
       database,
       owner,
       users: (count, permissionSet) => Promise.all(Array.from({ length: count }, () => newUser(permissionSet))),
-      startAnother: async (configFile) => {
+      startAnother: async (configFile, more) => {
         const directory = await mkdtemp(join(home, 'another-'));
         const itsArtifact = configFile ? join(directory, 'objectstack.json') : artifact;
         if (configFile) await build(configFile, itsArtifact);
-        return serve(directory, itsArtifact);
+        return serve(directory, itsArtifact, more);
       },
       kill: async (origin) => {
         const server = servers.get(origin)!;

@@ -27,6 +27,21 @@ Hours that are not billable cost too.
 
 Presales and internal projects usually have no contract value, so their margin is their cost with a minus, and the percentage stays empty.
 
+## Hours Left, and What They Cost
+
+| | |
+| --- | --- |
+| **Expected Hours** | the hours that were done when the project manager entered the hours left, and these |
+| **Hours Left** | expected hours − approved and submitted hours, at least zero. Without an estimate: budget hours − approved and submitted hours |
+| **Amount Left** | hours left × bill rate of the job. Zero when the job or the project is not billable |
+| **Cost Left** | hours left × the average cost of the approved hours of this job |
+
+While no hours of a job are approved, its cost left counts with the **Usual Cost** of the rate card, and **Cost Left Is Estimated** is ticked. When a cost is not known, the cost left is empty, and not zero. The same holds when nobody knows how many hours are left.
+
+**Cost Left** stands with **Approved Cost** and **Submitted Cost** on the cost of the job, which you reach from **Project Margins**. Who sees the margin of a project sees these. They are not in the margin yet.
+
+An example: 200 hours at $80 are approved, and the manager enters 300 hours left. 500 hours are expected, and $24,000 of cost are left. After 50 more hours 250 are left, and $20,000.
+
 ## An Example
 
 A project from the [demo company](../../README.md#try-it), with a fixed fee of $36,000:
@@ -39,7 +54,7 @@ A project from the [demo company](../../README.md#try-it), with a fixed fee of $
 
 ## What Is Not in It Yet
 
-- **The work still to come.** While a project is running, its margin reads too high. A project on its first day shows nearly 100 %. Do not rely on it before the project ends. A forecast is being built.
+- **The work still to come.** While a project is running, its margin reads too high. A project on its first day shows nearly 100 %. Do not rely on it before the project ends. What each job still needs stands there already, as **Hours Left** and **Cost Left**. A forecast of the whole project is being built.
 - **Expenses.** They are entered and approved, but they count neither in the cost nor in the margin.
 - **Time and materials.** The margin is measured against the contract value there too, and not against the hours at their prices. What the approved billable hours are worth stands on the project as **Billable Labor**.
 
