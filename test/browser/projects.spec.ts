@@ -114,7 +114,7 @@ for (const [n, [screen, use]] of ([['a computer', {}], ['a phone', iPhone]] as c
       await form.getByLabel('Period Start').fill(wednesday);
       await form.getByRole('button', { name: /^Create( Ctrl|$)/ }).click();
       await expect(form).toBeHidden();
-      const made = () => app.database.query(`select id, name from psa_timesheet where period_start = '${monday}' and period_end = '${sunday}'`);
+      const made = () => app.database.query<{ id: string; name: string }>(`select id, name from psa_timesheet where period_start = '${monday}' and period_end = '${sunday}'`);
       await expect.poll(made).toEqual([{ id: expect.any(String), name: `Harbor Rollout · ${monday} – ${sunday}` }]);
       const [{ id }] = await made();
 
