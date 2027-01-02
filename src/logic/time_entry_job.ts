@@ -23,7 +23,7 @@ export async function jobOfHours(api: HookApi, project: Doc, person: string, cho
   if (staffing.length === 0) throw refuse('FORBIDDEN', 'named', { project: name });
   if (!(await api.object('psa_person').findOne({ where: { user: person }, fields: ['id'] }))) throw refuse('FORBIDDEN', 'not_in_people');
   const jobs = ids.length === 0 ? [] : (await api.object('psa_project_job').find({ where: { id: { $in: ids } }, fields })).filter((job) => job.active !== false);
-  if (jobs.length === 0) throw refuse('FORBIDDEN', 'no_job', { project: name });
+  if (jobs.length === 0) throw refuse('VALIDATION_FAILED', 'no_job', { project: name });
   const names = jobs.map((job) => String(job.name ?? '')).sort().join(', ');
   if (chosen) {
     const job = jobs.find((one) => one.id === chosen);

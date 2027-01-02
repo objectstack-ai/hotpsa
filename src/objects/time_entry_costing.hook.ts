@@ -38,6 +38,7 @@ const timeEntryCosting: Hook = {
       status: 400,
       params: ['day', 'from', 'to', 'project', 'jobs'],
       reasons: {
+        no_job: { message: 'Hours on "{{project}}" are booked on a job, and the person of these hours is on none there. Ask the project manager to put them on a job.' },
         choose_job: { message: 'There are several jobs for these hours on "{{project}}": {{jobs}}. Choose one under Job.' },
         not_their_job: { message: 'The person of these hours is not on this job. On "{{project}}" they can book on: {{jobs}}. Choose one of these, or ask the project manager to put them on the other one.' },
         project: { message: 'The project must be this timesheet\'s project.' },
@@ -49,7 +50,6 @@ const timeEntryCosting: Hook = {
       params: ['project'],
       reasons: {
         named: { message: 'Hours can only be booked by people staffed on the project "{{project}}". Ask its project manager to add you.' },
-        no_job: { message: 'Hours on "{{project}}" are booked on a job, and the person of these hours is on none there. Ask the project manager to put them on a job.' },
         not_in_people: { message: 'The person of these hours is not in People yet, so nobody can book hours for them. Ask a project director or a project accountant to add them there.' },
         not_theirs: { message: 'Hours are entered and changed only by the person who worked them.' },
         keeps_their_own: { message: 'Only the person and whoever created a timesheet enter and change its hours. Ask them, or choose New Timesheet for Somebody Else under My Timesheets, and add the hours there. Somebody else then approves it.' },

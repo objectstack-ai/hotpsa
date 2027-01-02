@@ -126,7 +126,7 @@ describe('the job that hours are booked on', () => {
     const day = week();
     const { id } = await make('Without a job', { status: 'active' });
     await manager.user.create('psa_project_member', { psa_project: id, person: one.id, responsibility: 'consultant' });
-    expect(refused(await book(one.user, id, day(2), 2))).toEqual([403, 'FORBIDDEN',
+    expect(refused(await book(one.user, id, day(2), 2))).toEqual([400, 'VALIDATION_FAILED',
       'Hours on "Without a job" are booked on a job, and the person of these hours is on none there. Ask the project manager to put them on a job.']);
   });
 
