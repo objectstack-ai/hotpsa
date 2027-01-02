@@ -67,7 +67,7 @@ for (const [n, [screen, use]] of ([['a computer', {}], ['a phone', iPhone]] as c
       const title = 'Your hours of the week from March 2, 2026 are not submitted';
       await expect.poll(async () => (await app.database.query(`select id from sys_inbox_message where user_id = '${person.id}'`)).length, { timeout: 30_000 }).toBe(1);
       await openAs(page, app, person.user);
-      await expect(page.getByRole('link', { name: 'My Week' }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: 'My Week', exact: true }).first()).toBeVisible();
       await expect(page.getByRole('link', { name: 'Not Submitted' })).toHaveCount(0);
       await page.getByRole('link', { name: /^(Notifications|Home)/ }).or(page.getByRole('button', { name: /^(Notifications|Home)/ })).last().click();
       await page.getByText(title).first().click();

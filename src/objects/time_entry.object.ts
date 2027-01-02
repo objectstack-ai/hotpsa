@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { ObjectSchema, Field } from '@objectstack/spec/data';
-import { F } from '@objectstack/spec';
+import { F, P } from '@objectstack/spec';
 import { SUBMISSION_STATUS_OPTIONS } from './_options.js';
 import { SeePeopleCost, SeePrice } from '../security/capabilities.js';
 
@@ -24,6 +24,8 @@ export const TimeEntry = ObjectSchema.create({
   description: 'A day\'s hours in a timesheet, and the cost they stand for',
 
   sharingModel: 'controlled_by_parent',
+  // In My Week an entry is made by typing hours: the list of notes there, whose `record` is a week, has no button for a new one.
+  userActions: { create: { visibleWhen: P`!has(record.week_start)` } },
   nameField: 'entry_date',
   highlightFields: ['psa_project', 'psa_project_job', 'hours', 'is_billable'],
 
@@ -112,6 +114,23 @@ export const TimeEntry = ObjectSchema.create({
       description: 'Filled in by the app, so that the hours of a person on a job and a day stand in one time entry.',
     }),
 
+    psa_person_week: Field.lookup('psa_person_week', {
+      label: 'Week of the Person',
+      group: 'basic',
+      readonly: true,
+      hidden: true,
+      deleteBehavior: 'set_null',
+      relatedList: false,
+      description: 'Filled in by the app, so that the page of a week finds its hours. Empty for a correction.',
+    }),
+
+    job_line: Field.formula({
+      label: 'Project and Job',
+      returnType: 'text',
+      group: 'basic',
+      expression: F`coalesce(record.psa_project.name, "") + " · " + coalesce(record.psa_project_job.name, "")`,
+    }),
+
     cost_source: Field.select({
       label: 'Cost Comes From',
       group: 'rates',
@@ -166,6 +185,6 @@ export const TimeEntry = ObjectSchema.create({
 
   enable: {
     apiEnabled: true,
-    apiMethods: ['get', 'list', 'create', 'update', 'delete'],
+    apiMethods: ['get', 'list', 'create', 'update', 'delete', 'bulk'],
   },
 });

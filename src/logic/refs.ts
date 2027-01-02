@@ -12,9 +12,9 @@ export function todayIn(timeZone: string | undefined): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
 
-/** A change by the app itself that copies the state of the timesheet onto its hours (`timesheet_state.hook.ts`), and touches nothing else of them. */
+/** A change by the app itself that copies the state of the timesheet onto its hours (`timesheet_state.hook.ts`) or names their week (`weeks_follow.ts`), and touches nothing else of them. */
 export const onlyState = (ctx: { session?: { isSystem?: boolean }; input?: unknown }): boolean => {
   const input = (ctx.input ?? {}) as Record<string, unknown>;
   const others = ['psa_timesheet', 'psa_project', 'psa_project_job', 'entry_date', 'owner_id', 'hours', 'not_billable', 'notes', 'cost_rate', 'bill_rate'];
-  return ctx.session?.isSystem === true && 'timesheet_status' in input && !others.some((key) => key in input);
+  return ctx.session?.isSystem === true && ('timesheet_status' in input || 'psa_person_week' in input) && !others.some((key) => key in input);
 };

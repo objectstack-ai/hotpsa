@@ -63,6 +63,16 @@ test('a timesheet that was rejected or sent back and was left without hours goes
   await expect.poll(there, { timeout: 60_000 }).toEqual([kept]);
 });
 
+test('hours from before My Week name their week after a night, also on a closed day, and nothing else of them changes', async () => {
+  const entries = () => app.database.query<Row>(`select id, hours::float, entry_date::date::text as day, psa_person_week as week from psa_time_entry where owner_id = '${anna.id}' order by entry_date`);
+  const before = await entries();
+  expect(before.every((one) => one.week)).toBe(true);
+  await write(`update psa_settings set closed_through = '${LAST}'`);
+  await write(`update psa_time_entry set psa_person_week = null where owner_id = '${anna.id}'`);
+  await expect.poll(entries, { timeout: 60_000 }).toEqual(before);
+  await write('update psa_settings set closed_through = null');
+});
+
 test('another name of a project is taken over without a word in the log', async () => {
   const before = logged().length;
   expectOk(await manager.user.call('PATCH', `/data/psa_project/${project.id}`, { name: 'By day' }), 'rename');

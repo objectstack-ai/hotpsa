@@ -7,17 +7,16 @@ import { FillInWeek } from '../security/capabilities.js';
 import { checkWeekByHand } from '../logic/check_week.js';
 
 /**
- * Opens the week in which today is, with the rows as they are now. It answers `id`, `week_start` and how many weeks it `made`. No button
- * shows it yet: the page of My Week (#21) calls it.
+ * Opens the week in which today is, with the rows as they are now. It answers `id`, `week_start` and how many weeks it `made`.
+ * *My Week* in the menu is this action, and so is the button on *My Weeks*.
  */
 export const MyWeekAction: Action = {
   name: 'my_week',
-  label: 'My Week',
+  label: 'Open This Week',
   objectName: 'psa_person_week',
   icon: 'calendar-check',
   type: 'script',
   locations: ['list'],
-  visible: P`false`,
   requiredPermissions: [FillInWeek.name],
   description: 'Makes the weeks that are still missing for you, and brings this one up to date.',
   refusals: {
@@ -26,7 +25,28 @@ export const MyWeekAction: Action = {
   },
   handler: openMyWeek,
   capabilities: ['api.read', 'api.write', 'api.transaction'],
-  successMessage: 'This week is ready.',
+  onSuccess: { navigate: '/apps/app.objectstack.hotpsa/psa_person_week/record/${result.id}' },
+};
+
+/** The week is submitted by `submit_week.flow.ts`, as the person, so each timesheet passes every rule of a submission. */
+export const SubmitWeekAction: Action = {
+  name: 'submit_week',
+  label: 'Submit Week',
+  objectName: 'psa_person_week',
+  icon: 'send',
+  type: 'flow',
+  target: 'submit_week',
+  locations: ['record'],
+  variant: 'primary',
+  requiredPermissions: [FillInWeek.name],
+  visible: P`record.owner_id == current_user.id && record.all_submitted != true && record.nothing_to_book != true`,
+  resultDialog: {
+    title: 'Submit Week',
+    fields: [
+      { path: 'output.submitted', label: 'Submitted', format: 'table', columns: [{ path: 'project', label: 'Project' }] },
+      { path: 'output.refused', label: 'Not Submitted', format: 'table', columns: [{ path: 'project', label: 'Project' }, { path: 'reason', label: 'Why' }] },
+    ],
+  },
   refreshAfter: true,
 };
 
@@ -39,7 +59,6 @@ export const NothingToBookAction: Action = {
   operation: 'update',
   patch: { nothing_to_book: true },
   locations: ['record'],
-  variant: 'primary',
   visible: P`record.nothing_to_book != true && record.all_submitted != true && (record.owner_id == current_user.id || current_user.positions.exists(p, p in
     ["psa_project_manager", "psa_delivery_lead", "platform_admin"]))`,
   confirmText: 'Was there nothing to book for {{ record.name }} in this week, on any project?',

@@ -16,7 +16,7 @@ export const SubmitTimesheetAction: Action = {
   patch: { status: 'submitted' },
   locations: ['record'],
   variant: 'primary',
-  visible: P`has(record.status) && record.status == "draft"
+  visible: P`has(record.status) && (record.status == "draft" || record.status == "rejected")
     && has(record.owner_id) && record.owner_id == current_user.id && current_user.can("psa_timesheet", "edit")`,
   successMessage: 'Timesheet {{ record.name }} submitted for approval.',
   refreshAfter: true,

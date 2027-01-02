@@ -4,6 +4,7 @@ import type { BatchHookContext, HookContext } from '@objectstack/spec/data';
 import type { HookApi } from '../objects/_hook-api.js';
 import { refId } from './refs.js';
 import { dayOf, refusal } from './values.js';
+import { mondayOf } from './week_rows.js';
 
 type Doc = Record<string, unknown>;
 
@@ -23,7 +24,10 @@ export async function keepNewOnce(ctx: BatchHookContext<'psa_time_entry', 'befor
     if (key !== null && seen.has(key)) throw refusal('DUPLICATE_VALUE', { reason: 'twice', params: { day: dayOf(input.entry_date), job: await jobName(api, input) } });
     if (key !== null) seen.add(key);
   }
-  await refuseTaken(api, ctx.records.map(({ input }) => input as unknown as Doc), ctx.user?.id);
+  const entries = ctx.records.map(({ input }) => input as unknown as Doc);
+  await refuseTaken(api, entries, ctx.user?.id);
+  const weekIn = await weeksOf(api, entries);
+  for (const entry of entries) entry.psa_person_week = weekIn(entry);
 }
 
 /** What `time_entry_once` does: an entry that moves to another day, job, project or person, or comes back. */
@@ -37,6 +41,7 @@ export async function keepSameOnce(ctx: HookContext): Promise<void> {
   // Hours from before `time_entry_once` have no key. Saved as they are, they keep none.
   const same = key === keyOf(previous);
   if (ctx.event === 'beforeUpdate') {
+    if (weekOf(entry) !== weekOf(previous)) input.psa_person_week = (await weeksOf(api, [entry]))(entry);
     if (same && Number(entry.hours) === Number(previous.hours)) return;
     if (key === (previous.once_key ?? null)) return;
     input.once_key = key;
@@ -70,4 +75,23 @@ async function refuseTaken(api: HookApi, entries: Doc[], user: string | undefine
 async function jobName(api: HookApi, entry: Doc): Promise<string> {
   const job = await api.object('psa_project_job').findOne({ where: { id: refId(entry.psa_project_job) }, fields: ['id', 'name'] });
   return String(job?.name ?? '');
+}
+
+/** The person and the Monday of ordinary hours on a job: the week on whose page they stand. Nothing for a correction. */
+const weekOf = (entry: Doc): string => (keyOf(entry) === null ? '' : `${refId(entry.owner_id)} ${mondayOf(entry.entry_date)}`);
+
+/**
+ * Reads the weeks of entries, by which My Week finds its notes, and answers the one of an entry. A week never changes its person or its days and is
+ * not deleted, so nothing is held here. Of an entry without one yet, `weeks_follow.ts` makes it and names it after that.
+ */
+export async function weeksOf(api: HookApi, entries: Doc[]): Promise<(entry: Doc) => string | null> {
+  const wanted = entries.filter((one) => weekOf(one) !== '');
+  const weeks = wanted.length === 0 ? [] : await api.object('psa_person_week').find({
+    where: { person: { $in: [...new Set(wanted.map((one) => refId(one.owner_id)))] }, week_start: { $in: [...new Set(wanted.map((one) => mondayOf(one.entry_date)))] } },
+    fields: ['id', 'person', 'week_start'],
+  });
+  return (entry) => {
+    const week = weeks.find((one) => `${refId(one.person)} ${dayOf(one.week_start)}` === weekOf(entry));
+    return week ? String(week.id) : null;
+  };
 }

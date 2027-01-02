@@ -73,6 +73,9 @@ export const WeekRow = ObjectSchema.create({
 
     total: Field.number({ label: 'Total', group: 'days', readonly: true, scale: 2, description: 'The hours of the seven days, once they are saved.' }),
 
+    // ⛔ A copy, and here alone: a team member and a project manager do not read this of *People*, and nobody else reads these rows.
+    weekly_hours: Field.number({ label: 'Hours a Week', group: 'basic', readonly: true, hidden: true, scale: 2, description: 'What is agreed for the person in People. It stops nobody from submitting.' }),
+
     status: Field.select({
       label: 'Status',
       group: 'basic',

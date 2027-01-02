@@ -1,0 +1,55 @@
+// Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
+
+import { cel } from '@objectstack/spec';
+import type * as Automation from '@objectstack/spec/automation';
+
+export const SubmitWeekFlow: Automation.Flow = {
+  name: 'submit_week',
+  label: 'Submit Week',
+  description: 'Submits every timesheet of a week that is a draft or came back, one by one, and says which ones were refused and why.',
+  type: 'autolaunched',
+  status: 'active',
+  runAs: 'user',
+  variables: [
+    { name: 'recordId', type: 'text', isInput: true },
+    { name: 'submitted', type: 'list', isOutput: true, defaultValue: [] },
+    { name: 'refused', type: 'list', isOutput: true, defaultValue: [] },
+  ],
+  nodes: [
+    { id: 'start', type: 'start', label: 'Start' },
+    { id: 'week', type: 'get_record', label: 'Week', config: { objectName: 'psa_person_week', filter: { id: cel`recordId` }, outputVariable: 'week' } },
+    {
+      id: 'sheets', type: 'get_record', label: 'Timesheets',
+      config: { objectName: 'psa_timesheet', filter: { owner_id: cel`week.person`, period_start: cel`week.week_start`, status: { $in: ['draft', 'rejected'] } }, limit: 500, outputVariable: 'sheets' },
+    },
+    {
+      id: 'each', type: 'loop', label: 'Each Timesheet',
+      config: {
+        collection: cel`sheets`, iteratorVariable: 'sheet',
+        body: {
+          nodes: [{
+            id: 'one', type: 'try_catch', label: 'Submit One',
+            config: {
+              try: {
+                nodes: [
+                  { id: 'submit', type: 'update_record', label: 'Submit', config: { objectName: 'psa_timesheet', filter: { id: cel`sheet.id` }, fields: { status: 'submitted' } } },
+                  { id: 'note_submitted', type: 'assignment', label: 'Submitted', config: { assignments: { submitted: cel`submitted + [{'project': sheet.name}]` } } },
+                ],
+                edges: [{ id: 'e', source: 'submit', target: 'note_submitted', type: 'default' }],
+              },
+              catch: { nodes: [{ id: 'note_refused', type: 'assignment', label: 'Refused', config: { assignments: { refused: cel`refused + [{'project': sheet.name, 'reason': vars["$error"].message}]` } } }], edges: [] },
+            },
+          }],
+          edges: [],
+        },
+      },
+    },
+    { id: 'end', type: 'end', label: 'End' },
+  ],
+  edges: [
+    { id: 'e1', source: 'start', target: 'week', type: 'default' },
+    { id: 'e2', source: 'week', target: 'sheets', type: 'default' },
+    { id: 'e3', source: 'sheets', target: 'each', type: 'default' },
+    { id: 'e4', source: 'each', target: 'end', type: 'default' },
+  ],
+};

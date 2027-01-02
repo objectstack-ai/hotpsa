@@ -5,3 +5,4 @@ export { TimesheetSentBackFlow } from './timesheet_sent_back.flow.js';
 export { ExpenseApprovalFlow } from './expense_approval.flow.js';
 export { ExpenseSentBackFlow } from './expense_sent_back.flow.js';
 export { ExpenseWaitsFlow } from './expense_waits.flow.js';
+export { SubmitWeekFlow } from './submit_week.flow.js';
