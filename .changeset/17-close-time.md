@@ -18,6 +18,6 @@ Nothing is closed after the update. Clearing the sample data keeps the settings,
 
 - Nobody sends back their own hours, or a timesheet that they created for somebody else. With no manager and no project director left for it, an administrator does it.
 - A timesheet with hours on a closed day stays approved until that day is open again. So does one on a Closed or Cancelled project, where it could not be submitted again.
-- After a change of manager, the previous one can no longer send a timesheet back. The new one does not find the timesheets that were approved before the change, so a project director sends those back.
+- After a change of manager, the previous one can no longer send a timesheet back. The new one reads those that were approved before the change, and sends them back.
 
 *Settings* also holds after how many days an estimate is old, 14 unless you change it. Nothing reads it yet.
