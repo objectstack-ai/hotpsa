@@ -31,15 +31,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
 
-  # The PostgreSQL files in two halves, each on a machine of its own.
-  postgres-half:
-    name: On PostgreSQL, ${{ matrix.half }} of 2
+  # The PostgreSQL files in four parts, each on a machine of its own.
+  postgres-part:
+    name: On PostgreSQL, ${{ matrix.part }} of 4
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        half: [1, 2]
+        part: [1, 2, 3, 4]
     services: &postgres
       postgres:
         image: postgres:17
@@ -62,17 +62,17 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:postgres --shard=${{ matrix.half }}/2
+      - run: pnpm test:postgres --shard=${{ matrix.part }}/4
 
-  # The required check: green only when both halves are.
+  # The required check: green only when all four parts are.
   postgres:
     name: On PostgreSQL
-    needs: postgres-half
+    needs: postgres-part
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: test "${{ needs.postgres-half.result }}" = success
+      - run: test "${{ needs.postgres-part.result }}" = success
 
   browser:
     name: In a browser
