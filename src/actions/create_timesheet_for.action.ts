@@ -23,7 +23,6 @@ export const CreateTimesheetForAction: Action = {
     { field: 'owner_id', required: true },
     { field: 'psa_project', required: true },
     { field: 'period_start', required: true },
-    { field: 'period_end', required: true },
   ],
   submitText: 'Create',
   successMessage: 'Timesheet created. Add the hours to it.',

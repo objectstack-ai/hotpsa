@@ -213,16 +213,9 @@ describe('a timesheet that moves to another project', () => {
     expect(await entriesOf(`psa_timesheet = '${own}'`)).toMatchObject([{ psa_project: near.id, cost_rate: 50, cost_amount: 200 }]);
   });
 
-  test('is refused when its new period leaves hours out', async () => {
-    const { psa_timesheet: sheet } = record(await book(team[0], near.id, '2026-05-06', 8), 'book');
-    const answer = await patchSheet(team[0], sheet, { psa_project: far.id, period_end: '2026-05-05' });
-    expect([answer.status, answer.code, answer.message]).toEqual([400, 'VALIDATION_FAILED', 'This timesheet has hours on 2026-05-06, which is outside the new period (2026-05-04 – 2026-05-05). Move or delete those hours first, or choose a period that includes them.']);
-    expect(await entriesOf(`psa_timesheet = '${sheet}'`)).toMatchObject([{ psa_project: near.id, cost_amount: 400 }]);
-  });
-
-  test('takes a month of hours along', async () => {
-    const { id: sheet } = record(await team[0].user.call('POST', '/data/psa_timesheet', { psa_project: near.id, period_start: '2026-08-01', period_end: '2026-08-31' }), 'create');
-    const rows = Array.from({ length: 93 }, (_, at) => ({ psa_timesheet: sheet, psa_project: near.id, entry_date: `2026-08-${String(1 + (at % 31)).padStart(2, '0')}`, hours: 1 }));
+  test('takes a week of many hours along', async () => {
+    const { id: sheet } = record(await team[0].user.call('POST', '/data/psa_timesheet', { psa_project: near.id, period_start: '2026-08-03' }), 'create');
+    const rows = Array.from({ length: 93 }, (_, at) => ({ psa_timesheet: sheet, psa_project: near.id, entry_date: `2026-08-0${3 + (at % 7)}`, hours: 1 }));
     expect(expectOk(await team[0].user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows }), 'import').data).toMatchObject({ ok: 93, errors: 0 });
     expectOk(await patchSheet(team[0], sheet, { psa_project: far.id }), 'move');
     const entries = await entriesOf(`psa_timesheet = '${sheet}'`);

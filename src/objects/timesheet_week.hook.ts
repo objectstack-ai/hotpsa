@@ -29,8 +29,7 @@ const timesheetWeek: Hook = {
     const day = (value: unknown): string => (typeof value === 'string' ? value.slice(0, 10) : '');
     if (ctx.event === 'afterUpdate') {
       const isDone = (status: unknown): boolean => status === 'submitted' || status === 'approved';
-      const moved = ['owner_id', 'psa_project'].some((key) => key in input && refId(input[key]) !== refId(previous[key]))
-        || ['period_start', 'period_end'].some((key) => key in input && day(input[key]) !== day(previous[key]));
+      const moved = ['owner_id', 'psa_project'].some((key) => key in input && refId(input[key]) !== refId(previous[key]));
       if (!moved && !('status' in input && isDone(input.status) !== isDone(previous.status))) return;
     }
     const result = (ctx.result && typeof ctx.result === 'object' ? ctx.result : {}) as Record<string, unknown>;
