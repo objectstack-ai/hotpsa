@@ -278,7 +278,7 @@ describe('an approved timesheet is sent back', () => {
     const id = await sheetOf(person, project.id);
     return { project, id, entry: first, day };
   };
-  const costOf = async (project: string) => Number((await app.database.query<{ cost: string }>(`select actual_labor_cost as cost from psa_project where id = '${project}'`))[0].cost);
+  const costOf = async (project: string) => Number((await app.database.query<{ cost: string }>(`select actual_labor_cost as cost from psa_project_cost where psa_project = '${project}'`))[0].cost);
   beforeAll(openAll);
 
   test.each([['the project manager', () => manager], ['a project director', () => lead]] as [string, () => Person][])(

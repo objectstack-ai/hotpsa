@@ -10,10 +10,12 @@ app is called *Projects & Time*.
 ## What it does today
 
 - **Customers and contacts**: a short list of who the work is for.
-- **Projects**: presales, delivery or internal, from Draft to Closed, with contract value, labor cost and gross margin.
+- **Projects**: presales, delivery or internal, from Draft to Closed, with the contract value.
+- **Project margins**: labor cost and gross margin of each project, in a list of their own, for those who may see them.
 - **Staffing**: who works on a project, in what responsibility, at which rate card. The project manager is chosen on the
   project, which puts them on the staffing; a project cannot be Active without one.
-- **People**: who works here, their hours a week, and a mark that only a project accountant sets: who is to see cost and margin. Nothing reads the mark yet.
+- **People**: who works here, their hours a week, and *Sees Cost*, which only a project accountant ticks. With it a project manager sees the cost and
+  the margin of the projects they manage, and a project director those of every project.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
 - **Time**: book hours by project and day; the week's timesheet is created for you. The project manager approves it in
   the Inbox, and only approved time counts toward the project. Nobody approves their own. An approved timesheet can be sent back to its person, with a reason.
@@ -24,8 +26,8 @@ app is called *Projects & Time*.
 | Position | Can |
 | --- | --- |
 | Project Accountant | read every project and timesheet with cost and margin, keep the people and the rate cards, close time, decide who sees cost |
-| Project Director | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards, without cost or margin |
-| Project Manager | open and staff projects, approve their team's time, see prices, without cost or margin |
+| Project Director | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards; cost and margin only with *Sees Cost* |
+| Project Manager | open and staff projects, approve their team's time, see prices; cost and margin only of the projects they manage, and only with *Sees Cost* |
 | Project Team Member | read the projects they are staffed on and book their own time, without prices, cost or margin |
 
 ## Not here yet

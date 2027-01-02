@@ -19,6 +19,10 @@ export const Person = ObjectSchema.create({
 
   ownership: 'org',
   sharingModel: 'public_read_write',
+  // Who sees the cost of projects, as `src/security/project_cost.access.ts` asks for it on each read.
+  membershipKeys: {
+    psa_cost_readers: { userField: 'user', valueField: 'organization_id', filter: 'sees_cost == true && active == true' },
+  },
   nameField: 'name',
   highlightFields: ['user', 'weekly_hours', 'active', 'sees_cost'],
 
@@ -59,7 +63,7 @@ export const Person = ObjectSchema.create({
       group: 'basic',
       defaultValue: true,
       trackHistory: true,
-      description: 'Untick it when somebody leaves. What they booked stays.',
+      description: 'Untick it when somebody leaves. What they booked stays. Nobody changes it on their own entry.',
     }),
 
     sees_cost: Field.boolean({
@@ -68,7 +72,7 @@ export const Person = ObjectSchema.create({
       defaultValue: false,
       trackHistory: true,
       description:
-        'Set by a project accountant only. Whoever sees the cost of a project can work out what a person costs, at once where one person alone does a job.',
+        'Lets a project manager see the cost and the margin of the projects they manage, and a project director those of every project. Set by a project accountant only. Whoever sees the cost of a project can work out what a person costs, at once where one person alone does a job.',
     }),
   },
 
