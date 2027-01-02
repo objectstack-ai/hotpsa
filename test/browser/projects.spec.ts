@@ -98,6 +98,47 @@ for (const [screen, use] of [['a computer', {}], ['a phone', iPhone]] as const) 
   });
 }
 
+for (const [n, [screen, use]] of ([['a computer', {}], ['a phone', iPhone]] as const).entries()) {
+  test.describe(`on ${screen}`, () => {
+    test.use(use);
+
+    test('a person gives one day for a new timesheet, and no form and no list offers to change its days', async ({ page }) => {
+      const [monday, wednesday, sunday] = [4, 6, 10].map((day) => `2026-05-${String(day + 7 * n).padStart(2, '0')}`);
+      await openAs(page, app, member.user, 'psa_timesheet/view/my_timesheets');
+      await page.getByRole('button', { name: /^New/ }).first().click();
+      const form = page.getByRole('dialog', { name: 'Create Timesheet' });
+      await expect(form.getByText('Choose any day of the week')).toBeVisible();
+      await expect(form.getByLabel('Period End')).toHaveCount(0);
+      await form.getByRole('button', { name: 'Project', exact: true }).or(form.getByRole('combobox', { name: 'Project', exact: true })).click();
+      await page.getByRole('option', { name: 'Harbor Rollout' }).first().click();
+      await form.getByLabel('Period Start').fill(wednesday);
+      await form.getByRole('button', { name: /^Create( Ctrl|$)/ }).click();
+      await expect(form).toBeHidden();
+      const made = () => app.database.query(`select id, name from psa_timesheet where period_start = '${monday}' and period_end = '${sunday}'`);
+      await expect.poll(made).toEqual([{ id: expect.any(String), name: `Harbor Rollout · ${monday} – ${sunday}` }]);
+      const [{ id }] = await made();
+
+      await page.goto(`${app.origin}/_console/apps/app.objectstack.hotpsa/psa_timesheet/record/${id}`);
+      if (screen === 'a phone') await page.getByRole('button', { name: 'More actions' }).click();
+      await page.getByRole(screen === 'a phone' ? 'menuitem' : 'button', { name: 'Edit', exact: true }).click();
+      const edit = page.getByRole('dialog', { name: 'Edit Timesheet' });
+      await expect(edit.getByLabel('Notes')).toBeEditable();
+      for (const label of ['Period Start', 'Period End']) await expect(edit.locator('input:enabled:not([readonly])').and(edit.getByLabel(label)), label).toHaveCount(0);
+
+      if (screen === 'a phone') return; // a list is typed in on a computer only
+      await page.goto(`${app.origin}/_console/apps/app.objectstack.hotpsa/psa_timesheet/view/my_timesheets`);
+      const row = page.getByRole('row').filter({ hasText: `${monday} – ${sunday}` });
+      for (const day of ['May 4, 2026', 'May 10, 2026']) {
+        await row.getByText(day, { exact: true }).dblclick();
+        await expect(page.getByText('This field is read-only.')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await page.mouse.move(0, 0);
+        await expect(page.getByText('This field is read-only.')).toBeHidden();
+      }
+    });
+  });
+}
+
 test('an administrator creates a timesheet for somebody else and enters hours on it', async ({ page, browser }) => {
   const other = await browser.newPage();
   await openAs(other, app, member.user, 'psa_timesheet');
@@ -120,8 +161,8 @@ test('an administrator creates a timesheet for somebody else and enters hours on
     await dialog.getByRole('button', { name: field }).or(dialog.getByRole('combobox', { name: field })).first().click();
     await page.getByRole('option', { name: new RegExp(name) }).first().click();
   }
-  await dialog.getByLabel('Period Start').fill('2026-04-06');
-  await dialog.getByLabel('Period End').fill('2026-04-12');
+  await expect(dialog.getByLabel('Period End')).toHaveCount(0);
+  await dialog.getByLabel('Period Start').fill('2026-04-08'); // a Wednesday. The timesheet begins on its Monday
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(page).toHaveURL(/psa_timesheet\/record\//);
   await page.getByRole('button', { name: 'New', exact: true }).click();
