@@ -12,7 +12,8 @@ app is called *Projects & Time*.
 - **Customers and contacts**: a short list of who the work is for.
 - **Projects**: presales, delivery or internal, from Unconfirmed to Closed, with the contract value, a billing cap, and what was agreed when the project was confirmed.
 - **Project margins**: labor cost and gross margin of each project, in a list of their own, for those who may see them. While submitted or approved hours have no cost, it says *Cost Incomplete* and shows neither.
-- **Jobs**: in what capacity people work on a project, such as architect or consultant, each with its bill rate, its budget of hours, and whether the customer pays for it.
+- **Jobs**: in what capacity people work on a project, such as architect or consultant, each with its bill rate, its budget of hours, and whether the customer pays for it. A job shows its
+  hours by the state of their timesheet: approved, submitted and not submitted. Who sees prices also sees the first two as amounts.
 - **Staffing**: who works on which job of a project, and in what responsibility. The project manager is chosen on the
   project, which puts them on the staffing; a project cannot be Active without one.
 - **People**: who works here, their hours a week, and *Sees Cost*, which only a project accountant ticks. With it a project manager sees the cost and

@@ -37,7 +37,7 @@ export const Project = ObjectSchema.create({
   ],
 
   relatedLists: [
-    { list: 'psa_project_job', columns: ['name', 'bill_rate', 'is_billable', 'budget_hours', 'original_budget_hours', 'active'] },
+    { list: 'psa_project_job', columns: ['name', 'approved_hours', 'submitted_hours', 'not_submitted_hours', 'budget_hours', 'bill_rate', 'is_billable', 'original_budget_hours', 'active'] },
     { list: 'psa_project_member', columns: ['person', 'psa_project_job', 'responsibility', 'allocation_percent', 'start_date', 'end_date'] },
     { list: 'psa_timesheet', columns: ['name', 'owner_id', 'period_start', 'period_end', 'status', 'total_hours', 'total_cost'] },
     { list: 'psa_time_entry', columns: ['entry_date', 'psa_project_job', 'hours', 'is_billable', 'notes'] },
@@ -95,7 +95,8 @@ export const Project = ObjectSchema.create({
       group: 'identity',
       requiredWhen: P`record.kind == "delivery"`,
       options: PROJECT_BILLING_TYPE_OPTIONS,
-      description: 'How the customer pays for the work. Only a delivery project needs it. Without one, and on a non-billable project, no hour is billable. Changing it changes all hours, also those of before.',
+      uiReadonlyWhen: P`has(record.id) && record.id != null`, // `change_billing_type.action.ts` says first what it changes
+      description: 'How the customer pays for the work. Only a delivery project needs it. Without one, and on a non-billable project, no hour is billable. To change it later, choose Change Billing Type on the project: that holds for all hours so far too.',
     }),
 
     status: Field.select({
@@ -183,7 +184,7 @@ export const Project = ObjectSchema.create({
       scale: 2,
       readonly: true,
       hidden: true,
-      summaryOperations: { object: 'psa_project_job', field: 'approved_amount', function: 'sum', relationshipField: 'psa_project' },
+      summaryOperations: { object: 'psa_project_job', field: 'approved_when_billable', function: 'sum', relationshipField: 'psa_project' },
     }),
 
     billable_labor_amount: Field.currency({

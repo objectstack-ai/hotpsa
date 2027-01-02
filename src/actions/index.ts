@@ -6,3 +6,5 @@ export { SendBackAction } from './send_back.action.js';
 export { SubmitExpenseAction } from './submit_expense.action.js';
 export { SendBackExpenseAction } from './send_back_expense.action.js';
 export { CreateTimesheetForAction } from './create_timesheet_for.action.js';
+export { MakeBillableAction, MakeNotBillableAction } from './change_billable.action.js';
+export { ChangeBillingTypeAction } from './change_billing_type.action.js';
