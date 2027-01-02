@@ -550,7 +550,7 @@ describe('at the same moment', () => {
   test('the project gets no other manager while who sends a timesheet back is looked at', async () => {
     await openAll();
     const project = await staffedProject(app, manager, [team[4]], 'Who sends it back');
-    await booked(team[4], project.id, '2026-09-01');
+    await booked(team[4], project.id, '2026-09-02');
     const id = await sheetOf(team[4], project.id);
     await approved(team[4], id);
     let back!: Promise<Answer>;
