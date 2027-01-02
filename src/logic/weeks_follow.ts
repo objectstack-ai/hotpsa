@@ -3,6 +3,7 @@
 import type { BatchHookContext, HookContext } from '@objectstack/spec/data';
 import type { HookApi } from '../objects/_hook-api.js';
 import { refId, todayIn } from './refs.js';
+import { weeksOf } from './time_entry_once.js';
 import { dayOf } from './values.js';
 import { holdPeople, makeWeeks, mondayOf, plusDays, unique, workOutRows } from './week_rows.js';
 
@@ -47,6 +48,15 @@ async function hoursChanged(ctx: Ctx, entries: Doc[], { projects, booked, gone }
     }
     await workOutWeeks(api, person, mondays.filter((monday) => !followed.includes(`${person} ${monday}`)), today, made);
   }
+  // The week of hours far back is made only now, so they name it only now. Each takes as long as a change by hand: an import leaves that to the night.
+  // Of a change, `entries` holds the hours as they were and then as they are: the last counts. ⛔ Only what this save wrote: to take another entry after the user row is out of turn.
+  const without = booked ? [...new Map(entries.map((one) => [one.id, one])).values()].filter((one) => one.id && !refId(one.psa_person_week)) : [];
+  if (without.length === 0 || without.length > 25) return;
+  const weekIn = await weeksOf(api, without);
+  for (const entry of without) {
+    const week = weekIn(entry);
+    if (week) await api.object('psa_time_entry').update({ id: String(entry.id), psa_person_week: week }, { where: { id: entry.id } });
+  }
 }
 
 /**
@@ -90,6 +100,18 @@ export async function dropIfEmpty(api: Transaction, id: string): Promise<void> {
     if (!sheet || (sheet.status === 'draft' && !sheet.sent_back_reason)) return;
     const [left] = await tx.object('psa_time_entry').find({ where: { psa_timesheet: id }, fields: ['id'], top: 1 });
     if (!left) await tx.object('psa_timesheet').delete({ where: { id } });
+  });
+}
+
+/** Names the week of the hours in it that do not do so yet, by which My Week finds its notes: what was booked before the week was there. */
+export async function nameHours(api: Transaction, person: string, monday: string, week: string): Promise<void> {
+  const where = { owner_id: person, psa_person_week: null, entry_date: { $gte: monday, $lte: plusDays(monday, 6) }, hours: { $gt: 0 }, psa_project_job: { $ne: null } };
+  await api.transaction(async (tx) => {
+    const found = await tx.object('psa_time_entry').find({ where, fields: ['id', 'psa_timesheet'] });
+    if (found.length === 0) return;
+    // ⛔ Timesheets before their entries, as everybody takes them. Hours that left the week meanwhile no longer match.
+    for (const id of unique(found.map((one) => refId(one.psa_timesheet)))) await tx.object('psa_timesheet').find({ where: { id }, fields: ['id'], lockRows: true });
+    await tx.object('psa_time_entry').update({ psa_person_week: week }, { where, multi: true });
   });
 }
 

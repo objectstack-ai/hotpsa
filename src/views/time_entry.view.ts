@@ -30,7 +30,7 @@ export const TimeEntryViews = defineView({
     my_week_time: {
       name: 'my_week_time',
       type: 'grid',
-      label: 'My Week',
+      label: 'This Week',
       userActions: { editInline: true },
       data: { provider: 'object', object: 'psa_time_entry' },
       columns: [
@@ -55,7 +55,7 @@ export const TimeEntryViews = defineView({
     my_time_entries: {
       name: 'my_time_entries',
       type: 'grid',
-      label: 'My Time',
+      label: 'My Time Entries',
       userActions: { editInline: true },
       data: { provider: 'object', object: 'psa_time_entry' },
       columns: [

@@ -21,10 +21,10 @@ export const PersonWeek = ObjectSchema.create({
   description: 'Whether somebody submitted all their hours of a week, or had none to book',
 
   sharingModel: 'private',
-  userActions: { transfer: false },
+  userActions: { edit: false, transfer: false },
   nameField: 'name',
   highlightFields: ['week_start', 'not_submitted', 'all_submitted', 'nothing_to_book'],
-  actionLayout: { record: { pinned: ['nothing_to_book', 'something_to_book'] } },
+  actionLayout: { record: { pinned: ['submit_week', 'nothing_to_book', 'something_to_book'] } },
 
   fieldGroups: [
     { key: 'basic', label: 'Week', icon: 'calendar-check' },

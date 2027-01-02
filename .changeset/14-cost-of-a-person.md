@@ -11,7 +11,7 @@
 
 **Where no cost is known, HotPSA says so.** Hours without a cost have none, which is not 0.00. Then the total cost of their timesheet is empty. Once such hours are submitted, *Project Margins* ticks *Cost Incomplete* for the project, and its labor cost and its margin are empty. Before, the project showed the cost of the other hours as if it were all. To avoid it, give every rate card a usual cost, or every person a cost of their own.
 
-To put it right, first enter the missing cost. Only a project accountant sees which hours say *None*, so they tell the person the days. The timesheet is rejected, or sent back if it is approved already. The person sets a rejected one back to Draft, deletes those hours, enters them again and submits the week. Hours on a day on which time is closed, or on a Closed or Cancelled project, cannot be put right this way.
+To put it right, first enter the missing cost. Only a project accountant sees which hours say *None*, so they tell the person the days. The timesheet is rejected, or sent back if it is approved already. The person deletes those hours, enters them again and submits the week. Hours on a day on which time is closed, or on a Closed or Cancelled project, cannot be put right this way.
 
 To find these projects, filter *Project Margins* by *Cost Incomplete*. To find the hours, a project accountant filters *All Time Entries* by *Cost Comes From*.
 

@@ -22,6 +22,21 @@ export const PersonWeekViews = defineView({
   },
 
   listViews: {
+    my_weeks: {
+      name: 'my_weeks',
+      type: 'grid',
+      label: 'My Weeks',
+      data: { provider: 'object', object: 'psa_person_week' },
+      columns: [
+        { field: 'week_start', width: 130, link: true, sortable: true },
+        { field: 'all_submitted', width: 170, align: 'center' },
+        { field: 'nothing_to_book', width: 150, align: 'center' },
+      ],
+      filter: [{ field: 'person', operator: 'equals', value: '{current_user_id}' }],
+      sort: [{ field: 'week_start', order: 'desc' }],
+      pagination: { pageSize: 50 },
+    },
+
     not_submitted: {
       name: 'not_submitted',
       type: 'grid',

@@ -31,7 +31,7 @@ export interface Difference {
   week: string;
   job: string;
   fields: string[];
-  /** False where nobody tells the rows: another name of a project or job, or one that was closed or opened again. The next look takes these over. */
+  /** False where nobody tells the rows: another name of a project or job, other hours a week, or a job that was closed or opened again. The next look takes these over. */
   wrong: boolean;
 }
 
@@ -64,8 +64,9 @@ export async function workOutRows(api: HookApi, person: string, mondays: string[
   const projects = projectIds.length === 0 ? [] : await api.object('psa_project').find({ where: { id: { $in: projectIds } }, fields: ['id', 'name', 'status'] });
   const rows = await api.object('psa_week_row').find({
     where: { psa_person_week: { $in: weeks.map((one) => one.id) } },
-    fields: ['id', 'psa_person_week', 'psa_project', 'psa_project_job', 'name', ...DAYS, 'total', 'status', 'reason'],
+    fields: ['id', 'psa_person_week', 'psa_project', 'psa_project_job', 'name', ...DAYS, 'total', 'status', 'reason', 'weekly_hours'],
   });
+  const [known] = await api.object('psa_person').find({ where: { user: person }, fields: ['id', 'weekly_hours'], top: 1 });
   const reasons = await reasonsOf(api, sheets);
   const closed = await closedThrough(api);
 
@@ -108,6 +109,7 @@ export async function workOutRows(api: HookApi, person: string, mondays: string[
         // Without a timesheet too: the first hours make one, and it is a draft.
         status: sheet?.status ?? 'draft',
         reason: (sheet && reasons[String(sheet.id)]) ?? null,
+        weekly_hours: known?.weekly_hours == null ? null : Number(known.weekly_hours),
       };
       DAYS.forEach((day, i) => {
         const sum = hours(worked.filter((one) => dayOf(one.entry_date) === plusDays(monday, i)));
@@ -118,11 +120,11 @@ export async function workOutRows(api: HookApi, person: string, mondays: string[
         says(id, ['row'], worked.length > 0);
         continue;
       }
-      const now = (field: string): unknown => (field === 'total' ? Number(row.total ?? 0) : field === 'psa_project' ? refId(row.psa_project) : row[field] ?? null);
+      const now = (field: string): unknown => (field === 'total' ? Number(row.total ?? 0) : field === 'psa_project' ? refId(row.psa_project) : field === 'weekly_hours' && row[field] != null ? Number(row[field]) : row[field] ?? null);
       const fields = Object.keys(values).filter((field) => now(field) !== values[field]);
       if (fields.length === 0) continue;
       changed.push({ where: { id: String(row.id) }, data: Object.fromEntries(fields.map((field) => [field, values[field]])) });
-      says(id, fields, fields.some((field) => field !== 'name'));
+      says(id, fields, fields.some((field) => !['name', 'weekly_hours'].includes(field)));
     }
   }
   if (how.look) return differences;

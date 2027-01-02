@@ -3,7 +3,7 @@
 import type { HookApi } from '../objects/_hook-api.js';
 import { refId, todayIn } from './refs.js';
 import { dayOf } from './values.js';
-import { dropIfEmpty } from './weeks_follow.js';
+import { dropIfEmpty, nameHours } from './weeks_follow.js';
 import { holdPeople, makeWeeks, plusDays, mondayOf, unique, workOutRows, type Difference } from './week_rows.js';
 
 interface Context {
@@ -50,7 +50,14 @@ export async function checkRows(ctx: Context): Promise<{ people: number; made: n
   for (const { id } of empty) await dropIfEmpty(ctx.api, String(id)).catch((error) => ctx.log.error('A timesheet without hours could not be deleted', { timesheet: id, reason: String((error as Error)?.message ?? error) }));
   for (const person of people) {
     try {
-      const theirs = (await ctx.api.object('psa_person_week').find({ where: { person }, fields: ['id', 'week_start'] })).map((one) => dayOf(one.week_start)).sort();
+      const weeks = await ctx.api.object('psa_person_week').find({ where: { person }, fields: ['id', 'week_start'] });
+      const theirs = weeks.map((one) => dayOf(one.week_start)).sort();
+      // Hours from before My Week do not name their week yet.
+      const unnamed = await ctx.api.object('psa_time_entry').find({ where: { owner_id: person, psa_person_week: null, hours: { $gt: 0 }, psa_project_job: { $ne: null } }, fields: ['id', 'entry_date'] });
+      for (const monday of unique(unnamed.map((one) => mondayOf(one.entry_date)))) {
+        const week = weeks.find((one) => dayOf(one.week_start) === monday);
+        if (week) await nameHours(ctx.api, person, monday, String(week.id));
+      }
       if (active.includes(person) && near.some((one) => !theirs.includes(one))) made += (await turnOf(person, (tx) => makeWeeks(tx, person, today))).length;
       for (let from = 0; from < theirs.length; from += WEEKS) {
         const some = theirs.slice(from, from + WEEKS);

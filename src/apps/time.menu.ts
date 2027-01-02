@@ -15,8 +15,9 @@ const CLOSES_TIME = P`"psa_finance" in current_user.positions`;
 export const TimeMenu: NavigationItemInput = {
   id: 'group_time', type: 'group', label: 'Time', icon: 'clock', expanded: true,
   children: [
-    { id: 'nav_my_week', type: 'object', objectName: 'psa_time_entry', viewName: 'my_week_time', label: 'My Week', icon: 'calendar-days' },
-    { id: 'nav_my_week_timesheets', type: 'object', objectName: 'psa_timesheet', viewName: 'my_week_timesheets', label: 'Submit This Week', icon: 'send' },
+    { id: 'nav_my_week', type: 'action', actionDef: { actionName: 'my_week' }, label: 'My Week', icon: 'calendar-days' },
+    { id: 'nav_my_weeks', type: 'object', objectName: 'psa_person_week', viewName: 'my_weeks', label: 'My Weeks', icon: 'calendar-range' },
+    { id: 'nav_my_time', type: 'object', objectName: 'psa_time_entry', viewName: 'my_time_entries', label: 'My Time Entries', icon: 'timer' },
     { id: 'nav_my_timesheets', type: 'object', objectName: 'psa_timesheet', viewName: 'my_timesheets', label: 'My Timesheets', icon: 'clock' },
     { id: 'nav_timesheets_to_approve', type: 'object', objectName: 'psa_timesheet', viewName: 'timesheets_to_approve', label: 'Timesheets to Approve', icon: 'clipboard-check', visible: CAN_BE_APPROVER },
     { id: 'nav_not_submitted', type: 'object', objectName: 'psa_person_week', viewName: 'not_submitted', label: 'Not Submitted', icon: 'calendar-x', visible: SEES_WEEKS },

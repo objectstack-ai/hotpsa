@@ -191,14 +191,14 @@ export const Timesheet = ObjectSchema.create({
       name: 'timesheet_status_progression',
       type: 'state_machine',
       severity: 'error',
-      message: 'This status change is not allowed. A timesheet moves Draft → Submitted → Approved or Rejected; a rejected timesheet, or an approved one that is sent back, goes back to Draft to be corrected.',
+      message: 'This status change is not allowed. A timesheet moves Draft → Submitted → Approved or Rejected; a rejected one is corrected and submitted again, and an approved one that is sent back is a Draft again.',
       field: 'status',
       initialStates: ['draft', 'submitted'],
       transitions: {
         draft: ['submitted'],
         submitted: ['approved', 'rejected', 'draft'],
         approved: ['draft'], // through Send Back alone: `timesheet_send_back.hook.ts`
-        rejected: ['draft'],
+        rejected: ['submitted', 'draft'],
       },
     },
   ],

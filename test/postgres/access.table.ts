@@ -365,7 +365,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
 
   psa_time_entry: {
     fields: {
-      everyone: ['psa_project', 'psa_project_job', 'entry_date', 'psa_timesheet', 'hours', 'not_billable', 'is_billable', 'timesheet_status', 'notes', 'once_key'],
+      everyone: ['psa_project', 'psa_project_job', 'entry_date', 'psa_timesheet', 'hours', 'not_billable', 'is_billable', 'timesheet_status', 'notes', 'once_key', 'psa_person_week', 'job_line'],
       price: ['bill_rate', 'bill_amount'],
       finance: ['cost_rate', 'cost_amount', 'cost_source'],
     },
@@ -413,7 +413,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
     fields: {
       everyone: [
         'name', 'psa_person_week', 'week_start', 'psa_project', 'psa_project_job', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
-        'total', 'status', 'reason',
+        'total', 'status', 'reason', 'weekly_hours',
       ],
     },
     rights: { member: THEIR_OWN_ROWS, manager: THEIR_OWN_ROWS, lead: THEIR_OWN_ROWS, finance: THEIR_OWN_ROWS },

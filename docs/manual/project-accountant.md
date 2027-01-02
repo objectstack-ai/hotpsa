@@ -32,7 +32,7 @@ When a salary changes on 1 April, press **New Cost of a Person**, choose the per
 
 1. Find them in **All Time Entries** with the filter **Cost Comes From** is *None*.
 2. Enter the missing cost, under **Cost of People** or on the rate card.
-3. Tell the person the days. Their timesheet is rejected, or sent back if it is approved already. They set a rejected one back to Draft, delete those hours, enter them again and submit the week.
+3. Tell the person the days. Their timesheet is rejected, or sent back if it is approved already. They delete those hours in that week, save, enter them again and submit the week.
 
 This does not work on a day on which time is closed, or on a Closed or Cancelled project.
 
