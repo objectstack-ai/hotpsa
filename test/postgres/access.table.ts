@@ -219,7 +219,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
   },
 
   psa_project_job: {
-    fields: { everyone: ['psa_project', 'rate_card', 'name', 'is_billable', 'active', 'budget_hours', 'original_budget_hours'], price: ['bill_rate', 'approved_at_price', 'approved_amount'] },
+    fields: { everyone: ['psa_project', 'rate_card', 'name', 'is_billable', 'active', 'budget_hours', 'original_budget_hours', 'approved_hours', 'submitted_hours', 'not_submitted_hours'], price: ['bill_rate', 'approved_at_price', 'approved_when_billable', 'approved_amount', 'submitted_at_price', 'submitted_amount'] },
     rights: {
       member: { read: 'project' },
       manager: { read: 'project', create: true, edit: 'project', delete: true },
