@@ -36,20 +36,22 @@ const MONEY_FIELDS = {
     'psa_project.jobs_approved_amount', 'psa_project.billable_labor_amount',
   ],
   cost: [
-    'psa_rate_card.cost_rate', 'psa_job_cost.budget_cost_rate',
-    'psa_time_entry.cost_rate', 'psa_time_entry.cost_amount',
-    'psa_timesheet.total_cost', 'psa_timesheet.project_cost',
+    'psa_rate_card.cost_rate', 'psa_person_cost.cost_rate', 'psa_job_cost.budget_cost_rate',
+    'psa_time_entry.cost_rate', 'psa_time_entry.cost_amount', 'psa_time_entry.cost_source',
+    'psa_timesheet.total_cost', 'psa_timesheet.known_cost', 'psa_timesheet.entries_without_cost', 'psa_timesheet.project_cost',
   ],
-  project_cost: ['psa_project_cost.actual_labor_cost', 'psa_project_cost.gross_margin', 'psa_project_cost.gross_margin_percent'],
+  project_cost: [
+    'psa_project_cost.actual_labor_cost', 'psa_project_cost.known_labor_cost', 'psa_project_cost.entries_without_cost', 'psa_project_cost.cost_incomplete',
+    'psa_project_cost.gross_margin', 'psa_project_cost.gross_margin_percent',
+  ],
   expense: ['psa_expense.amount'],
 };
 
-/** The sum over hours whose own cost stays closed to them. The mark and the management of the project decide whose it is. */
-const TOTAL_ALONE = {
-  'psa_project_cost.actual_labor_cost': {
-    readable: true, editable: true, rollupSourceUnreadableReason: 'Who sees cost reads that of a project, and not that of a person, a timesheet or an hour.',
-  },
+/** The sums over hours whose own cost stays closed to them. The mark and the management of the project decide whose they are. */
+const SUM_ALONE = {
+  readable: true, editable: true, rollupSourceUnreadableReason: 'Who sees cost reads that of a project, and not that of a person, a timesheet or an hour.',
 };
+const TOTAL_ALONE = { 'psa_project_cost.known_labor_cost': SUM_ALONE, 'psa_project_cost.entries_without_cost': SUM_ALONE };
 
 /** What is known of a person beside the name. Of the positions, Finance alone knows who sees cost. */
 const PERSON_FIELDS = {
@@ -137,7 +139,7 @@ export const DeliveryLeadSet = {
 export const FinanceSet = {
   name: 'psa_finance',
   label: 'Project Accountant',
-  description: 'Reads every project, timesheet and expense with its prices, cost and margin, keeps the people and the rate cards, closes time, and decides who sees cost.',
+  description: 'Reads every project, timesheet and expense with its prices, cost and margin, keeps the people, what they cost and the rate cards, closes time, and decides who sees cost.',
   systemPermissions: [FillInWeek.name, SeeExpenses.name, SeePrice.name, SeePeopleCost.name, SeeProjectCost.name, CloseTime.name],
   objects: {
     ...exported({

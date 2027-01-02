@@ -12,6 +12,7 @@ export const ProjectCostViews = defineView({
     columns: [
       { field: 'name', label: 'Project', width: 280, link: true, pinned: 'left' },
       { field: 'project_manager', width: 180 },
+      { field: 'cost_incomplete', width: 150, align: 'center' },
       { field: 'actual_labor_cost', width: 160, align: 'right' },
       { field: 'gross_margin', width: 160, align: 'right' },
       { field: 'gross_margin_percent', width: 140, align: 'right' },

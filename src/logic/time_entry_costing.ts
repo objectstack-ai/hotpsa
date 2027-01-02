@@ -3,6 +3,7 @@
 import type { HookContext } from '@objectstack/spec/data';
 import type { HookApi } from '../objects/_hook-api.js';
 import { roundToCent } from './money.js';
+import { costOfAnHour } from './person_cost.js';
 import { onlyState, refId } from './refs.js';
 import { jobOfHours } from './time_entry_job.js';
 
@@ -165,11 +166,12 @@ export async function costTimeEntry(ctx: HookContext): Promise<void> {
       // A job of the project before is none here.
       const chosen = given ?? (refId(stored.psa_project) === sheetProject ? refId(stored.psa_project_job) : '');
       const job = await jobOfHours(api, project, sheetOwner || (ctx.user?.id ?? ''), chosen, byPerson);
-      const card = job ? await api.object('psa_rate_card').findOne({ where: { id: refId(job.rate_card) }, fields: ['id', 'cost_rate'] }) : null;
-      costRate = amount(card?.cost_rate);
+      const cost = await costOfAnHour(api, sheetOwner || (ctx.user?.id ?? ''), day, job);
+      costRate = amount(cost.rate);
       billRate = amount(job?.bill_rate);
       input.psa_project_job = job ? job.id : null;
       input.cost_rate = costRate;
+      input.cost_source = cost.source;
       input.bill_rate = billRate;
     }
   }

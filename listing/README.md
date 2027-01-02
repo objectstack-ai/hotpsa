@@ -14,6 +14,7 @@ After you install it, HotPSA appears in the list of apps as *Projects & Time*.
 - **Jobs**: what you sell on a project, such as architect or consultant, each at its own price and with its own budget of hours. It shows which of its hours are approved, which wait for approval, and which are not submitted yet.
 - **Staffing**: who works on which job of a project, and in what responsibility.
 - **People**: who works for you, and their hours a week.
+- **Cost of people**: what an hour of each person costs, from a day on. Of the positions, a project accountant alone sees it. Who has none costs the usual cost of the job.
 - **Rate cards**: the usual price and the usual cost of an hour of each job. Hours keep the price they were booked at.
 - **Time**: people book hours by project, job and day, and submit their week. The project manager approves it. Only approved time counts, and nobody approves their own.
   Who may approve a timesheet can also send it back after that, with a reason.
@@ -26,7 +27,7 @@ Give each person one of these positions after you install HotPSA:
 
 | Position | Can |
 | --- | --- |
-| Project Accountant | read every project, timesheet and expense, see cost and margin, keep the people and the rate cards, close time, and decide who else sees cost |
+| Project Accountant | read every project, timesheet and expense, see cost and margin, keep the people, what they cost and the rate cards, close time, and decide who else sees cost |
 | Project Director | read and edit every project, approve the project managers' own time and expenses, keep the people and the prices on the rate cards; cost and margin only with *Sees Cost* |
 | Project Manager | open projects, add their jobs and staff them, approve their team's time and expenses, see prices; cost and margin only of the projects they manage, and only with *Sees Cost* |
 | Project Team Member | read the projects they are staffed on and enter their own time and expenses; prices, cost and margin stay hidden |
@@ -49,6 +50,7 @@ HotPSA needs no credentials and connects to no outside service.
 ## Good to know
 
 - *Gross margin* is the contract value less the cost of hours so far, without expenses. While a project is still running it reads too high, so do not rely on it before the project ends.
+- Hours keep the cost that they were booked at. Enter a new cost of a person before hours of its days are booked.
 - On the free cloud plan nothing runs by a schedule. There an administrator chooses *Ask for a Week* to remind people who have not submitted their hours.
   Booking, approving and margins work as everywhere.
 - Invoices, tax and payments stay in your accounting software.
