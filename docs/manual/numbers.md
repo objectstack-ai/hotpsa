@@ -44,7 +44,7 @@ An example: 200 hours at $80 are approved, and the manager enters 300 hours left
 
 ## An Example
 
-A project from the [demo company](../../README.md#run-it), with a fixed fee of $36,000:
+A project from the [demo company](../../README.md#try-it), with a fixed fee of $36,000:
 
 | | Labor cost | Gross margin | |
 | --- | --- | --- | --- |
