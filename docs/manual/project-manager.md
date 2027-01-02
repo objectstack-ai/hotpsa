@@ -34,6 +34,8 @@ Only approved hours count in the cost of the project.
 - **Your own hours** go to a project director.
 - **You took over a project?** You can read and send back what was approved before your time.
 
+- **Who changed the hours?** **Activity** on a timesheet shows you the approvals that you had a part in. A project director or a project accountant sees every change.
+
 Expenses work the same way, under **Expenses to Approve**.
 
 ## See Where the Hours of a Job Stand

@@ -279,16 +279,18 @@ test('the hours follow their timesheet through every door, without their cost', 
     const hits = expectOk(await who.user.call('GET', '/search?q=Every%20door&limit=100'), 'search').data.hits as { id: string }[];
     return {
       one: await status(who, 'psa_time_entry', entry), entries, exported: exported.some(({ id }) => id === entry), sum: Number(sum.records[0]?.n ?? 0),
-      chart: Number(Object.values(chart.rows[0] ?? {})[0] ?? 0), history: history.records.length > 0, found: hits.some(({ id }) => id === sheet),
+      chart: Number(Object.values(chart.rows[0] ?? {})[0] ?? 0), history: history.records.map((row: { summary: string }) => row.summary).sort(), found: hits.some(({ id }) => id === sheet),
     };
   };
-  const ALL = { one: 200, entries: [entry], exported: true, sum: 8, chart: 8, history: true, found: true };
-  const NOTHING = { one: 404, entries: [], exported: false, sum: 0, chart: 0, history: false, found: false };
+  const ALL = { one: 200, entries: [entry], exported: true, sum: 8, chart: 8, history: ['Approved · Timesheet Review', 'Submitted for approval'], found: true };
+  const NOTHING = { one: 404, entries: [], exported: false, sum: 0, chart: 0, history: [], found: false };
   expect(await reads(former)).toEqual(ALL);
   expect(await reads(next)).toEqual(NOTHING);
   await handedOver(project.id);
   expect(await reads(former)).toEqual(NOTHING);
-  expect(await reads(next)).toEqual(ALL);
+  // Who decided stays with those who were asked, and the directors. The new manager reads it on the timesheet.
+  expect(await reads(next)).toEqual({ ...ALL, history: [] });
+  expect((expectOk(await next.user.call('GET', `/data/psa_timesheet/${sheet}`), 'the timesheet').data.record as { approver: string }).approver).toBe(former.id);
   for (const [object, id] of [['psa_timesheet', sheet], ['psa_time_entry', entry]]) {
     const { data } = expectOk(await next.user.call('GET', `/data/${object}/${id}`), object);
     const fields = Object.keys(data.record ?? data);

@@ -24,6 +24,7 @@ After you sign in, the app is called *Projects & Time*.
   A person has at most 24 hours on a day, over all projects, and none after the Sunday of this week. A job takes one time entry of a person a day.
 - **Expenses**: what somebody paid for a project, with *Rebilled* when the customer pays it back. The project manager approves each one, and nobody their own. Who manages
   the project reads what is submitted and approved on it, and can send an approved one back. Expenses do not count in a project's cost or margin yet.
+- **History**: under **Activity**, a record says who changed what. Of hours, timesheets and expenses, project managers and team members see the approvals there, and project directors, project accountants and administrators every change.
 - **Closed time**: a project accountant closes time through a day. Up to it nobody adds, changes, moves or deletes hours or expenses, and neither a timesheet with hours there nor an expense is sent back. What waits can still be approved.
 - **Reminder**: on Monday at 9 in the company's time zone, whoever has not submitted the hours of last week gets a message, once. It names the days that
   are still open where a part of the week is closed, and a week that is closed as a whole is not asked for. *Not Submitted*
