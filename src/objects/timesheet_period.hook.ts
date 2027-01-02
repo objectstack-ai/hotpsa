@@ -31,14 +31,17 @@ const timesheetPeriod: Hook = {
       if (['period_start', 'period_end'].some((key) => key in input && date(input[key]) !== date(ctx.previous?.[key]))) throw Object.assign(new Error(), { code: 'VALIDATION_FAILED' });
       return;
     }
-    const mondayOf = (day: string): string => {
-      const at = Date.parse(`${day}T00:00:00Z`);
-      return Number.isFinite(at) ? new Date(at - ((new Date(at).getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10) : '';
+    /** The Monday of the week of a day, and nothing for what is no day: `Date.parse` takes 30 February for 2 March. */
+    const mondayOf = (value: unknown): string => {
+      const at = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(T.*)?$/.test(value) && Number.isFinite(Date.parse(value)) ? Date.parse(`${date(value)}T00:00:00Z`) : NaN;
+      return Number.isFinite(at) && new Date(at).toISOString().startsWith(date(value)) ? new Date(at - ((new Date(at).getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10) : '';
     };
-    const [from, to] = [date(input.period_start), date(input.period_end)];
-    const monday = mondayOf(from);
-    if (!monday) return; // the field itself refuses no day, or what is none
-    if (to && mondayOf(to) !== monday) throw Object.assign(new Error(), { code: 'VALIDATION_FAILED', reason: 'several_weeks', params: { from, to } });
+    const monday = mondayOf(input.period_start);
+    const last = mondayOf(input.period_end);
+    if (!monday || (input.period_end && !last)) return; // the fields themselves refuse no day, and what is none
+    if (last && last !== monday) {
+      throw Object.assign(new Error(), { code: 'VALIDATION_FAILED', reason: 'several_weeks', params: { from: date(input.period_start), to: date(input.period_end) } });
+    }
     input.period_start = monday;
     input.period_end = new Date(Date.parse(monday) + 6 * 86_400_000).toISOString().slice(0, 10);
   },

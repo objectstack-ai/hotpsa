@@ -65,8 +65,8 @@ describe('nobody changes the days of a timesheet', () => {
           ['/batch', { operations: [{ object: 'psa_timesheet', action: 'update', id: sheet, data }] }],
           [`${SHEETS}/updateMany`, { records: [{ id: sheet, data }] }],
           [`${SHEETS}/batch`, { operation: 'upsert', records: [{ id: sheet, data }] }],
-        ] as const) await person.user.call('POST', path, body);
-        expect(await stored(sheet), 'several at once').toEqual(before);
+        ] as const) expect((await person.user.call('POST', path, body)).status, `${path} is closed for timesheets`).toBe(405);
+        expect(await stored(sheet)).toEqual(before);
         const imported = await importSheets(person, { writeMode: 'update', matchFields: ['id'] }, [{ id: sheet, period_end: plus(monday, 4) }]);
         expect(imported).toMatchObject({ ok: 0, errors: 1 });
         expect(JSON.stringify(imported)).toContain(KEPT[2]);
@@ -120,7 +120,10 @@ describe('a new timesheet', () => {
       expect(imported).toMatchObject({ ok: 0, errors: 1 });
       expect(JSON.stringify(imported)).toContain(SEVERAL(from, to)[2]);
     }
-    for (const values of [{}, { period_end: '2025-08-10' }, { period_start: 'soon' }]) expect((await create(team[4], values)).status, JSON.stringify(values)).toBe(400);
+    for (const values of [
+      {}, { period_end: '2025-08-10' }, { period_start: 'soon' }, { period_start: '2025-02-30' }, { period_start: '2025-08-05x' }, { period_start: '+002025-08-05' },
+      { period_start: '2025-08-05', period_end: 'later' }, { period_start: '2025-08-31', period_end: '2025-08-32' },
+    ]) expect((await create(team[4], values)).status, JSON.stringify(values)).toBe(400);
     expect(await daysOf(`owner_id = '${team[4].id}'`)).toEqual([]);
   });
 });
