@@ -218,7 +218,7 @@ describe('a timesheet that moves to another project', () => {
   test('is refused when its new period leaves hours out', async () => {
     const { psa_timesheet: sheet } = record(await book(team[0], near.id, '2026-05-06', 8), 'book');
     const answer = await patchSheet(team[0], sheet, { psa_project: far.id, period_end: '2026-05-05' });
-    expect([answer.status, answer.code, answer.message]).toEqual([400, 'VALIDATION_FAILED', 'The date 2026-05-06 is outside this timesheet\'s period (2026-05-04 – 2026-05-05).']);
+    expect([answer.status, answer.code, answer.message]).toEqual([400, 'VALIDATION_FAILED', 'This timesheet has hours on 2026-05-06, which is outside the new period (2026-05-04 – 2026-05-05). Move or delete those hours first, or choose a period that includes them.']);
     expect(await entriesOf(`psa_timesheet = '${sheet}'`)).toMatchObject([{ psa_project: near.id, cost_amount: 400 }]);
   });
 
