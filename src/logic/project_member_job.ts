@@ -14,7 +14,10 @@ export async function checkStaffedJob(ctx: HookContext): Promise<void> {
   const changes = (key: string): boolean => now(key) !== refId(previous[key]);
   const job = now('psa_project_job');
   if (!job || !['psa_project', 'psa_project_job', 'person'].some(changes)) return;
-  const refuse = (reason?: string): Error => Object.assign(new Error(), { code: 'VALIDATION_FAILED', ...(reason && { reason }) });
+  const restoring = ctx.event === 'beforeRestore';
+  // What comes back together with its project comes back as it stood, before the project and the job are there.
+  if (restoring && !(await api.object('psa_project').findOne({ where: { id: now('psa_project') }, fields: ['id'] }))) return;
+  const refuse = (reason?: string): Error => Object.assign(new Error(), { code: restoring ? 'RECORD_LOCKED' : 'VALIDATION_FAILED', ...(reason && { reason }) });
   const held = await api.object('psa_project_job').findOne({ where: { id: job }, fields: ['id', 'psa_project', 'active'] });
   if (!held || refId(held.psa_project) !== now('psa_project')) throw refuse();
   if (held.active === false) throw refuse('inactive');

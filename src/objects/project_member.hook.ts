@@ -10,14 +10,18 @@ import type { HookApi } from './_hook-api.js';
  * The staffing is where it stands who manages a project; the project holds a copy. A manager
  * chosen on the project arrives here as a staffing row (`project_staffing.hook.ts`).
  * The turn and the sync run as the system: whoever staffs a project need not be able to edit it.
+ * A row that comes back from the recycle bin is judged and followed like a new one (`project_member_job.hook.ts` too).
  * A hook body runs with no module scope, so each one declares its own helpers.
  */
 const projectStaffingTurn: Hook = {
   name: 'project_staffing_turn',
   object: 'psa_project_member',
-  events: ['beforeInsert', 'beforeUpdate', 'beforeDelete'],
+  events: ['beforeInsert', 'beforeUpdate', 'beforeDelete', 'beforeRestore'],
   priority: 50,
   runAs: 'system',
+  refusals: {
+    RECORD_LOCKED: { message: 'The project of this staffing row has just been deleted, so the row cannot be restored. Restore the project first.', status: 409 },
+  },
   description: 'Let only one change at a time decide who is on a project, so that none of them overlooks another.',
   handler: async (ctx: HookContext) => {
     function refId(value: unknown): string {
@@ -36,14 +40,18 @@ const projectStaffingTurn: Hook = {
     // Holds the project until this change is saved, and writes nothing to it. The next one waits here.
     // The staffing row comes first, as in a booking (`time_entry_turn.hook.ts`), so that the two never wait for each other.
     if (previous.id) await api.object('psa_project_member').find({ where: { id: previous.id }, fields: ['id'], lockRows: true });
-    for (const id of ids) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+    for (const id of ids) {
+      const [held] = await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+      // Its project was deleted while this waited. A row that comes back together with its project is one of several, and comes before it.
+      if (!held && ctx.event === 'beforeRestore' && ctx.dispatch?.mode === 'record') throw Object.assign(new Error(), { code: 'RECORD_LOCKED' });
+    }
   },
 };
 
 const projectTeamSync: Hook = {
   name: 'project_team_sync',
   object: 'psa_project_member',
-  events: ['afterInsert', 'afterUpdate', 'afterDelete'],
+  events: ['afterInsert', 'afterUpdate', 'afterDelete', 'afterRestore'],
   priority: 100,
   runAs: 'system',
   description: 'Keep the project\'s Team and Project Manager in step with its staffing rows.',
@@ -100,7 +108,7 @@ const projectTeamSync: Hook = {
 const projectMemberUnique: Hook = {
   name: 'project_member_unique',
   object: 'psa_project_member',
-  events: ['beforeInsert', 'beforeUpdate'],
+  events: ['beforeInsert', 'beforeUpdate', 'beforeRestore'],
   priority: 100,
   refusals: {
     DUPLICATE_VALUE: {
