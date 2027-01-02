@@ -8,7 +8,8 @@ import { sendBackTimesheet } from '../logic/send_back.js';
  * Send an approved timesheet back to Draft, with a reason, while none of its hours is on a closed day and its project is not over:
  * on a Closed one it could never be submitted again. By who may approve it now:
  * the project's manager or a project director, and with neither left an administrator. Never by the person whose hours they are, or
- * who entered them.
+ * who entered them. Of the approved timesheets of others a project manager reads only those of the projects that they manage now, so the button asks
+ * for no more than the position.
  *
  * ⛔ It holds the timesheet, then the project, then the settings: the order that `time_entry_closed_day.hook.ts` names. So time is not closed, and
  * the project gets no other manager, between the look and the write.
@@ -23,8 +24,7 @@ export const SendBackAction: Action = {
   visible: P`has(record.status) && record.status == "approved"
     && has(record.owner_id) && record.owner_id != current_user.id
     && (!has(record.entered_by) || record.entered_by != current_user.id)
-    && ((has(record.approver) && record.approver == current_user.id)
-      || current_user.positions.exists(p, p in ["psa_delivery_lead", "platform_admin", "org_owner", "org_admin"]))`,
+    && current_user.positions.exists(p, p in ["psa_project_manager", "psa_delivery_lead", "platform_admin", "org_owner", "org_admin"])`,
   description: 'The timesheet goes back to Draft, and its hours no longer count until it is approved again. The person is told why.',
   params: [
     { name: 'reason', label: 'Reason', type: 'textarea', required: true },

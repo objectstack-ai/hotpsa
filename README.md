@@ -19,6 +19,7 @@ app is called *Projects & Time*.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
 - **Time**: book hours by project and day; the week's timesheet is created for you. The project manager approves it in
   the Inbox, and only approved time counts toward the project. Nobody approves their own. An approved timesheet can be sent back to its person, with a reason.
+  Who manages the project today reads what is submitted and approved on it, also from before their time, and who managed it before no longer does.
   A person has at most 24 hours on a day, over all projects, and none after the Sunday of this week.
 - **Expenses**: what somebody paid for a project, with *Rebilled* when the customer pays it back. The project manager approves each one, and nobody their own. Who manages
   the project reads what is submitted and approved on it, and can send an approved one back. Expenses do not count in a project's cost or margin yet.

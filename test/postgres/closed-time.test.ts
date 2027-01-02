@@ -330,7 +330,8 @@ describe('an approved timesheet is sent back', () => {
     expectOk(await lead.user.call('DELETE', `/data/psa_project_member/${staffing}`), 'the manager leaves');
     expect(await app.database.query(`select project_manager from psa_project where id = '${project.id}'`)).toEqual([{ project_manager: next.id }]);
 
-    expect(said(await sendBack(manager.user, id))).toEqual([403, 'FORBIDDEN', "Only the project's manager or a project director sends this timesheet back."]);
+    expect((await sendBack(manager.user, id)).status, 'who no longer finds it').toBe(404);
+    expect(said(await sendBack(app.owner, id))).toEqual([403, 'FORBIDDEN', "Only the project's manager or a project director sends this timesheet back."]);
     for (const who of [team[3].user, finance.user, app.owner]) expect((await sendBack(who, id)).ok, who.email).toBe(false);
     expect(await sheet(id)).toMatchObject({ status: 'approved', sent_back_reason: null });
     expectOk(await sendBack(lead.user, id), 'a project director does');
