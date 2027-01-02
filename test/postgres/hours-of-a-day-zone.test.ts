@@ -46,7 +46,10 @@ test('where it is still Sunday, late in the evening, that Sunday passes and the 
   // The settings answer beside `/api/v1`.
   expectOk(await app.owner.call('PUT', '/../settings/localization', { timezone: 'Atlantic/Cape_Verde' }), 'the time zone');
   await expect.poll(() => book('2026-03-16'), { timeout: 30_000 }).toMatchObject(late('2026-03-16', '2026-03-08'));
+  // The hours of the test before go first, since a day takes one entry for a job.
+  const [{ id }] = await app.database.query<{ id: string }>(`select id from psa_time_entry where owner_id = '${member.id}' and entry_date::date = '2026-03-09'`);
+  expectOk(await member.user.call('DELETE', `/data/psa_time_entry/${id}`), 'delete');
   expect(await book('2026-03-09')).toMatchObject(late('2026-03-09', '2026-03-08'));
   expectOk(await book('2026-03-08'), 'this Sunday');
-  expect(await days()).toEqual(['2026-03-08', '2026-03-09', '2026-03-15']);
+  expect(await days()).toEqual(['2026-03-08', '2026-03-15']);
 });

@@ -151,6 +151,20 @@ describe('what is typed', () => {
   });
 });
 
+test('an administrator and a manager find no row of somebody else, not among what was deleted either', async () => {
+  const ivy = await member();
+  const { job } = await staffedProject(app, manager, [ivy], 'Secret');
+  const [{ id }] = await app.database.query<Row>(`select id from psa_project_member where person = '${ivy.id}' and psa_project_job = '${job}'`);
+  const [row] = await rowsOf(ivy);
+  expectOk(await manager.user.call('DELETE', `/data/psa_project_member/${id}`), 'off the job');
+  expect(await rowsOf(ivy)).toEqual([]);
+  for (const { user } of [{ user: app.owner }, manager, lead, finance]) {
+    for (const answer of [await user.call('GET', `${ROWS}/recycle-bin`), await user.call('GET', `${ROWS}/${row.id}`), await user.call('GET', `${ROWS}/export?format=json`)]) {
+      expect(JSON.stringify(answer.data ?? null)).not.toContain(row.id);
+    }
+  }
+});
+
 describe('an entry that changes elsewhere', () => {
   test('writes the row again: booked, changed, moved to another day, job or week, and deleted', async () => {
     const ben = await member();
@@ -251,6 +265,27 @@ describe('one entry for a person, a job and a day', () => {
     expect(said(await app.owner.call('POST', ENTRIES, { psa_timesheet: id, entry_date: LAST, hours: 1 }))).toEqual([409, 'DUPLICATE_VALUE',
       `There are hours of this person on ${LAST} for Once job already. Change those instead: a job takes one time entry a day.`]);
   });
+});
+
+test('entries that stood twice before the app was updated stay, and a cell that holds both is not typed in until one is left', async () => {
+  const dan = await member();
+  const project = await staffedProject(app, manager, [dan], 'Before');
+  const first = idOf(expectOk(await book(dan, project.id, LAST, 4), 'book'));
+  const [{ columns }] = await app.database.query<Row>(`select string_agg(quote_ident(column_name), ',') as columns from information_schema.columns where table_name = 'psa_time_entry' and column_name not in ('id', 'once_key')`);
+  await app.database.atOnce(async (database) => {
+    await database.query(`update psa_time_entry set once_key = null where id = '${first}'`);
+    await database.query(`insert into psa_time_entry (id, ${columns}) select 'twice-${first}', ${columns} from psa_time_entry where id = '${first}'`);
+  });
+  expectOk(await dan.user.action('psa_person_week', 'my_week', {}), 'My Week');
+  expectOk(await book(dan, project.id, plus(LAST, 1), 1), 'another day');
+  const [row] = await rowsOf(dan);
+  expect(cells(row)).toEqual(['8', '1', '', '', '', '', '', 9]);
+  expect(said(await save(dan, [[row, { monday: '5' }]]))).toEqual([400, 'VALIDATION_FAILED',
+    `There are several time entries for this job on ${LAST}, so it is not clear which one to change. Delete all but one of them first.`]);
+  expectOk(await dan.user.call('DELETE', `${ENTRIES}/twice-${first}`), 'delete one');
+  expectOk(await save(dan, [[(await rowsOf(dan))[0], { monday: '5' }]]), 'type');
+  expect(said(await book(dan, project.id, LAST, 2))[1]).toBe('DUPLICATE_VALUE');
+  expect(cells((await rowsOf(dan))[0])).toEqual(['5', '1', '', '', '', '', '', 6]);
 });
 
 describe('a timesheet without hours', () => {

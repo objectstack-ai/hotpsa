@@ -23,9 +23,10 @@ const WEEKS = 26;
 export async function checkRows(ctx: Context): Promise<{ people: number; made: number; righted: number }> {
   const today = todayIn(ctx.timezone);
   const next = plusDays(mondayOf(today), 7);
-  const active = (await ctx.api.object('psa_person').find({ where: { active: true, user: { $ne: null } }, fields: ['id', 'user'] })).map((one) => refId(one.user));
-  const weeks = await ctx.api.object('psa_person_week').find({ fields: ['id', 'person', 'week_start'] });
-  const people = unique([...active, ...weeks.map((one) => refId(one.person))]);
+  // Who is inactive gets no more weeks, and the rows of theirs are compared too. Nobody has hours who is not in People.
+  const known = await ctx.api.object('psa_person').find({ where: { user: { $ne: null } }, fields: ['id', 'user', 'active'] });
+  const active = known.filter((one) => one.active !== false).map((one) => refId(one.user));
+  const people = unique(known.map((one) => refId(one.user)));
   const near = [plusDays(next, -14), plusDays(next, -7), next];
   let made = 0;
   let righted = 0;
@@ -43,7 +44,7 @@ export async function checkRows(ctx: Context): Promise<{ people: number; made: n
   };
   for (const person of people) {
     try {
-      const theirs = weeks.filter((one) => refId(one.person) === person).map((one) => dayOf(one.week_start)).sort();
+      const theirs = (await ctx.api.object('psa_person_week').find({ where: { person }, fields: ['id', 'week_start'] })).map((one) => dayOf(one.week_start)).sort();
       if (active.includes(person) && near.some((one) => !theirs.includes(one))) made += (await turnOf(person, (tx) => makeWeeks(tx, person, today))).length;
       for (let from = 0; from < theirs.length; from += WEEKS) {
         const some = theirs.slice(from, from + WEEKS);

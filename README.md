@@ -22,7 +22,7 @@ app is called *Projects & Time*.
 - **Time**: book hours by project, job and day; the week's timesheet is created for you. The project manager approves it in
   the Inbox, and only approved time counts toward the project. Nobody approves their own. An approved timesheet can be sent back to its person, with a reason.
   Who manages the project today reads what is submitted and approved on it, also from before their time, and who managed it before no longer does.
-  A person has at most 24 hours on a day, over all projects, and none after the Sunday of this week.
+  A person has at most 24 hours on a day, over all projects, and none after the Sunday of this week. A job takes one time entry of a person a day.
 - **Expenses**: what somebody paid for a project, with *Rebilled* when the customer pays it back. The project manager approves each one, and nobody their own. Who manages
   the project reads what is submitted and approved on it, and can send an approved one back. Expenses do not count in a project's cost or margin yet.
 - **Closed time**: a project accountant closes time through a day. Up to it nobody adds, changes, moves or deletes hours or expenses, and neither a timesheet with hours there nor an expense is sent back. What waits can still be approved.

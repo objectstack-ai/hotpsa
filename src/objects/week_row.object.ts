@@ -56,9 +56,10 @@ export const WeekRow = ObjectSchema.create({
 
     week_start: Field.date({ label: 'Week From', group: 'basic', required: true, readonly: true, description: 'The Monday of the week.' }),
 
-    psa_project: Field.lookup('psa_project', { label: 'Project', group: 'basic', readonly: true, deleteBehavior: 'cascade' }),
+    // ⛔ Not `cascade`, and not required: who deletes a project may delete no row of somebody else, and would be refused. The rows go with the staffing.
+    psa_project: Field.lookup('psa_project', { label: 'Project', group: 'basic', readonly: true, deleteBehavior: 'set_null' }),
 
-    psa_project_job: Field.lookup('psa_project_job', { label: 'Job', group: 'basic', required: true, readonly: true, deleteBehavior: 'cascade' }),
+    psa_project_job: Field.lookup('psa_project_job', { label: 'Job', group: 'basic', readonly: true, deleteBehavior: 'set_null' }),
 
     monday: day('Mon'),
     tuesday: day('Tue'),

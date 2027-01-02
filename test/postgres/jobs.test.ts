@@ -236,9 +236,9 @@ describe('an hour is billable', () => {
     const job = await addJob(app, manager, id, 'Operator');
     const crew = [both, one, ...(await people(app, 2, 'psa_team_member'))];
     for (const person of crew) await putOnJob(app, manager, id, person, job);
-    // 4 people, 16 weeks, 5 days, 5 entries of an hour: 1,600 hours. Two weeks of one of them are approved: 50 hours at 100. Three of another are submitted: 75 hours.
+    // 4 people, 80 weeks, 5 days, one entry of five hours: 1,600 entries. Two weeks of one of them are approved: 50 hours at 100. Three of another are submitted: 75 hours.
     const day = (week: number, at: number) => new Date(Date.UTC(2024, 0, 1 + 7 * week + at)).toISOString().slice(0, 10);
-    const rows = Array.from({ length: 400 }, (_, i) => ({ psa_project: id, entry_date: day(Math.floor(i / 25), Math.floor(i / 5) % 5), hours: 1 }));
+    const rows = Array.from({ length: 400 }, (_, i) => ({ psa_project: id, entry_date: day(Math.floor(i / 5), i % 5), hours: 5 }));
     await Promise.all(crew.map(async (person) => {
       for (let at = 0; at < 400; at += 100) {
         expect(expectOk(await person.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows: rows.slice(at, at + 100) }), 'import').data).toMatchObject({ ok: 100 });
@@ -257,7 +257,7 @@ describe('an hour is billable', () => {
       submitted: Number((await jobAsRead(job)).submitted_amount),
       sheets: (await app.database.query<Row>(`select count(*)::int as sheets, sum(total_bill_amount)::float as amount from psa_timesheet where psa_project = '${id}'`))[0],
     });
-    const sheets = { sheets: 64, amount: 160_000 };
+    const sheets = { sheets: 320, amount: 800_000 };
     expect(await state()).toEqual({ earned: 5000, submitted: 7500, sheets });
     const began = Date.now();
     for (const [object, what, values, earned, submitted] of [
@@ -277,14 +277,14 @@ describe('an hour is billable', () => {
     const from = Date.now();
     const answers = await Promise.all([
       manager.user.call('POST', `/approvals/requests/${request.id}/approve`, { comment: 'ok' }),
-      ...crew.flatMap((person) => [day(4, 5), day(5, 5), day(17, 0)].map((date) => book(person.user, id, date, 1))),
+      ...crew.flatMap((person) => [day(4, 5), day(5, 5), day(81, 0)].map((date) => book(person.user, id, date, 1))),
       patch(manager.user, 'psa_project_job', job, { is_billable: false }),
       patch(lead.user, 'psa_project', id, { billing_type: 'time_and_materials' }),
     ]);
     expect(answers.filter((answer) => !answer.ok).map(refused)).toEqual([]);
     expect((await state()).earned).toBe(0);
     expectOk(await patch(manager.user, 'psa_project_job', job, { is_billable: true }), 'billable');
-    expect(await state()).toEqual({ earned: 7500, submitted: 7500, sheets: { sheets: 68, amount: 161_200 } });
+    expect(await state()).toEqual({ earned: 7500, submitted: 7500, sheets: { sheets: 324, amount: 801_200 } });
     expect(Date.now() - from).toBeLessThan(15_000);
   });
 
@@ -312,6 +312,7 @@ describe('an hour is billable', () => {
     // An administrator alone restores, and only on a timesheet that they created.
     await app.owner.create('psa_timesheet', { psa_project: project.id, owner_id: one.id, period_start: day(0), period_end: day(6) });
     const id = await booked(one.user, project.id, day(2), 2);
+    await booked(one.user, project.id, day(3), 1); // without any hours the timesheet would go too
     const { data } = expectOk(await one.user.call('DELETE', `/data/psa_time_entry/${id}`), 'delete');
     expectOk(await patch(manager.user, 'psa_project_job', project.consultant, { is_billable: false }), 'not billable');
     expectOk(await app.owner.call('POST', `/data/psa_time_entry/recycle-bin/${data.recycleBinEntryId}/restore`, {}), 'restore');
@@ -433,7 +434,9 @@ describe('a job on a project', () => {
     const day = week();
     const project = await twoJobs('Gone for the hours');
     await app.owner.create('psa_timesheet', { psa_project: project.id, owner_id: one.id, period_start: day(0), period_end: day(6) });
-    const id = await booked(one.user, project.id, day(2), 2);
+    await putOnJob(app, manager, project.id, one, project.architect);
+    const id = await booked(one.user, project.id, day(2), 2, { psa_project_job: project.consultant });
+    await booked(one.user, project.id, day(3), 1, { psa_project_job: project.architect }); // without any hours the timesheet would go too
     const { data } = expectOk(await one.user.call('DELETE', `/data/psa_time_entry/${id}`), 'delete');
     for (const member of await app.database.query<Row>(`select id from psa_project_member where psa_project_job = '${project.consultant}'`)) {
       expectOk(await manager.user.call('DELETE', `/data/psa_project_member/${member.id}`), 'take off the job');

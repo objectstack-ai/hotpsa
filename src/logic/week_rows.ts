@@ -86,7 +86,7 @@ export async function workOutRows(api: HookApi, person: string, mondays: string[
     for (const row of ofWeek) {
       if (jobs.some((one) => one.id === refId(row.psa_project_job))) continue;
       gone.push(row);
-      says(refId(row.psa_project_job), ['row'], true);
+      says(refId(row.psa_project_job), ['row'], refId(row.psa_project_job) !== '');
     }
     for (const job of jobs) {
       const id = String(job.id);

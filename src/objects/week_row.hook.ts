@@ -44,6 +44,13 @@ const entries: Hook = {
   object: 'psa_week_row',
   events: ['afterUpdate'],
   priority: 100,
+  refusals: {
+    VALIDATION_FAILED: {
+      message: 'There are several time entries for this job on {{day}}, so it is not clear which one to change. Delete all but one of them first.',
+      status: 400,
+      params: ['day'],
+    },
+  },
   description: 'Add, change and delete the time entries of the days that were typed.',
   handler: writeEntries,
   capabilities: ['api.read', 'api.write'],

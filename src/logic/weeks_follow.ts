@@ -132,7 +132,10 @@ export async function followStaffing(ctx: HookContext): Promise<void> {
   for (const person of people) {
     const made = ctx.event === 'afterDelete' ? [] : await makeWeeks(api, person, today);
     const weeks = await api.object('psa_person_week').find({ where: { person, week_start: { $gte: plusDays(mondayOf(today), -7) } }, fields: ['id', 'week_start'] });
-    await workOutRows(api, person, weeks.map((one) => dayOf(one.week_start)).filter((one) => !made.includes(one)), today);
+    // Of the job that they are off, the empty rows of older weeks go too.
+    const left = refId(previous.person) === person ? refId(previous.psa_project_job) : '';
+    const old = left === '' ? [] : await api.object('psa_week_row').find({ where: { owner_id: person, psa_project_job: left }, fields: ['id', 'week_start'] });
+    await workOutRows(api, person, unique([...weeks, ...old].map((one) => dayOf(one.week_start))).filter((one) => !made.includes(one)), today);
   }
 }
 

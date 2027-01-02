@@ -6,7 +6,10 @@ import { openMyWeek } from '../logic/my_week.js';
 import { FillInWeek } from '../security/capabilities.js';
 import { checkWeekByHand } from '../logic/check_week.js';
 
-/** Opens the week in which today is, with the rows as they are now. It answers `id`, `week_start` and how many weeks it `made`. */
+/**
+ * Opens the week in which today is, with the rows as they are now. It answers `id`, `week_start` and how many weeks it `made`. No button
+ * shows it yet: the page of My Week (#21) calls it.
+ */
 export const MyWeekAction: Action = {
   name: 'my_week',
   label: 'My Week',
@@ -14,6 +17,7 @@ export const MyWeekAction: Action = {
   icon: 'calendar-check',
   type: 'script',
   locations: ['list'],
+  visible: P`false`,
   requiredPermissions: [FillInWeek.name],
   description: 'Makes the weeks that are still missing for you, and brings this one up to date.',
   refusals: {

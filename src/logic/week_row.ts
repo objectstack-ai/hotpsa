@@ -79,7 +79,9 @@ export async function writeEntries(ctx: HookContext): Promise<void> {
   const gone: string[] = [];
   for (const day of typed) {
     const hours = Number(input[day] ?? 0);
-    const entry = entries.find((one) => dayOf(one.entry_date) === dateOf(day));
+    const [entry, another] = entries.filter((one) => dayOf(one.entry_date) === dateOf(day));
+    // Only entries from before `time_entry_once` stand twice. Which of them is to change, and what becomes of their notes, the person says.
+    if (another) throw refusal('VALIDATION_FAILED', { params: { day: dateOf(day) } });
     if (!entry && hours > 0) added.push({ psa_project: refId(row.psa_project), psa_project_job: job, entry_date: dateOf(day), hours });
     else if (entry && hours === 0) gone.push(String(entry.id));
     else if (entry && Number(entry.hours) !== hours) changed.push({ where: { id: String(entry.id) }, data: { hours } });
