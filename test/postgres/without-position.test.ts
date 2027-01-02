@@ -13,7 +13,7 @@ const NAMES = Object.keys(ACCESS);
 const DECIDED = ['psa_timesheet', 'psa_time_entry', 'psa_expense'];
 const closed = (object: string) => allFields(object).filter((field) => !fieldsFor(object, []).includes(field));
 /** The fields that hold money. What is known of a person is closed too, and `user` and `active` are words of other answers. */
-const MONEY = NAMES.filter((object) => object !== 'psa_person').flatMap(closed);
+const MONEY = [...new Set(NAMES.filter((object) => object !== 'psa_person').flatMap(closed))];
 
 describe.each([
   ['on its own', undefined],
@@ -82,7 +82,7 @@ describe.each([
     for (const name of ['member', 'manager', 'lead', 'finance', 'approver']) expect(shown(name, 'psa_expense'), name).toEqual(['amount']);
     expect(shown('member')).toEqual([]);
     for (const name of ['manager', 'lead', 'approver']) expect(shown(name), name).toEqual(['total_bill_amount']);
-    expect(shown('finance').sort()).toEqual(['project_cost', 'total_bill_amount', 'total_cost']);
+    expect(shown('finance').sort()).toEqual(['entries_without_cost', 'known_cost', 'project_cost', 'total_bill_amount', 'total_cost']);
   });
 
   test.each(everybody)('%s: the requests in the Inbox show no money', async (name) => {

@@ -99,6 +99,19 @@ export const TimeEntry = ObjectSchema.create({
 
     notes: Field.textarea({ label: 'Notes', group: 'basic' }),
 
+    cost_source: Field.select({
+      label: 'Cost Comes From',
+      group: 'rates',
+      requiredPermissions: [SeePeopleCost.name],
+      readonly: true,
+      options: [
+        { value: 'person', label: 'Person', color: 'green' },
+        { value: 'usual', label: 'Usual Cost', color: 'blue' },
+        { value: 'none', label: 'None', color: 'red' },
+      ],
+      description: 'Person: what the person costs on that day. Usual Cost: that of the job, from its rate card. None: neither is known, so the hours have no cost.',
+    }),
+
     cost_rate: Field.currency({
       label: 'Cost Rate (per hour)',
       group: 'rates',

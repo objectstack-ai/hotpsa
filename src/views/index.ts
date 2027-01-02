@@ -1,6 +1,7 @@
 export { CustomerViews } from './customer.view.js';
 export { ContactViews } from './contact.view.js';
 export { PersonViews } from './person.view.js';
+export { PersonCostViews } from './person_cost.view.js';
 export { ProjectViews } from './project.view.js';
 export { ProjectCostViews } from './project_cost.view.js';
 export { ProjectJobViews } from './project_job.view.js';

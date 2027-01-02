@@ -68,4 +68,4 @@ Import #29. Hours for somebody else #69. Notices #28. Retainers #26. Presales #6
 `main` requires four checks since 2027-01-01, and the repository is registered with the fleet. Phase 1 was built before this way of working was in place. It has business tests and an [acceptance](phases/01/acceptance.md), which found one fault
 in the numbers (#47). An independent review of its code is still owed.
 
-**Known limit until 0.2:** gross margin is the whole planned revenue less the cost so far, so it reads too high while a project is running. And hours cost what the rate card of their job says, so people on one job share one cost.
+**Known limit until 0.2:** gross margin is the whole planned revenue less the cost so far, so it reads too high while a project is running.

@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { ObjectSchema, Field } from '@objectstack/spec/data';
-import { P } from '@objectstack/spec';
+import { F, P } from '@objectstack/spec';
 import { SUBMISSION_STATUS_OPTIONS } from './_options.js';
 import { SeePeopleCost, SeePrice } from '../security/capabilities.js';
 
@@ -134,14 +134,36 @@ export const Timesheet = ObjectSchema.create({
       },
     }),
 
-    total_cost: Field.summary({
-      label: 'Total Cost',
+    known_cost: Field.summary({
+      label: 'Cost as Far as It Is Known',
       group: 'totals',
       requiredPermissions: [SeePeopleCost.name],
       scale: 2,
       readonly: true,
+      hidden: true,
       currencyConfig: { currencyMode: 'dynamic' },
+      description: 'The cost of the entries that have one.',
       summaryOperations: { object: 'psa_time_entry', field: 'cost_amount', function: 'sum', relationshipField: 'psa_timesheet' },
+    }),
+
+    entries_without_cost: Field.summary({
+      label: 'Entries without a Cost',
+      group: 'totals',
+      requiredPermissions: [SeePeopleCost.name],
+      scale: 0,
+      readonly: true,
+      hidden: true,
+      description: 'How many entries have no cost, because neither the person nor the job has one.',
+      summaryOperations: { object: 'psa_time_entry', function: 'count', relationshipField: 'psa_timesheet', filter: { cost_source: 'none' } },
+    }),
+
+    total_cost: Field.currency({
+      label: 'Total Cost',
+      group: 'totals',
+      requiredPermissions: [SeePeopleCost.name],
+      readonly: true,
+      description: 'Empty while an entry has no cost, because a part is not the whole.',
+      expression: F`coalesce(record.entries_without_cost, 0) > 0 ? null : coalesce(record.known_cost, 0)`,
     }),
 
     total_bill_amount: Field.summary({

@@ -9,16 +9,32 @@ You read every project, timesheet and expense, with its cost and margin. You do 
 A rate card is a job that you sell, such as *Consultant* or *Lead Architect*. It has a **Usual Bill Rate** and a **Usual Cost**, both for one hour. When a project gets a job, it starts with them.
 
 - **The cost of an hour** is best worked out from a whole year: salary, taxes and benefits, divided by the hours that a person works for projects in that year. Leave out holidays, leave and days of illness.
-- **Two people on one job have the same cost** for now. Use the average of those who do the job, or make a card for each level, such as *Junior Consultant* and *Senior Consultant*.
-- **An empty Usual Cost is not zero.** Hours on that job then have no cost, and the margin of the project looks better than it is.
+- **The Usual Cost is for everybody who has no cost of their own.** Use the average of those who do the job.
+- **An empty Usual Cost is not zero.** Hours on that job then have no cost, unless the person has one. The project says **Cost Incomplete** and shows no cost and no margin.
 - **A new rate holds from then on.** Hours that are booked already keep the price and the cost they were booked at.
 - **A job you no longer sell:** untick **Active**. Projects that have it keep it.
+
+## Cost of People
+
+Under **People**, **Cost of People** holds what an hour of each person costs, and from which day on. Of the positions, yours alone sees it. Somebody without a cost there costs the usual cost of the job.
+
+When a salary changes on 1 April, press **New Cost of a Person**, choose the person, enter 1 April under **Valid From** and the new cost of an hour. Leave the old line as it is: it holds for the days before.
+
+⚠️ Enter it before hours of its days are booked. Hours that are booked already keep the cost they have, also when you change or delete a line.
 
 ## Project Margins
 
 **Project Margins** lists each project with its **Labor Cost**, **Gross Margin** and **Gross Margin %**. Open a line to see the jobs and the timesheets behind it.
 
 ⚠️ While a project is running, its margin reads too high: the cost of the work that is still to come is not in it. [What the Numbers Mean](numbers.md) explains it.
+
+**When a project says Cost Incomplete**, submitted or approved hours on it have no cost:
+
+1. Find them in **All Time Entries** with the filter **Cost Comes From** is *None*.
+2. Enter the missing cost, under **Cost of People** or on the rate card.
+3. Tell the person the days. Their timesheet is rejected, or sent back if it is approved already. They set a rejected one back to Draft, delete those hours, enter them again and submit the week.
+
+This does not work on a day on which time is closed, or on a Closed or Cancelled project.
 
 ## Who Else Sees Cost
 
