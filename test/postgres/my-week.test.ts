@@ -83,7 +83,7 @@ test('a timesheet without hours is refused with its sentence, and a week without
   const project = await staffedProject(app, manager, [flo], 'Empty');
   expectOk(await flo.user.action('psa_person_week', 'my_week', {}), 'My Week');
   const week = (await weekOf(flo))!;
-  expect(expectOk(await submitWeek(flo, week), 'submit nothing').data.output).toEqual({ nothing: 'There is nothing to submit in this week. Save your hours first, or choose Nothing to Book.' });
+  expect(expectOk(await submitWeek(flo, week), 'submit nothing').data.output).toEqual({ nothing: [{ reason: 'There is nothing left to submit in this week. If hours are missing, save them first.' }] });
   await flo.user.create('psa_timesheet', { psa_project: project.id, period_start: LAST });
   expect(outcome(await submitWeek(flo, week))).toEqual([[], [['Empty', expect.stringContaining('There are no hours on this timesheet, so there is nothing to approve.')]]]);
 });
@@ -102,6 +102,10 @@ test('nobody submits the week of somebody else', async () => {
   // Two people on one project in one week: the answer names only what belongs to the week.
   expect(outcome(await submitWeek(other, (await weekOf(other))!))).toEqual([['Their own'], []]);
   expect(await statesOf(cem)).toEqual([['Their own', 'draft']]);
+  // A project director reads the timesheets of everybody, and is told of their own alone.
+  const own = await staffedProject(app, manager, [lead], 'Of the director');
+  await book(lead, own.id, LAST, 4);
+  expect(outcome(await submitWeek(lead, (await weekOf(lead))!))).toEqual([['Of the director'], []]);
 });
 
 test('an entry names the week of its person and day, also when it makes that week or moves', async () => {
@@ -133,6 +137,19 @@ test('an entry names the week of its person and day, also when it makes that wee
   await query(`update psa_time_entry set psa_person_week = null where id = '${entry}'`);
   expectOk(await dan.user.action('psa_person_week', 'my_week', {}), 'My Week');
   expect(await named(entry)).toBe(await weekOf(dan));
+});
+
+test('the first My Week of somebody makes their weeks, and the hours that are there name them', async () => {
+  const gus = await member();
+  const project = await staffedProject(app, manager, [gus], 'Before the update');
+  const entry = await book(gus, project.id, LAST, 4);
+  // As it is for somebody whose hours are older than their weeks.
+  await query(`update psa_time_entry set psa_person_week = null where id = '${entry}'`);
+  await query(`delete from psa_week_row where owner_id = '${gus.id}'`);
+  await query(`delete from psa_person_week where person = '${gus.id}'`);
+  expectOk(await gus.user.action('psa_person_week', 'my_week', {}), 'My Week');
+  expect(await named(entry)).toBe(await weekOf(gus));
+  expect(await weekOf(gus)).toBeDefined();
 });
 
 test('the hours a week of People stand on each row, for its person', async () => {

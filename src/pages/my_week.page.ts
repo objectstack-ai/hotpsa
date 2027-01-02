@@ -132,7 +132,7 @@ export const MyWeekPage = definePage({
       {
         type: 'record:details',
         visibleWhen: OF_SOMEBODY,
-        properties: { sections: [{ name: 'state', fields: ['person', 'not_submitted', 'missing_in_people', 'nothing_set_by', 'checked_at', 'reminded_at'] }] },
+        properties: { sections: [{ name: 'state', label: 'State', fields: ['person', 'not_submitted', 'missing_in_people', 'nothing_set_by', 'checked_at', 'reminded_at'] }] },
       },
       { type: 'record:activity', visibleWhen: OF_SOMEBODY, properties: {} },
     ],

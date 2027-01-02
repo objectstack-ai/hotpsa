@@ -184,7 +184,7 @@ test('Nothing to Book is set and taken away on the page', async ({ page }) => {
   await openWeek(page, eve);
   await named(page, 'Submit Week').click();
   const answer = page.getByRole('dialog');
-  await expect(answer).toContainText('There is nothing to submit in this week. Save your hours first, or choose Nothing to Book.');
+  await expect(answer).toContainText('There is nothing left to submit in this week. If hours are missing, save them first.');
   await answer.getByRole('button', { name: 'Close', exact: true }).first().click();
   await named(page, 'Nothing to Book').click();
   await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button').last().click();
@@ -248,6 +248,9 @@ test.describe('on a phone', () => {
     await expect(page).toHaveURL(/psa_week_row\/record\//);
     // A submitted row shows its days, and has nothing to type in.
     await expect(page.getByText('1,5').or(page.getByText('1.5', { exact: true })).filter({ visible: true }).first()).toBeVisible();
+    // ⛔ Only once the page is at rest: before the form is loaded, there is no Save either.
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByLabel('Mon', { exact: true }).filter({ visible: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Save', exact: true }).filter({ visible: true })).toHaveCount(0);
   });
 });

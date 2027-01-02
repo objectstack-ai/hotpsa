@@ -11,7 +11,7 @@ You see the projects you are on. Prices, cost and margin are hidden from you.
 3. Press **Save** above the rows. It stores all rows at once. If something is refused, the reason stands above the rows, nothing is stored, and what you typed stays.
 4. Under **Notes**, write what you did, and press the **Save** there. The customer may read these notes. Tick **Not Billable** when the customer does not pay for these hours, although they pay for the job.
 
-⚠️ After you have saved hours, load the page again before you write notes. Until then, **Notes** shows the hours as they were, and may refuse your note as a conflict.
+⚠️ After you have saved hours, press **⋯** and **Refresh** before you write notes. Until then, **Notes** shows the hours as they were, and may refuse your note as a conflict.
 
 On a phone, tap a job. It opens as a form with its seven days, and **Save** takes you back to the week. ⚠️ Save before you go back: what you typed there is lost without a question. To write a note, tap its entry under **Notes**, then **⋯** and **Edit**.
 

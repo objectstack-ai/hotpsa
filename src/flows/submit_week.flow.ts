@@ -17,7 +17,7 @@ export const SubmitWeekFlow: Automation.Flow = {
     // Without a value, so that the dialog leaves out what there is not. ⛔ Not an `end` that refuses: the console then shows an empty dialog after its own.
     { name: 'submitted', type: 'list', isOutput: true },
     { name: 'refused', type: 'list', isOutput: true },
-    { name: 'nothing', type: 'text', isOutput: true },
+    { name: 'nothing', type: 'list', isOutput: true },
   ],
   nodes: [
     { id: 'start', type: 'start', label: 'Start' },
@@ -51,7 +51,7 @@ export const SubmitWeekFlow: Automation.Flow = {
     { id: 'end', type: 'end', label: 'End' },
     { id: 'some', type: 'assignment', label: 'What Was Submitted', config: { assignments: { submitted: cel`done` } } },
     { id: 'others', type: 'assignment', label: 'What Was Refused', config: { assignments: { refused: cel`left` } } },
-    { id: 'none', type: 'assignment', label: 'Nothing to Submit', config: { assignments: { nothing: 'There is nothing to submit in this week. Save your hours first, or choose Nothing to Book.' } } },
+    { id: 'none', type: 'assignment', label: 'Nothing to Submit', config: { assignments: { nothing: cel`[{'reason': 'There is nothing left to submit in this week. If hours are missing, save them first.'}]` } } },
   ],
   edges: [
     { id: 'e1', source: 'start', target: 'week', type: 'default' },

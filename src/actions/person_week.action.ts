@@ -44,7 +44,7 @@ export const SubmitWeekAction: Action = {
     title: 'Submit Week',
     acknowledge: 'Close',
     fields: [
-      { path: 'output.nothing', label: 'Nothing Was Submitted', format: 'text' },
+      { path: 'output.nothing', label: 'Nothing Was Submitted', format: 'table', columns: [{ path: 'reason', label: 'Why' }] },
       { path: 'output.submitted', label: 'Submitted', format: 'table', columns: [{ path: 'project', label: 'Project' }] },
       { path: 'output.refused', label: 'Not Submitted', format: 'table', columns: [{ path: 'project', label: 'Project' }, { path: 'reason', label: 'Why' }] },
     ],

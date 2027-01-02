@@ -26,9 +26,9 @@ export const WeekRowPage = definePage({
       {
         type: 'record:details',
         visibleWhen: P`record.status == "submitted" || record.status == "approved"`,
-        properties: { sections: [{ name: 'days', columns: 1, fields: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] }] },
+        properties: { sections: [{ name: 'days', label: 'Hours', columns: 1, fields: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] }] },
       },
-      { type: 'record:details', properties: { sections: [{ name: 'state', columns: 1, fields: ['total', 'weekly_hours', 'status', 'reason'] }] } },
+      { type: 'record:details', properties: { sections: [{ name: 'state', label: 'State', columns: 1, fields: ['total', 'weekly_hours', 'status', 'reason'] }] } },
     ],
   },
 });
