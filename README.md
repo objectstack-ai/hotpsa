@@ -65,7 +65,7 @@ pnpm changeset       # say what changes for the administrator, or --empty when n
 ```
 
 The last two tests need a PostgreSQL server: [`test/kit/README.md`](test/kit/README.md) has one command that starts one. `psa.test.ts` holds the
-business rules, run on the real engine. Contributor and agent rules are in [AGENTS.md](./AGENTS.md).
+business rules, run on the real engine. Contributor and agent rules are in [AGENTS.md](./AGENTS.md). The manual is in [`docs/manual/`](docs/manual), and the website that shows it in [`apps/site/`](apps/site/README.md).
 
 ## Origin
 
