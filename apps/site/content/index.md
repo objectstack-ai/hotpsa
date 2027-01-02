@@ -17,4 +17,4 @@ description: Try it, install it, and find the page for your work.
 
 After you sign in, HotPSA is called *Projects & Time*.
 
-⚠️ HotPSA is a beta. It has no billing, accounting sync, resource scheduling or spreadsheet import of running projects yet.
+⚠️ HotPSA is a preview version. It has no billing, accounting sync, resource scheduling or spreadsheet import of running projects yet.

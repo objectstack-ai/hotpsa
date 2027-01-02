@@ -32,7 +32,7 @@ const today = [
   ['Time', 'Book by project, job and day. The project manager approves the week.'],
   ['Expenses', 'What people paid for a project, approved the same way. They are not in the margin yet.'],
   ['Reminders', 'On Monday, whoever has not submitted last week gets one message.'],
-  ['Closed time', 'Once a month is reported, close it. Its hours and expenses no longer change.'],
+  ['Closed time', 'Once a month is reported, close it. Nobody adds or changes its hours and expenses any more. What waits can still be approved.'],
 ];
 
 export default function Page() {
@@ -60,8 +60,8 @@ export default function Page() {
             </Link>
           </div>
           <p className={`mt-6 max-w-2xl ${quiet}`}>
-            <strong className="text-fd-foreground">This is a beta.</strong> It has no billing, accounting sync, resource scheduling or spreadsheet import
-            of running projects yet.{' '}
+            <strong className="text-fd-foreground">This is a preview version.</strong> It has no billing, accounting sync, resource scheduling or spreadsheet import
+            of running projects yet. The margin is the contract value less the cost so far, so it reads too high until a project ends.{' '}
             <a className={more} href="#roadmap">
               What comes when
             </a>
@@ -76,8 +76,7 @@ export default function Page() {
             <Screen first name="phone-margins.png" alt="The same list on a phone." />
           </div>
           <figcaption className={`mt-4 max-w-3xl text-base ${quiet}`}>
-            A demo company. Three of its eight projects cost more than they bring in, two of them on purpose: a proposal and internal work. While a
-            project is running its margin reads too high, because the work still to come is not in it. A forecast is being built.
+            A demo company. Three of its eight projects cost more than they bring in, two of them on purpose: a proposal and internal work.
           </figcaption>
         </figure>
 

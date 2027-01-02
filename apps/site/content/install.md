@@ -3,7 +3,7 @@ title: Install
 description: On your own server, with Docker and PostgreSQL.
 ---
 
-⚠️ HotPSA is a beta and has no released version yet. These steps install what is being built. Use them to try it, and do not run your business on it.
+⚠️ HotPSA is a preview version and has no released version yet. These steps install what is being built. Use them to try it, and do not run your business on it.
 
 You need a server with Git and [Docker](https://docs.docker.com/engine/install/) with Compose. To look around on your own computer, [try the demo company](/docs/try) instead. It brings people and hours, and an installation does not.
 
@@ -29,12 +29,14 @@ END
 
 ## 3. Set the Address
 
-People can sign in only at the address that HotPSA knows. Write yours in place of `http://localhost:8080`. This also keeps attached files when HotPSA is updated:
+People can sign in only at the address that HotPSA knows. Write yours in place of `http://localhost:8080`. The file also keeps attached files when HotPSA is updated, and lets only the server itself reach the port:
 
 ```bash
 cat > docker-compose.override.yml <<'END'
 services:
   app:
+    ports: !override
+      - "127.0.0.1:8080:8080"
     environment:
       OS_BASE_URL: http://localhost:8080
     volumes:
@@ -46,7 +48,7 @@ END
 
 ## 4. Start It
 
-⚠️ **Can your server be reached from the internet?** Then close port 8080 in its firewall first. Whoever registers first owns the installation, and the connection is not encrypted. Put a web server with HTTPS in front of it, and use the `https://` address in step 3.
+⚠️ **For use from other computers,** put a web server with HTTPS on the same machine in front of `http://localhost:8080`, and use its `https://` address in step 3. That is the only way in from outside. Do not take `127.0.0.1` out of the file instead: Docker opens its ports past firewalls such as `ufw`, the connection is not encrypted, and whoever registers first owns the installation.
 
 ```bash
 docker compose build

@@ -3,5 +3,5 @@ export const site = {
   name: 'HotPSA',
   github: 'https://github.com/objectstack-ai/hotpsa',
   title: 'HotPSA: open-source PSA for IT services and consulting firms',
-  description: 'See what every client project earns. Hours are approved before they count, cost stays private, and it runs on your own servers.',
+  description: 'See the cost and the margin of every client project. Hours are approved before they count, cost stays private, and it runs on your own servers.',
 };

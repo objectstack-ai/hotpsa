@@ -27,11 +27,15 @@ It is in English only, like the manual and the marketplace page.
 
 ## Publishing
 
-⛔ **The site is not public, and the product owner decides when it will be.** Until then nobody starts the workflow. Afterwards *Publish the website*
+The product owner approved the publication of the site on 2027-01-02, before the first release: 「随时公开」. It came after the product owner had seen the pictures of it. So it says on every page of
+the documentation which day it describes, and under the headline what the margin leaves out. Both go when the first release has *earned* and the forecast.
+
+*Publish the website*
 (`.github/workflows/publish-website.yml`) builds `main`, checks it and uploads it to Cloudflare. It runs only when somebody starts it.
 
 It reads `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, a token made from the template *Edit Cloudflare Workers* and limited to this one account and to
-hotpsa.com. Both belong to the environment `website` of the repository (Settings, Environments), whose *Deployment branches* allow `main` alone. ⛔ Not to the secrets of
+hotpsa.com. Create the environment with its branch rule before the secrets: GitHub makes one without any rule when a
+run names one that is missing. Both secrets belong to the environment `website` of the repository (Settings, Environments), whose *Deployment branches* allow `main` alone. ⛔ Not to the secrets of
 the repository: a workflow on any branch can read those.
 
 The documentation describes `main`. Once a version is released it has to describe that version instead, as hoterp.ai does with the tag of the release; that is not built yet.
