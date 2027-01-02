@@ -70,3 +70,14 @@ export async function followJob(ctx: Context): Promise<void> {
     await bringBillableInStep(api, project?.billing_type, [{ id, is_billable: input.is_billable }]);
   }
 }
+
+/** What `project_job_deleted` of `project_job.hook.ts` does. The project is held, so that nobody is put on the job in that moment. */
+export async function clearJob(ctx: Context): Promise<void> {
+  const api = ctx.api as HookApi | undefined;
+  const previous = (ctx.previous ?? {}) as Doc;
+  const id = refId(previous.id);
+  if (!api || !id) return;
+  await api.object('psa_project').find({ where: { id: refId(previous.psa_project) }, fields: ['id'], lockRows: true });
+  const cost = await api.object('psa_job_cost').findOne({ where: { psa_project_job: id }, fields: ['id'] });
+  if (cost) await api.object('psa_job_cost').delete({ where: { id: cost.id } });
+}

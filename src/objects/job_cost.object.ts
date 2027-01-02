@@ -18,6 +18,8 @@ export const JobCost = ObjectSchema.create({
   description: 'What a job on a project costs',
 
   sharingModel: 'controlled_by_parent',
+  // Nobody writes the record of cost of a project, so who reads it and may edit this one does (`project_cost.rights.ts`).
+  sharing: { controlledByParent: { writeRequiresMasterRead: true } },
   nameField: 'name',
   highlightFields: ['project_cost', 'psa_project_job', 'budget_cost_rate'],
 

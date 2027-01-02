@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import type { Hook } from '@objectstack/spec/data';
-import { followJob, keepJobTerms } from '../logic/project_job.js';
+import { clearJob, followJob, keepJobTerms } from '../logic/project_job.js';
 
 /**
  * A job on a project (`project_job.object.ts`). As the system: who may edit the project need not be able to read the usual cost, or to edit the
@@ -40,4 +40,15 @@ const projectJobFollow: Hook = {
   capabilities: ['api.read', 'api.write'],
 };
 
-export default [projectJobTerms, projectJobFollow];
+const projectJobDeleted: Hook = {
+  name: 'project_job_deleted',
+  object: 'psa_project_job',
+  events: ['beforeDelete'],
+  priority: 100,
+  runAs: 'system',
+  description: 'Delete the record of cost together with its job, which whoever deletes the job may not do.',
+  handler: clearJob,
+  capabilities: ['api.read', 'api.write'],
+};
+
+export default [projectJobTerms, projectJobFollow, projectJobDeleted];

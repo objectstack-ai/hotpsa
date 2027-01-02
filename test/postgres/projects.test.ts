@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp } from '../kit/app';
-import { addJob, people, putOnJob, type Person } from '../kit/people';
+import { addJob, inPeople, people, putOnJob, type Person } from '../kit/people';
 
 let app: RunningApp;
 let customer: { id: string };
@@ -16,6 +16,7 @@ beforeAll(async () => {
   [member] = await people(app, 1, 'psa_team_member');
   customer = await lead.user.create('psa_customer', { name: 'Harbor' });
   old = await lead.user.create('psa_project', { name: 'From before', psa_customer: customer.id, kind: 'delivery', status: 'active' });
+  for (const person of [...managers, member]) await inPeople(app, person);
   const upgraded = await app.startAnother('objectstack.config.ts');
   await app.kill(app.origin);
   const moved = ({ user, id }: Person): Person => ({ user: user.at(upgraded), id });
