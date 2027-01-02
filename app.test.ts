@@ -43,7 +43,7 @@ describe('the project boots and serves what src/ holds', () => {
   };
 
   beforeAll(async () => {
-    stack = await bootStack(config);
+    stack = await bootStack(config, { artifact: 'dist/objectstack.json' });
     // The development admin the stack seeds: a bearer token to act as.
     admin = await stack.signIn();
   });

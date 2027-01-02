@@ -82,9 +82,14 @@ const sameHours: Hook = {
     // As they were, and as they are now. What is deleted has no now, and what is restored no before.
     const rows = [ctx.previous, ctx.event === 'afterDelete' ? null : { ...(ctx.previous ?? {}), ...(ctx.input ?? {}), ...((ctx.result as object | null) ?? {}) }] as (Record<string, unknown> | null)[];
     const values = (field: string): string[] => [...new Set(rows.map((row) => row?.[field]).filter((value): value is string => typeof value === 'string' && value !== ''))].sort();
-    for (const id of values('psa_timesheet')) await api.object('psa_timesheet').find({ where: { id }, fields: ['id'], lockRows: true });
+    // The totals go to the project that the timesheet is on now: it may have moved there while this waited.
+    const projects = new Set(values('psa_project'));
+    for (const id of values('psa_timesheet')) {
+      const [sheet] = await api.object('psa_timesheet').find({ where: { id }, fields: ['id', 'psa_project'], lockRows: true });
+      if (sheet?.psa_project) projects.add(String(sheet.psa_project));
+    }
     // The totals follow a restore when it is saved, so it needs no project.
-    if (ctx.event !== 'afterRestore') for (const id of values('psa_project')) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+    if (ctx.event !== 'afterRestore') for (const id of [...projects].sort()) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
     const [settings] = await api.object('psa_settings').find({ fields: ['id', 'closed_through'], top: 1, lockRows: true });
     const closed = String(settings?.closed_through ?? '').slice(0, 10);
     const [day] = values('entry_date').map((one) => one.slice(0, 10)).filter((one) => one <= closed);

@@ -1,14 +1,15 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp } from 'node:fs/promises';
+import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { startCleanup } from './cleanup';
 import { createDatabase, type TestDatabase } from './database';
 
 const CLI = resolve(import.meta.dirname, '../../node_modules/.bin/objectstack');
+const TESTS = resolve(import.meta.dirname, '..');
 export const PASSWORD = 'Test-Pass-123';
 
 /** What the server answered: `data` when it did the work, `code` (the app's own when it declares one) and `message` when it refused. */
@@ -110,10 +111,16 @@ export const ownSettings = () => Object.fromEntries(Object.entries(process.env).
 
 /** Builds the app a config file describes into one file, the artifact. Another version of the app has a command line of its own. */
 export const build = async (file: string, output: string, cli = CLI) => {
-  const config = resolve(file);
+  let config = resolve(file);
+  // The build looks for `src/logic/` beside the config file, so one of a test is built from a file beside the app's own.
+  const beside = config.startsWith(`${TESTS}${sep}`) ? join(dirname(TESTS), `.${randomBytes(6).toString('hex')}.config.ts`) : undefined;
+  if (beside) {
+    await writeFile(beside, `export { default } from './${relative(dirname(TESTS), config).split(sep).join('/').replace(/\.ts$/, '')}';\n`);
+    config = beside;
+  }
   await promisify(execFile)(cli, ['build', basename(config), '--output', output], { cwd: dirname(config), env: ownSettings() }).catch((error) => {
     throw new Error(`The build of ${file} failed:\n${error.stdout}${error.stderr}`);
-  });
+  }).finally(() => beside && rm(beside));
 };
 
 /** One pair for each database: with another one nobody stays signed in, and the server cannot read what it encrypted. */
@@ -150,7 +157,9 @@ export const startApp = async (configFile: string, { into, settings }: { into?: 
   cleanup.add('directory', home);
 
   try {
-    await build(configFile, artifact);
+    // `test/built-once.ts` has built the app's own config already, for the whole run.
+    const built = configFile === 'objectstack.config.ts' ? process.env.VITEST_BUILT_APP : undefined;
+    await (built ? copyFile(built, artifact) : build(configFile, artifact));
 
     const database = await createDatabase(cleanup);
 

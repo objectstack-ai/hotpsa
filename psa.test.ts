@@ -42,7 +42,7 @@ const bookDay = (day: string, hours: number, as: Person = consultant): Promise<R
   insert('psa_time_entry', { psa_project: project.id, entry_date: day, hours }, as.token);
 
 beforeAll(async () => {
-  stack = await bootStack(config, { automation: true });
+  stack = await bootStack(config, { automation: true, artifact: 'dist/objectstack.json' });
   admin = await stack.signIn();
   lead = await person('lead@psa.test', 'Lena Lead', 'psa_delivery_lead');
   finance = await person('finance@psa.test', 'Fiona Finance', 'psa_finance');

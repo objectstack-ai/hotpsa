@@ -9,6 +9,8 @@ export interface HookObjectApi {
   findOne: (q: { where?: Doc; fields?: string[] }) => Promise<Doc | null>;
   insert: (doc: Doc) => Promise<unknown>;
   update: (doc: Doc & { id: string }, options: { where: Doc }) => Promise<unknown>;
+  /** Many records, each with values of its own. Each runs its hooks and rules, and one refusal refuses all. */
+  updateEach: (list: { where: Doc & { id: string }; data: Doc }[]) => Promise<unknown>;
   delete: (options: { where: Doc }) => Promise<unknown>;
 }
 
