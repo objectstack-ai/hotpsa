@@ -46,7 +46,7 @@ export const Settings = ObjectSchema.create({
       max: 365,
       defaultValue: 14,
       trackHistory: true,
-      description: 'For the estimates of the hours left, which come with a later version. Nothing reads it yet.',
+      description: 'When the hours left of a job were entered more days ago than this, and hours were added since, the job says Out of Date. Another number holds from the next booking on a job, or the next night.',
     }),
   },
 

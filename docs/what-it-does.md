@@ -9,6 +9,8 @@ After you sign in, the app is called *Projects & Time*.
 - **Project margins**: labor cost and gross margin of each project, in a list of their own, for those who may see them. While submitted or approved hours have no cost, it says *Cost Incomplete* and shows neither.
 - **Jobs**: in what capacity people work on a project, such as architect or consultant, each with its bill rate, its budget of hours, and whether the customer pays for it. A job shows its
   hours by the state of their timesheet: approved, submitted and not submitted. Who sees prices also sees the first two as amounts.
+- **Hours left**: the project manager enters what a job still needs, and booked hours come out of it by themselves. A job says when its estimate is used up, out of date or missing, and *Estimates to
+  Update* lists those. Who sees the margin of a project also sees what the hours left will cost.
 - **Staffing**: who works on which job of a project, and in what responsibility. The project manager is chosen on the
   project, which puts them on the staffing; a project cannot be Active without one.
 - **People**: who works here, their hours a week, and *Sees Cost*, which only a project accountant ticks. With it a project manager sees the cost and
@@ -37,5 +39,5 @@ After you sign in, the app is called *Projects & Time*.
 
 ## Not Here Yet
 
-Taking the cost of booked hours again after a cost was corrected, forecasts, tasks and project plans, expenses in the margin, a to-bill list, dashboards, languages other than English, and a
+Taking the cost of booked hours again after a cost was corrected, a forecast of the whole project, tasks and project plans, expenses in the margin, a to-bill list, dashboards, languages other than English, and a
 connection to HotCRM. Gross margin is the contract value less the cost so far, so it reads too high until a project ends. When a user is renamed, their staffing rows and their weeks show the old name until each is saved again.

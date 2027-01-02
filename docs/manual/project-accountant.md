@@ -36,6 +36,10 @@ When a salary changes on 1 April, press **New Cost of a Person**, choose the per
 
 This does not work on a day on which time is closed, or on a Closed or Cancelled project.
 
+## When an Estimate Is Old
+
+Project managers enter how many hours a job still needs. After 14 days with new hours the job says **Out of Date**. You can choose another number of days, as **Estimate Old After (Days)**, under **Closed Time**. It holds for a job from its next booking on, or from the next night.
+
 ## Who Else Sees Cost
 
 Open a person under **People** and tick **Sees Cost**. A project manager then sees cost and margin of the projects they manage, and a project director those of all projects. For a team member the mark opens nothing. Only you can set it.

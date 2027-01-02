@@ -10,6 +10,10 @@ You read and edit every project, with its prices. Cost and margin show only if a
 
 You can send back an approved timesheet or expense on every project, but never your own.
 
+## Estimates
+
+**All Estimates to Update** lists the jobs of all projects whose estimate is used up, out of date or missing. You can enter the hours left yourself: see [For the Project Manager](project-manager.md#say-how-many-hours-are-left).
+
 ## People
 
 Under **People** stands everybody who can be put on a job. For a new colleague the administrator first makes an account. Then press **New Person** and choose:
