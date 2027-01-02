@@ -36,6 +36,12 @@ function priceOf(value: unknown): number | null {
   return Number.isFinite(price) && price >= 0 && Math.abs(price * 100 - Math.round(price * 100)) < 1e-6 ? Math.round(price * 100) / 100 : null;
 }
 
+/** A day that there is: 31 February reads as one of March, and is none. */
+function isDay(text: string): boolean {
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(text) && !text.startsWith('0000') ? Date.parse(`${text}T00:00:00Z`) : NaN;
+  return Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === text;
+}
+
 /** `2026-03-02 (8), 2026-03-04 (7.5)`, or by month when there are many. */
 function inWords(days: { day: string; hours: number }[]): string {
   const sums = new Map<string, number>();
@@ -67,7 +73,7 @@ export async function correctRate(input: Row, ctx: ActionContext): Promise<Row> 
   if (before === after) throw refusal('VALIDATION_FAILED', { reason: 'same' });
   const from = dayOf(input.from_day);
   const given = input.from_day !== null && input.from_day !== undefined && input.from_day !== '';
-  if (given && !(/^\d{4}-\d{2}-\d{2}$/.test(from) && Number.isFinite(Date.parse(`${from}T00:00:00Z`)))) throw refusal('VALIDATION_FAILED', { reason: 'day' });
+  if (given && !isDay(from)) throw refusal('VALIDATION_FAILED', { reason: 'day' });
   const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
   if (reason === '') throw refusal('VALIDATION_FAILED', { reason: 'reason' });
   if (reason.length > 1000) throw refusal('VALIDATION_FAILED', { reason: 'long' });

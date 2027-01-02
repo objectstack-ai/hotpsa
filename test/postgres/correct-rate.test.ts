@@ -155,6 +155,7 @@ test('only the manager of the project and a project director run it, with a reas
     [{ rate_after: -1 }, /below zero|at least|minimum|0/],
     [{ rate_before: 17 }, /carry this wrong price/],
     [{ from_day: 'soon' }, /date/i],
+    [{ from_day: '2026-02-31' }, /Leave Out Hours Before as a date/],
   ] as [Row, RegExp][]) {
     const answer = await correct(manager, job, { hours: 8, ...values });
     expect([answer.status, answer.message], JSON.stringify(values)).toEqual([400, expect.stringMatching(message)]);
@@ -164,6 +165,12 @@ test('only the manager of the project and a project director run it, with a reas
   await unchanged('what does not fit');
   told.push(String((await correct(manager, job)).message));
   for (const message of told) expect(message).not.toMatch(/\b15\b|\b150\b|\b17\b|12\.345/);
+
+  // Who manages it still, and lost the position with its prices, is refused as well.
+  await app.database.query(`update psa_project set project_manager = '${ben.id}' where id = '${project}'`);
+  expect((await correct(ben, job, { hours: 8 })).status).toBe(404);
+  await unchanged('without the position');
+  await app.database.query(`update psa_project set project_manager = '${manager.id}' where id = '${project}'`);
 
   expectOk(await correct(lead, job, { hours: 8 }), 'a project director');
   expect(await entry(id)).toEqual([150, 8, 1200]);
@@ -291,6 +298,47 @@ test('hours that are on their way at the wrong price when the job takes the righ
   expect(data.entries, 'the import was on its way').toBeGreaterThan(0); // it is saved in parts, and the later ones read the right price
   expect(await app.database.query<Row>(`select bill_rate::float as rate, sum(bill_amount)::float as amount from psa_time_entry where psa_project_job = '${job}' group by 1 order by 1`))
     .toEqual([{ rate: 20, amount: 20 }, { rate: 150, amount: 2250 }]);
+});
+
+test('the first hours of somebody in a week, on their way at that moment, are counted and changed too', async () => {
+  const [ana] = team;
+  const { project, job } = await mistyped('A new week', [ana]);
+  const rows = Array.from({ length: 20 }, () => ({ psa_project: project, entry_date: dated('2026-03-04'), hours: 0.25 }));
+  const importing = ana.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows });
+  // There is no timesheet of that week to hold. It holds the project, and nobody sees its hours yet.
+  await expect.poll(() => app.database.query<Row>(`select id from psa_project where id = '${project}' for update skip locked`), { interval: 5 }).toEqual([]);
+  expect(await app.database.query<Row>(`select id from psa_time_entry where psa_project = '${project}'`)).toEqual([]);
+  expect(await corrected(job, 5)).toMatchObject({ data: { outcome: 'done', entries: 20, hours: 5, left: 0 } });
+  expect(expectOk(await importing, 'import').data).toMatchObject({ ok: 20 });
+  expect(await app.database.query<Row>(`select distinct bill_rate::float as rate, bill_amount::float as amount from psa_time_entry where psa_project_job = '${job}'`)).toEqual([{ rate: 150, amount: 37.5 }]);
+});
+
+test('when its time is up it says how many hours are left, and another run puts them right', async () => {
+  const [ana] = team;
+  const { project, job } = await mistyped('Two runs', [ana]);
+  // 40 days of a quarter of an hour, and 30 more on one of them: more than one step for that timesheet, and more days than are named one by one.
+  const days = Array.from({ length: 40 }, (_, at) => new Date(Date.parse(dated('2026-04-12')) - at * 86_400_000).toISOString().slice(0, 10)).sort();
+  const rows = [...days, ...Array(30).fill(days[0])].map((day) => ({ psa_project: project, entry_date: day, hours: 0.25 }));
+  expect(expectOk(await ana.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows }), 'import').data).toMatchObject({ ok: 70 });
+  const sheets = await app.database.query<Row>(`select id from psa_timesheet where psa_project = '${project}' order by period_start`);
+  expect(sheets.length).toBeGreaterThan(3);
+  const months = new Map<string, number>();
+  for (const { entry_date } of rows) months.set(entry_date.slice(0, 7), (months.get(entry_date.slice(0, 7)) ?? 0) + 0.25);
+  expect((await correct(manager, job)).message).toContain(`17.5 hours will take the right price: ${days[0]} – ${days[39]}, ${[...months].map(([month, hours]) => `${month} (${hours})`).join(', ')}.`);
+
+  // Something else holds the second timesheet until the time is up. Its step has begun by then and is finished; the third is not begun.
+  const held = app.database.query(`do $$ begin perform 1 from psa_timesheet where id = '${sheets[1].id}' for update; perform pg_sleep(20); end $$`);
+  const { data } = await corrected(job, 17.5);
+  await held;
+  const atRight = async () => (await app.database.query<Row>(`select count(*)::int as entries, sum(hours)::float as hours, sum(bill_amount)::float as amount from psa_time_entry where psa_project_job = '${job}' and bill_rate = 150`))[0];
+  const first = await atRight();
+  expect(data).toEqual({ outcome: 'partly', entries: first.entries, hours: first.hours, left: 17.5 - first.hours });
+  expect(first.entries).toBeGreaterThan(30);
+  expect(first.entries).toBeLessThan(70);
+
+  expect(await corrected(job, 17.5 - first.hours)).toMatchObject({ data: { outcome: 'done', entries: 70 - first.entries, left: 0 } });
+  expect(await atRight()).toEqual({ entries: 70, hours: 17.5, amount: 2625 });
+  expect((await changesOf(job)).map(({ entries, hours }) => [Number(entries), Number(hours)])).toEqual([[first.entries, first.hours], [70 - first.entries, 17.5 - first.hours]]);
 });
 
 test('it writes no row of anybody\'s week', async () => {
