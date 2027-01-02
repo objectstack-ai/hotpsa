@@ -8,8 +8,8 @@ import { sendBackTimesheet } from '../logic/send_back.js';
  * Send an approved timesheet back to Draft, with a reason, while none of its hours is on a closed day and its project is not over:
  * on a Closed one it could never be submitted again. By who may approve it now:
  * the project's manager or a project director, and with neither left an administrator. Never by the person whose hours they are, or
- * who entered them. Of the approved timesheets of others a project manager reads only those of the projects that they manage now, so the button asks
- * for no more than the position.
+ * who entered them. A project manager reads of others only the approved timesheets of the projects that they manage now, so the button asks for no more
+ * than the position. Who is a project accountant too reads them all, and is refused on a project that they do not manage.
  *
  * ⛔ It holds the timesheet, then the project, then the settings: the order that `time_entry_closed_day.hook.ts` names. So time is not closed, and
  * the project gets no other manager, between the look and the write.

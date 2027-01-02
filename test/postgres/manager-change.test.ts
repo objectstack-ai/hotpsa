@@ -161,8 +161,42 @@ describe.each(Object.entries(KINDS))('of an approved %s', (kind, { object, butto
     const id = await draft(ana, project.id, dated('2026-03-04'));
     expectOk(await submit(ana, id), 'submit');
     expectOk(await decide(former, id, 'reject'), 'reject');
+    expect(await status(former, object, id)).toBe(kind === 'timesheet' ? 200 : 404);
     await handedOver(project.id);
-    expect(await status(former, object, id)).toBe(404);
+    // Nor is it the new one's, who was never asked about it.
+    expect([await status(former, object, id), await status(next, object, id)]).toEqual([404, 404]);
+  });
+
+  test('also on a project that is cancelled', async () => {
+    const project = await staffedProject(app, former, [ana], `Cancelled, ${kind}`);
+    const id = await approved(ana, project.id, former);
+    await handedOver(project.id);
+    expectOk(await next.user.call('PATCH', `/data/psa_project/${project.id}`, { status: 'cancelled' }), 'cancel');
+    expect([await status(former, object, id), await status(next, object, id)]).toEqual([404, 200]);
+  });
+
+  test('a position beside Project Manager takes nothing away, and who manages with Project Team Member alone only decides', async () => {
+    const project = await staffedProject(app, former, [ana, bo], `Positions, ${kind}`);
+    const ids = [await approved(ana, project.id, former), await draft(bo, project.id, dated('2026-03-04'))];
+    const all = { id: { $in: ids } };
+    const [both] = await people(app, 1, 'psa_project_manager');
+    for (const position of ['psa_finance', 'psa_delivery_lead']) {
+      const given = await app.owner.create('sys_user_position', { user_id: both.id, position });
+      expect(await found(both, object, all), position).toEqual([...ids].sort());
+      expectOk(await app.owner.call('DELETE', `/data/sys_user_position/${given.id}`), 'take away');
+      expect(await found(both, object, all), `${position} taken away`).toEqual([]);
+    }
+    const [user] = await app.users(1, 'admin_full_access');
+    const [{ id: admin }] = await sql<{ id: string }>(`select id from sys_user where email = '${user.email}'`);
+    await app.owner.create('sys_user_position', { user_id: admin, position: 'psa_project_manager' });
+    expect(await found({ user, id: admin }, object, all), 'an administrator').toEqual([...ids].sort());
+
+    await handedOver(project.id, ana);
+    expectOk(await submit(bo, ids[1]), 'submit');
+    expect(await status(ana, object, ids[1]), 'while they are asked').toBe(200);
+    expectOk(await decide(ana, ids[1], 'approve'), 'approve');
+    expect(await status(ana, object, ids[1]), 'after that').toBe(404);
+    expect((await sendBack(ana, ids[1])).status).toBe(404);
   });
 
   test('a project with 400 of them changes hands in one moment: each reader finds all of them or none', async () => {
