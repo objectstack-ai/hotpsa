@@ -113,8 +113,9 @@ test('timesheets that are approved in the same moment all count toward the proje
   expect(answers.map((answer) => answer.status)).toEqual(Array(6).fill(200));
   // 6 people, 5 hours each, an hour costs 50 and is billed at 100.
   const { data } = await finance.user.call('GET', `/data/psa_project/${project.id}`);
-  const seen = data.record ?? data;
-  expect([Number(seen.actual_labor_cost), Number(seen.billable_labor_amount), Number(seen.gross_margin)]).toEqual([1500, 3000, 8500]);
+  expect(Number((data.record ?? data).billable_labor_amount)).toBe(3000);
+  const costs = expectOk(await finance.user.call('POST', '/data/psa_project_cost/query', { where: { psa_project: project.id } }), 'cost').data.records;
+  expect(costs.map((cost: Record<string, unknown>) => [Number(cost.actual_labor_cost), Number(cost.gross_margin)])).toEqual([[1500, 8500]]);
 });
 
 test('over the API, who is not staffed neither sees the project nor books on it, and a team member sees no money', async () => {

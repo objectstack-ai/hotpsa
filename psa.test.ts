@@ -17,6 +17,7 @@ let customer: Rec, card: Rec, project: Rec;
 const insert = (object: string, doc: Rec, as: string): Promise<Rec> => stack.hooks.run(object, 'insert', doc, { as });
 const update = (object: string, doc: Rec, as: string): Promise<Rec> => stack.hooks.run(object, 'update', doc, { as });
 const row = async (object: string, id: string): Promise<Rec> => (await stack.rows(object, { id }))[0]!;
+const costOf = async (): Promise<Rec> => (await stack.rows('psa_project_cost', { psa_project: project.id }))[0]!;
 const served = async (who: Person, object: string, id: string): Promise<{ status: number; record: Rec }> => {
   const res = await stack.apiAs(who.token, 'GET', `/data/${object}/${id}`);
   const body: any = await res.json().catch(() => ({}));
@@ -80,11 +81,15 @@ describe('projects', () => {
   });
 
   it('show their margin to Finance, the prices also to the manager and the delivery lead, and no money to the consultant', async () => {
-    expect((await served(finance, 'psa_project', project.id)).record).toMatchObject({ planned_revenue: 10000, gross_margin: 10000 });
-    for (const who of [manager, lead]) {
+    const { id: cost } = await costOf();
+    expect((await served(finance, 'psa_project_cost', cost)).record).toMatchObject({ psa_project: project.id, gross_margin: 10000, gross_margin_percent: 100 });
+    for (const who of [manager, lead, finance]) {
       const read = (await served(who, 'psa_project', project.id)).record;
       expect(read.planned_revenue).toBe(10000);
       for (const f of ['actual_labor_cost', 'gross_margin', 'gross_margin_percent']) expect(read, f).not.toHaveProperty(f);
+    }
+    for (const who of [manager, lead, consultant]) expect([403, 404]).toContain((await served(who, 'psa_project_cost', cost)).status);
+    for (const who of [manager, lead]) {
       expect((await served(who, 'psa_rate_card', card.id)).record).not.toHaveProperty('cost_rate');
     }
     const seen = (await served(consultant, 'psa_project', project.id)).record;
@@ -118,17 +123,16 @@ describe('time', () => {
   it('counts toward the project only once its manager approves, and is locked from submission on', async () => {
     const entry = await row('psa_time_entry', (await bookDay('2026-03-11', 5)).id);
     const sheet = entry.psa_timesheet as string;
-    const before = Number((await row('psa_project', project.id)).actual_labor_cost ?? 0);
+    const before = Number((await costOf()).actual_labor_cost ?? 0);
     await update('psa_timesheet', { id: sheet, status: 'submitted' }, consultant.token);
     expect((await row('psa_timesheet', sheet)).approver).toBe(manager.id);
     await expect(update('psa_time_entry', { id: entry.id, hours: 6 }, consultant.token)).rejects.toThrow();
-    expect(Number((await row('psa_project', project.id)).actual_labor_cost ?? 0)).toBe(before);
+    expect(Number((await costOf()).actual_labor_cost ?? 0)).toBe(before);
     expect(await decide(sheet, consultant.token, 'approve'), 'nobody approves their own').not.toBe(200);
     expect(await decide(sheet, manager.token, 'approve')).toBe(200);
     expect((await row('psa_timesheet', sheet)).status).toBe('approved');
-    const p = await row('psa_project', project.id);
-    expect(Number(p.actual_labor_cost) - before).toBe(250);
-    expect(Number(p.billable_labor_amount)).toBe(500);
+    expect(Number((await costOf()).actual_labor_cost) - before).toBe(250);
+    expect(Number((await row('psa_project', project.id)).billable_labor_amount)).toBe(500);
   });
 
   it('keeps the rate it was booked at when the rate card changes', async () => {

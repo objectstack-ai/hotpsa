@@ -56,7 +56,7 @@ describe('the demo of `pnpm dev`', () => {
   const inbox = async ({ user, id }: { user: User; id: string }): Promise<any[]> =>
     expectOk(await user.call('GET', `/approvals/requests?status=pending&approverId=${id}`), 'read the Inbox').data;
   const costOf = async (name: string) =>
-    Number((await database.query<{ cost: string }>(`select actual_labor_cost as cost from psa_project where name = '${name}'`))[0].cost);
+    Number((await database.query<{ cost: string }>(`select actual_labor_cost as cost from psa_project_cost where name = '${name}'`))[0].cost);
   const counted = async () => {
     const tables = ['sys_user', 'sys_user_position', 'psa_person', 'psa_customer', 'psa_contact', 'psa_rate_card', 'psa_project', 'psa_project_member', 'psa_timesheet', 'psa_time_entry', 'sys_approval_request', 'sys_approval_action'];
     const [row] = await database.query<Record<string, string>>(`select ${tables.map((name) => `(select count(*) from ${name}) as ${name}`).join(', ')}`);
@@ -91,9 +91,11 @@ describe('the demo of `pnpm dev`', () => {
     //   Yuki   13 + 14 + 14 +  7 =  48 h at 65                            3,120                  at 130               6,240
     //                              287 h                                 27,070                                      50,400
     const [route] = await database.query(`
-      select (select sum(total_hours) from psa_timesheet where psa_project = p.id)::float as hours, actual_labor_cost::float as cost, billable_labor_amount::float as bill
-      from psa_project p where name = 'Route Planning Assessment'`);
+      select (select sum(total_hours) from psa_timesheet where psa_project = p.id)::float as hours, c.actual_labor_cost::float as cost, billable_labor_amount::float as bill
+      from psa_project p join psa_project_cost c on c.psa_project = p.id where p.name = 'Route Planning Assessment'`);
     expect(route).toEqual({ hours: 287, cost: 27070, bill: 50400 });
+    // Each project has one record of cost, which belongs to nobody.
+    expect(await database.query('select count(distinct psa_project)::int as projects, count(*)::int as costs, count(owner_id)::int as owned from psa_project_cost')).toEqual([{ projects: 8, costs: 8, owned: 0 }]);
     // Clinic Operations Rollout, its approved weeks: Priya and Anna 231 h at 170 = 39,270, Tom and Yuki 296 h at 130 = 38,480.
     const [clinic] = await database.query(`select billable_labor_amount::float as bill from psa_project where name = 'Clinic Operations Rollout'`);
     expect(clinic).toEqual({ bill: 77750 });
@@ -120,7 +122,7 @@ describe('the demo of `pnpm dev`', () => {
       select t.id from psa_timesheet t join psa_project p on p.id = t.psa_project
       where t.status <> 'draft' and t.approver is distinct from nullif(p.project_manager, t.owner_id)`)).toEqual([]);
     // One project costs more than it brings, one hardly anything yet.
-    const shares = await database.query<{ share: number }>('select (actual_labor_cost / planned_revenue)::float as share from psa_project where status = \'active\' and planned_revenue > 0 order by 1');
+    const shares = await database.query<{ share: number }>('select (actual_labor_cost / planned_revenue)::float as share from psa_project p join psa_project_cost c on c.psa_project = p.id where status = \'active\' and planned_revenue > 0 order by 1');
     expect(shares[0].share).toBeLessThan(0.1);
     expect(shares.at(-1)!.share).toBeGreaterThan(1);
   });
@@ -130,7 +132,8 @@ describe('the demo of `pnpm dev`', () => {
     for (const [object, rows] of [['psa_person', 8], ['psa_project_member', 26], ['psa_project', 8]] as const) expect(await list(admin, object), object).toHaveLength(rows);
     // Also prices, cost and margin, through Finance.
     expect(await database.query("select position from sys_user_position p join sys_user u on u.id = p.user_id where u.email = 'admin@objectos.ai' and position like 'psa%'")).toEqual([{ position: 'psa_finance' }]);
-    expect((await list(admin, 'psa_project')).find((one) => one.name === 'Route Planning Assessment')).toMatchObject({ actual_labor_cost: 27070, billable_labor_amount: 50400 });
+    expect((await list(admin, 'psa_project')).find((one) => one.name === 'Route Planning Assessment')).toMatchObject({ billable_labor_amount: 50400 });
+    expect((await list(admin, 'psa_project_cost')).find((one) => one.name === 'Route Planning Assessment')).toMatchObject({ actual_labor_cost: 27070 });
 
     for (const { name } of demoStaff) {
       const { user, id } = await signIn(name);

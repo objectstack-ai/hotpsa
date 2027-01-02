@@ -35,6 +35,9 @@ describe.each([
     left.approver = approver;
     const team = Object.keys(POSITIONS).map((position) => left[position as Position]);
 
+    // So that nothing but the position keeps the cost of the project from them later.
+    for (const person of [left.manager, left.lead, approver]) await left.finance.user.create('psa_person', { user: person.id, sees_cost: true });
+
     const submitted = async (person: Person, project: string) => {
       await person.user.create('psa_time_entry', { psa_project: project, entry_date: '2026-03-04', hours: 8 });
       const [{ id }] = await app.database.query<{ id: string }>(`select id from psa_timesheet where psa_project = '${project}' and owner_id = '${person.id}'`);
@@ -48,6 +51,9 @@ describe.each([
     const [user] = await app.users(1);
     const [{ id }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${user.email}'`);
     handed = { user, id };
+    const ofLeftCost = `select id from psa_project_cost where psa_project = '${ofLeft.id}'`;
+    const [{ id: cost }] = await app.database.query<{ id: string }>(ofLeftCost);
+    for (const person of [left.lead, left.finance, approver]) expectOk(await person.user.call('GET', `/data/psa_project_cost/${cost}`), 'read the cost');
     const request = await submitted(member, (await staffedProject(app, other, [member], 'Agate')).id);
     const answer = await other.user.call('POST', `/approvals/requests/${request}/reassign`, { to: id });
     expect(answer.ok, `hand on: ${answer.status} ${answer.message}`).toBe(true);
@@ -70,7 +76,7 @@ describe.each([
     const shown = (name: string) => MONEY.filter((field) => before[name].some((request) => field in (request.payload ?? {})));
     expect(shown('member')).toEqual([]);
     for (const name of ['manager', 'lead', 'approver']) expect(shown(name), name).toEqual(['total_bill_amount']);
-    expect(shown('finance').sort()).toEqual(['total_bill_amount', 'total_cost']);
+    expect(shown('finance').sort()).toEqual(['project_cost', 'total_bill_amount', 'total_cost']);
   });
 
   test.each(everybody)('%s: the requests in the Inbox show no money', async (name) => {

@@ -1,5 +1,6 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
+import { P } from '@objectstack/spec';
 import type { NavigationItemInput } from '@objectstack/spec/ui';
 
 /** The menu group Projects. */
@@ -8,6 +9,9 @@ export const ProjectsMenu: NavigationItemInput = {
   children: [
     { id: 'nav_projects', type: 'object', objectName: 'psa_project', label: 'All Projects', icon: 'briefcase' },
     { id: 'nav_my_projects', type: 'object', objectName: 'psa_project', viewName: 'my_projects', label: 'My Projects', icon: 'user-check' },
+    // One of the two: an administrator to whom money is closed reads on a page of its own why, and everybody else opens the list.
+    { id: 'nav_project_margins', type: 'object', objectName: 'psa_project_cost', label: 'Project Margins', icon: 'chart-line', requiresObject: 'psa_project_cost', visible: P`!current_user.hasCapability('setup.write') || current_user.hasCapability('psa.see_project_cost')` },
+    { id: 'nav_project_margins_closed', type: 'page', pageName: 'project_margins_closed', label: 'Project Margins', icon: 'chart-line', requiresObject: 'psa_project_cost', visible: P`current_user.hasCapability('setup.write') && !current_user.hasCapability('psa.see_project_cost')` },
     { id: 'nav_project_members', type: 'object', objectName: 'psa_project_member', label: 'Staffing', icon: 'user-plus' },
   ],
 };

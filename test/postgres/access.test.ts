@@ -30,6 +30,8 @@ const newcomer = async () => {
   const [user] = await app.users(1);
   return { user, id: await id(`select id from sys_user where email = '${user.email}'`) };
 };
+/** Finance marks somebody, so that they read the cost of the projects they manage or direct. */
+const seesCost = (person: Person) => who.finance.user.create('psa_person', { user: person.id, sees_cost: true });
 /** A project, as the place of each one on its team. */
 const at = async (name: string, manager: Person, team: Person[]) => {
   const { id: project } = await staffedProject(app, manager, team, name);
@@ -47,6 +49,7 @@ beforeAll(async () => {
   const [ofMember, ofColleague] = await at('Quartz', manager, [member, colleague]);
   const [ofBasalt] = await at('Basalt', other, [stranger]);
   quartz = ofMember;
+  for (const person of [manager, lead]) await seesCost(person);
   for (const object of NAMES) {
     const { record } = ACCESS[object];
     records[object] = { member: await record(ofMember), colleague: await record(ofColleague), basalt: await record(ofBasalt) };
@@ -98,13 +101,16 @@ for (const position of positions) {
   describe.each(NAMES)(`${label} on %s`, (object) => {
     const user = () => who[position].user;
     const mine = () => reached(object, position, ACCESS[object].rights[position].read);
+    /** Every door to an object that is closed answers so. */
+    const isClosed = () => ACCESS[object].rights[position].read === 'none';
+    const CLOSED = [403, 'PERMISSION_DENIED'];
 
     test('reads a record, and what it refers to', async () => {
       const lookups = Object.entries(OF_OBJECT[object].fields).filter(([, field]) => field.reference in ACCESS);
       for (const id of all(object)) {
         const answer = await user().call('GET', `/data/${object}/${id}${lookups.length ? `?expand=${lookups.map(([name]) => name).join(',')}` : ''}`);
         if (!mine().includes(id)) {
-          expect([answer.status, answer.data], 'a record out of reach').toEqual([404, undefined]);
+          expect([answer.status, answer.data], 'a record out of reach').toEqual([isClosed() ? 403 : 404, undefined]);
           continue;
         }
         const read = record(expectOk(answer, `read ${object}`));
@@ -117,7 +123,9 @@ for (const position of positions) {
 
     test('reads a list, filtered and sorted', async () => {
       const title = OF_OBJECT[object].nameField;
-      const { data } = expectOk(await query(user(), object, { where: { id: { $in: all(object) } }, orderBy: [{ field: title, order: 'asc' }] }), 'list');
+      const answer = await query(user(), object, { where: { id: { $in: all(object) } }, orderBy: [{ field: title, order: 'asc' }] });
+      if (isClosed()) return expect([answer.status, answer.code]).toEqual(CLOSED);
+      const { data } = expectOk(answer, 'list');
       expect(data.records.map((row: Row) => row.id).sort(), 'the records in the list').toEqual(mine());
       for (const row of data.records) checkFields(object, row, [position], 'a list');
       // Whoever could filter or sort by a field that is closed to them would find out what it holds.
@@ -142,7 +150,9 @@ for (const position of positions) {
     });
 
     test('counts and adds up what it reads', async () => {
-      const count = expectOk(await query(user(), object, { where: { id: { $in: all(object) } }, aggregations: [{ function: 'count', alias: 'n' }] }), 'count');
+      const answer = await query(user(), object, { where: { id: { $in: all(object) } }, aggregations: [{ function: 'count', alias: 'n' }] });
+      if (isClosed()) return expect([answer.status, answer.code]).toEqual(CLOSED);
+      const count = expectOk(answer, 'count');
       expect(Number(count.data.records[0]?.n ?? 0)).toBe(mine().length);
       for (const field of closedTo(object, [position])) {
         await expectClosed(user(), object, { aggregations: [{ function: 'max', field, alias: 'n' }] });
@@ -234,6 +244,7 @@ describe('a project that one runs, and on which another project manager works', 
     const [colleague] = await people(app, 1, 'psa_team_member');
     await alsoHolds(both, 'member');
     guest = other;
+    for (const person of [both, guest]) await seesCost(person);
     [place] = await at('Onyx', both, [colleague, guest]);
     for (const object of NAMES) made[object] = await ACCESS[object].record(place);
   });
@@ -253,6 +264,7 @@ describe('a project that one runs, and on which another project manager works', 
       ['POST', 'psa_project_member', { psa_project: project, person: (await newcomer()).id, responsibility: 'consultant' }],
       ['PATCH', `psa_project_member/${made.psa_project_member}`, { allocation_percent: 50 }],
       ['DELETE', `psa_project_member/${made.psa_project_member}`],
+      ['GET', `psa_project_cost/${made.psa_project_cost}`],
       ['GET', `psa_timesheet/${made.psa_timesheet}`],
       ['PATCH', `psa_timesheet/${made.psa_timesheet}`, { status: 'approved' }],
       ['GET', `psa_time_entry/${made.psa_time_entry}`],
@@ -273,6 +285,7 @@ describe('somebody with several rights reads what any of them opens', () => {
   ] as [Position, Position][])('%s and %s', async (first, second) => {
     const [person] = await people(app, 1, POSITIONS[first].position);
     await alsoHolds(person, second);
+    await seesCost(person);
     await readsAs(person.user, [first, second]);
   });
 
@@ -293,7 +306,12 @@ describe('somebody with several rights reads what any of them opens', () => {
     await readsWithoutMoney(user);
     expect(await setsCost()).toBe(403);
     await alsoHolds({ user, id }, 'manager');
-    for (const object of NAMES) expectOk(await user.call('GET', `/data/${object}/${records[object].member}`), `${object} as a manager too`);
+    for (const object of NAMES) {
+      const read = await user.call('GET', `/data/${object}/${records[object].member}`);
+      // The position shows them cost and margin, and so of the projects alone that they manage, once they are marked.
+      if (object === 'psa_project_cost') expect(read.status, object).toBe(404);
+      else expectOk(read, `${object} as a manager too`);
+    }
     await alsoHolds({ user, id }, 'finance');
     await readsAs(user, ['finance']);
     expect(await setsCost()).toBe(200);
@@ -333,6 +351,46 @@ describe('people', () => {
       expect(await kept(id)).toEqual(before);
     }
     expect(await peopleOf(somebody.id)).toEqual([]);
+  });
+
+  const OWN = 'Nobody changes Active on their own entry. Ask somebody else who keeps the people, a project director or a project accountant.';
+  test.each([
+    ['a delivery lead', async () => (await people(app, 1, 'psa_delivery_lead'))[0]],
+    ['Finance', async () => (await people(app, 1, 'psa_finance'))[0]],
+    ['an administrator', async () => ({ user: app.owner, id: (await app.database.query<Row>(`select id from sys_user where email = '${app.owner.email}'`))[0].id })],
+  ] as [string, () => Promise<Person>][])('%s does not change Active on their own entry, and somebody else does', async (_, made) => {
+    const me = await made();
+    const [{ user: another }] = await people(app, 1, 'psa_delivery_lead');
+    const { id } = await another.create('psa_person', { user: me.id });
+    for (const active of [false, true]) {
+      // Both ways: first they are active and would leave, then somebody else has made them inactive and they would come back.
+      const before = await kept(id);
+      expect(before.active).toBe(!active);
+      for (const value of active ? [true] : [false, null]) {
+        const changed = await me.user.call('PATCH', `${PEOPLE}/${id}`, { active: value, weekly_hours: 20 });
+        expect([changed.status, changed.code, changed.message]).toEqual([403, 'FORBIDDEN', OWN]);
+      }
+      for (const body of [
+        { rows: [{ id, active }], writeMode: 'update', matchFields: ['id'] },
+        { rows: [{ user: me.id, active }], writeMode: 'upsert', matchFields: ['user'] },
+      ]) {
+        const { ok, results } = await imported(me.user, body);
+        expect([ok, results[0].error], JSON.stringify(body)).toEqual([0, expect.stringContaining(OWN)]);
+      }
+      for (const [path, body] of [
+        [`${PEOPLE}/updateMany`, { records: [{ id, data: { active } }] }],
+        [`${PEOPLE}/batch`, { operation: 'update', records: [{ id, data: { active } }] }],
+        ['/batch', { operations: [{ object: 'psa_person', action: 'update', id, data: { active } }] }],
+        [PEOPLE, { user: me.id, active }], // a second entry beside the first
+      ] as [string, unknown][]) await me.user.call('POST', path, body);
+      await me.user.call('DELETE', `${PEOPLE}/${id}`);
+      expect(await peopleOf(me.id)).toHaveLength(1);
+      expect(await kept(id)).toEqual(before);
+      // The rest of their entry is theirs to change, also in a form that sends Active along as it is.
+      expectOk(await me.user.call('PATCH', `${PEOPLE}/${id}`, { active: !active, weekly_hours: active ? 31 : 30 }), 'hours');
+      expectOk(await another.call('PATCH', `${PEOPLE}/${id}`, { active }), 'somebody else');
+      expect((await kept(id)).active).toBe(active);
+    }
   });
 
   test('a delivery lead does neither by an import', async () => {

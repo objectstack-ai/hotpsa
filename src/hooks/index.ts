@@ -1,6 +1,8 @@
 // Every hook of the app. Each hook file sits beside the object it runs on.
 import personHooks from '../objects/person.hook.js';
 import projectMemberHooks from '../objects/project_member.hook.js';
+import projectCostHooks from '../objects/project_cost.hook.js';
+import projectOwner from '../objects/project_owner.hook.js';
 import projectStaffingHooks from '../objects/project_staffing.hook.js';
 import timeEntryTurns from '../objects/time_entry_turn.hook.js';
 import timeEntryTimesheet from '../objects/time_entry_timesheet.hook.js';
@@ -20,4 +22,4 @@ import timesheetWeek from '../objects/timesheet_week.hook.js';
 
 const weekHooks = [personWeekState, personPeopleWeek, timeEntryWeek, timesheetWeek];
 
-export const allHooks = [...personHooks, ...projectMemberHooks, ...projectStaffingHooks, ...timeEntryTurns, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover, timesheetSendBack, timesheetMove, ...closedDayHooks, settingsKeep, ...weekHooks];
+export const allHooks = [...personHooks, ...projectMemberHooks, ...projectStaffingHooks, projectOwner, ...projectCostHooks, ...timeEntryTurns, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover, timesheetSendBack, timesheetMove, ...closedDayHooks, settingsKeep, ...weekHooks];

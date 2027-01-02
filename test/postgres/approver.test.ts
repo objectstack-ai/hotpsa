@@ -127,7 +127,8 @@ test('a week that moves to another project as it is submitted goes to the manage
   const { id } = await team[0].user.create('psa_timesheet', { psa_project: from.id, period_start: '2026-03-02', period_end: '2026-03-08' });
   expectOk(await team[0].user.call('PATCH', `/data/psa_timesheet/${id}`, { psa_project: to.id, status: 'submitted' }), 'move and submit');
   expect((await sheet(id)).approver).toBe(after.id);
-  expect((await asked(id)).map((request) => request.people)).toEqual([[after.id]]);
+  const requests = await asked(id);
+  expect(requests.map((request) => request.people)).toEqual([[after.id]]);
 });
 
 describe('nobody approves what is their own, or what they entered', () => {
@@ -262,7 +263,7 @@ describe('in the same moment', () => {
     expect((await sheetsOf(project.id)).map((one) => one.status)).toEqual(Array(6).fill('approved'));
     // 6 people, 8 hours each, an hour costs 50.
     const [seen] = await app.database.query<{ project_manager: string; actual_labor_cost: string }>(
-      `select project_manager, actual_labor_cost from psa_project where id = '${project.id}'`,
+      `select p.project_manager, c.actual_labor_cost from psa_project p join psa_project_cost c on c.psa_project = p.id where p.id = '${project.id}'`,
     );
     expect([seen.project_manager, Number(seen.actual_labor_cost)]).toEqual([after.id, 2400]);
   });

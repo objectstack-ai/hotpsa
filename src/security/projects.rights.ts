@@ -9,11 +9,11 @@ export const PROJECT_RIGHTS = {
     psa_project_member: READ,
   },
   manager: {
-    psa_project: { ...WRITE, ...OWN, allowTransfer: true },
+    psa_project: { ...WRITE, ...OWN },
     psa_project_member: FULL,
   },
   lead: {
-    psa_project: { ...WRITE, viewAllRecords: true, allowTransfer: true },
+    psa_project: { ...WRITE, viewAllRecords: true },
     psa_project_member: FULL,
   },
   finance: {

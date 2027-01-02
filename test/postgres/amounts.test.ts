@@ -145,6 +145,8 @@ describe('a timesheet that moves to another project', () => {
     expectOk(await manager.user.call('POST', `/approvals/requests/${request.id}/approve`, { comment: 'ok' }), 'approve');
     const billed = async (id: string) => Number(record(await finance.user.call('GET', `/data/psa_project/${id}`), 'read').billable_labor_amount ?? 0);
     expect([await billed(from.id), await billed(to.id)]).toEqual([0, 1330]);
+    const cost = async (id: string) => Number((await app.database.query<{ actual_labor_cost: unknown }>(`select actual_labor_cost from psa_project_cost where psa_project = '${id}'`))[0].actual_labor_cost ?? 0);
+    expect([await cost(from.id), await cost(to.id)]).toEqual([0, 665]);
   });
 
   test('with hours on it is not submitted in the same save, for the approval would be asked for the amounts of before', async () => {
