@@ -11,7 +11,9 @@ You see the projects you are on. Prices, cost and margin are hidden from you.
 3. Write in **Notes** what you did.
 4. Press **Create**. Switch on **Create more** first if you want to go on with the next day.
 
-You do not have to make a timesheet: HotPSA makes one for each project and week.
+You do not have to make a timesheet: HotPSA makes one for each project and week. It goes again when you delete the last hours on it.
+
+A job takes one time entry a day. To add hours to a day, change the entry that is there.
 
 Tick **Not Billable** when the customer does not pay for these hours, although they pay for the job.
 
@@ -19,7 +21,7 @@ A day takes at most 24 hours over all projects, and you cannot book beyond the S
 
 ## Submit Your Week
 
-Open **Submit This Week**, tick your timesheets and press **Submit**. You can also open one and press **Submit** there. It goes to the project manager.
+Open **Submit This Week**, tick your timesheets and press **Submit**. You can also open one and press **Submit** there. It goes to the project manager. A timesheet without hours cannot be submitted.
 
 If you did not work at all in a week, open the message that asks for your hours, or your line of that week, and choose **Nothing to Book**.
 

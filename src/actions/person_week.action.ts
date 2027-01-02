@@ -2,7 +2,33 @@
 
 import type { Action } from '@objectstack/spec/ui';
 import { P } from '@objectstack/spec';
-import { checkWeekScript } from '../jobs/check_week.js';
+import { openMyWeek } from '../logic/my_week.js';
+import { FillInWeek } from '../security/capabilities.js';
+import { checkWeekByHand } from '../logic/check_week.js';
+
+/**
+ * Opens the week in which today is, with the rows as they are now. It answers `id`, `week_start` and how many weeks it `made`. No button
+ * shows it yet: the page of My Week (#21) calls it.
+ */
+export const MyWeekAction: Action = {
+  name: 'my_week',
+  label: 'My Week',
+  objectName: 'psa_person_week',
+  icon: 'calendar-check',
+  type: 'script',
+  locations: ['list'],
+  visible: P`false`,
+  requiredPermissions: [FillInWeek.name],
+  description: 'Makes the weeks that are still missing for you, and brings this one up to date.',
+  refusals: {
+    FORBIDDEN: { message: 'You are not active in People, so there are no weeks to fill in. Ask a project director or a project accountant.', status: 403 },
+    RECORD_LOCKED: { message: 'Time is closed through the end of this week, so there is nothing to fill in. A project accountant can open it again.', status: 409 },
+  },
+  handler: openMyWeek,
+  capabilities: ['api.read', 'api.write', 'api.transaction'],
+  successMessage: 'This week is ready.',
+  refreshAfter: true,
+};
 
 /** Say that there was nothing to book: the same write, as the caller, as ticking the field. `person_week_state` refuses whoever may not: a project accountant reads all weeks, and has the buttons on their own alone. */
 export const NothingToBookAction: Action = {
@@ -56,16 +82,9 @@ export const RemindForWeekAction: Action = {
       params: ['closed'],
     },
   },
-  body: {
-    ...checkWeekScript('monday'),
-    source: `
-      const monday = String(input.monday ?? '').slice(0, 10);
-      const at = Date.parse(monday + 'T00:00:00Z');
-      const today = new Intl.DateTimeFormat('en-CA', { timeZone: ctx.timezone ?? 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-      if (!Number.isFinite(at) || new Date(at).getUTCDay() !== 1 || monday > today) throw { code: 'VALIDATION_FAILED' };
-      ${checkWeekScript('monday').source}`,
-    timeoutMs: 30_000,
-  },
+  handler: checkWeekByHand,
+  capabilities: ['api.read', 'api.write', 'api.transaction', 'log'],
+  timeoutMs: 30_000,
   successMessage: 'People asked: {{ result.asked }}. Still to be asked: {{ result.left }}.',
   refreshAfter: true,
 };

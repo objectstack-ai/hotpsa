@@ -12,12 +12,15 @@ let ana: Person;
 let ben: Person;
 let one: string;
 let two: string;
+/** A job takes one time entry a day, so a day with more than two entries needs a third project. */
+let third: string;
 beforeAll(async () => {
   app = await startApp('objectstack.config.ts');
   [manager] = await people(app, 1, 'psa_project_manager');
   [ana, ben] = await people(app, 2, 'psa_team_member');
   one = (await staffedProject(app, manager, [ana, ben], 'One')).id;
   two = (await staffedProject(app, manager, [ana, ben], 'Two')).id;
+  third = (await staffedProject(app, manager, [ana, ben], 'Three')).id;
 });
 afterAll(() => app?.stop());
 
@@ -63,14 +66,16 @@ test('16 hours on one project and 9 on another are refused, and leave no empty t
   expect(said(await book(ana.user, two, day, 9))).toEqual(tooMany(day, 16, 25));
   expect(await sheets()).toEqual(before);
   await booked(ana.user, two, day, 7.5);
-  await booked(ana.user, two, day, 0.5);
+  await booked(ana.user, third, day, 0.5);
   expect(await hoursOn(ana, day)).toEqual([0.5, 7.5, 16]);
 });
 
 test('parts of an hour add up exactly', async () => {
   const day = newDay();
-  for (const hours of [8.1, 8.2, 7.7]) await booked(ana.user, one, day, hours); // 24.000000000000004 when they are added as they are
-  expect(said(await book(ana.user, two, day, 0.25))).toEqual(tooMany(day, 24, 24.25));
+  await booked(ana.user, one, day, 8.1);
+  await booked(ana.user, two, day, 8.2);
+  const last = await booked(ana.user, third, day, 7.7); // 24.000000000000004 when they are added as they are
+  expect(said(await change(ana.user, last, { hours: 7.95 }))).toEqual(tooMany(day, 16.3, 24.25));
 });
 
 test('an entry that is changed, or moved to another day, is judged as well', async () => {
@@ -80,9 +85,9 @@ test('an entry that is changed, or moved to another day, is judged as well', asy
   expect(said(await change(ana.user, other, { hours: 9 }))).toEqual(tooMany(day, 16, 25));
   expectOk(await change(ana.user, other, { hours: 8 }), 'up to 24');
   expectOk(await change(ana.user, other, { notes: 'Migration night' }), 'notes on a full day');
-  const moving = await booked(ana.user, two, shift(day, 1), 1);
+  const moving = await booked(ana.user, third, shift(day, 1), 1);
   expect(said(await change(ana.user, moving, { entry_date: day }))).toEqual(tooMany(day, 24, 25));
-  const later = await booked(ana.user, two, shift(day, 7), 1);
+  const later = await booked(ana.user, third, shift(day, 7), 1);
   expect(said(await change(ana.user, later, { entry_date: day })), 'from another week').toEqual(tooMany(day, 24, 25));
   expect(await hoursOn(ana, day)).toEqual([8, 16]);
   await remove(ana.user, later); // on the day of the next test
@@ -97,6 +102,7 @@ test('hours come back from the recycle bin only where there is room', async () =
   const day = newDay();
   // An administrator alone restores, and this one created the timesheet.
   await app.owner.create('psa_timesheet', { psa_project: one, owner_id: ana.id, period_start: shift(day, -1), period_end: shift(day, 5) });
+  await booked(ana.user, one, shift(day, 1), 1); // the timesheet stays for it
   const bin = await remove(ana.user, await booked(ana.user, one, day, 10));
   const since = await booked(ana.user, two, day, 16);
   const restore = () => app.owner.call('POST', `${ENTRIES}/recycle-bin/${bin}/restore`);
@@ -114,7 +120,7 @@ test('an import takes the rows that fit and refuses the others, wherever they st
     const { data } = expectOk(await ana.user.call('POST', `${ENTRIES}/import`, { format: 'json', rows }), 'import');
     return (data.results as { ok: boolean; error?: string }[]).map(({ ok, error }) => (ok ? 'taken' : error));
   };
-  expect(await bring([row(one, shift(day, -1), 8), row(one, day, 16), row(two, day, 9), row(two, day, 8)])).toEqual([
+  expect(await bring([row(one, shift(day, -1), 8), row(one, day, 16), row(two, day, 9), row(third, day, 8)])).toEqual([
     'taken', 'taken', expect.stringContaining(`You have booked 16 hours on ${day} already, and with these it would be 25.`), 'taken',
   ]);
   expect(await hoursOn(ana, day)).toEqual([8, 16]);

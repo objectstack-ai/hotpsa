@@ -28,3 +28,4 @@ export { Timesheet } from './timesheet.object.js';
 export { TimeEntry } from './time_entry.object.js';
 export { Expense } from './expense.object.js';
 export { PersonWeek } from './person_week.object.js';
+export { WeekRow } from './week_row.object.js';

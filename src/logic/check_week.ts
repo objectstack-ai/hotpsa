@@ -1,5 +1,8 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
+import { todayIn } from './refs.js';
+import { refusal } from './values.js';
+import { makeWeeks } from './week_rows.js';
 import type { HookApi } from '../objects/_hook-api.js';
 
 interface Context {
@@ -17,8 +20,6 @@ interface Context {
  *
  * A week in which every day is closed is not asked for, because nobody can enter its hours any more: the job passes it over, and the
  * action is refused. Which days of a week are still open, `timesheet_reminder.flow.ts` says.
- *
- * The job and the action carry the text of this function, so it uses nothing from outside itself.
  */
 async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number; left: number }> {
   const ref = (value: unknown): string => (typeof value === 'string' ? value : String((value as { id?: unknown } | null)?.id ?? ''));
@@ -84,6 +85,8 @@ async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number; 
         closed = await closedThrough(tx, true);
         if (closed >= sunday) return;
         await tx.object('sys_user').find({ where: { id: person }, fields: ['id'], lockRows: true });
+        // First, since the week that is asked for would hide the ones that are missing before it.
+        await makeWeeks(tx, person, todayIn(ctx.timezone));
         const [row] = await tx.object('psa_person_week').find({ where: { person, week_start: week }, fields: ['id', 'checked_at'] });
         if (row?.checked_at) return; // another server was faster
         const checked_at = new Date().toISOString();
@@ -101,9 +104,15 @@ async function checkWeek(ctx: Context, asked: string): Promise<{ asked: number; 
   return { asked: count, left };
 }
 
-/** `checkWeek` as the script of a job or an action. `monday`: an expression for the day it is started for. */
-export const checkWeekScript = (monday: string) => ({
-  language: 'js' as const,
-  source: `return await (${checkWeek.toString()})(ctx, ${monday});`,
-  capabilities: ['api.read' as const, 'api.write' as const, 'api.transaction' as const, 'log' as const],
-});
+/** What the job `psa_timesheet_reminder` does, each time it looks at the clock. */
+export async function checkWeekByClock(ctx: Context): Promise<{ asked: number; left: number }> {
+  return checkWeek(ctx, '');
+}
+
+/** What the action `remind_for_week` does, for the Monday that an administrator names. */
+export async function checkWeekByHand(input: { monday?: unknown }, ctx: Context): Promise<{ asked: number; left: number }> {
+  const monday = String(input.monday ?? '').slice(0, 10);
+  const at = Date.parse(`${monday}T00:00:00Z`);
+  if (!Number.isFinite(at) || new Date(at).getUTCDay() !== 1 || monday > todayIn(ctx.timezone)) throw refusal('VALIDATION_FAILED');
+  return checkWeek(ctx, monday);
+}

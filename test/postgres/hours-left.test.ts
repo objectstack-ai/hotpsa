@@ -329,7 +329,12 @@ test('hours that are restored count with their cost on their job, also when that
   // An administrator restores, and may do so on a timesheet that they created.
   const monday = nextWeek();
   const sheet = record(await app.owner.call('POST', '/data/psa_timesheet', { psa_project: id, owner_id: ana.id, period_start: monday, period_end: after(monday, 6) }), 'create').id;
-  const entry = record(await app.owner.call('POST', '/data/psa_time_entry', { psa_timesheet: sheet, psa_project: id, psa_project_job: job, entry_date: monday, hours: 8 }), 'add');
+  const add = async (on: string, hours: number) => record(await app.owner.call('POST', '/data/psa_time_entry', { psa_timesheet: sheet, psa_project: id, psa_project_job: on, entry_date: monday, hours }), 'add');
+  const entry = await add(job, 8);
+  // A timesheet goes with its last hours, so some on another job keep it.
+  const other = await addJob(app, manager, id, 'Stays');
+  await putOnJob(app, manager, id, ana, other);
+  await add(other, 1);
   const entryBack = await deleted('psa_time_entry', entry.id);
   await deleted('psa_project_member', row);
   const jobBack = await deleted('psa_project_job', job);

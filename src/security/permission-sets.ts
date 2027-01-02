@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { FULL, READ } from './_levels.js';
-import { CloseTime, SeeExpenses, SeePeopleCost, SeePrice, SeeProjectCost } from './capabilities.js';
+import { CloseTime, FillInWeek, SeeExpenses, SeePeopleCost, SeePrice, SeeProjectCost } from './capabilities.js';
 import { CUSTOMER_RIGHTS } from './customers.rights.js';
 import { EXPENSE_POLICIES, EXPENSE_RIGHTS } from './expenses.rights.js';
 import { PEOPLE_RIGHTS } from './people.rights.js';
@@ -83,7 +83,7 @@ export const ProjectMemberSet = {
   name: 'psa_project_member',
   label: 'Project Member',
   description: 'Reads the projects they are staffed on and writes their own timesheets and expenses, without seeing prices, cost or margin.',
-  systemPermissions: [SeeExpenses.name],
+  systemPermissions: [FillInWeek.name, SeeExpenses.name],
   objects: {
     ...CUSTOMER_RIGHTS.member,
     ...PEOPLE_RIGHTS.member,
@@ -95,6 +95,7 @@ export const ProjectMemberSet = {
     ...EXPENSE_RIGHTS.member,
     ...COLLABORATION,
   },
+  rowLevelSecurity: TIME_POLICIES.member,
   fields: { ...open(MONEY_FIELDS.expense), ...closed(MONEY_FIELDS.bill, MONEY_FIELDS.cost, MONEY_FIELDS.project_cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost) },
 };
 
@@ -102,7 +103,7 @@ export const ProjectManagerSet = {
   name: 'psa_project_manager',
   label: 'Project Manager',
   description: 'Opens and runs projects, adds their jobs, puts people on them, and approves the team\'s timesheets and expenses. Reaches the projects they manage or are staffed on, with their prices. Sees cost and margin only of the projects they manage, and only with Sees Cost.',
-  systemPermissions: [SeeExpenses.name, SeePrice.name, SeeProjectCost.name],
+  systemPermissions: [FillInWeek.name, SeeExpenses.name, SeePrice.name, SeeProjectCost.name],
   objects: {
     ...exported({
       ...CUSTOMER_RIGHTS.manager,
@@ -124,7 +125,7 @@ export const DeliveryLeadSet = {
   name: 'psa_delivery_lead',
   label: 'Project Director',
   description: 'Reads every project, timesheet and expense with its prices, edits every project, sees cost and margin only with Sees Cost, approves the project managers\' own time and expenses, and keeps the people and the prices on the rate cards.',
-  systemPermissions: [SeeExpenses.name, SeePrice.name, SeeProjectCost.name],
+  systemPermissions: [FillInWeek.name, SeeExpenses.name, SeePrice.name, SeeProjectCost.name],
   objects: {
     ...exported({
       ...CUSTOMER_RIGHTS.lead,
@@ -146,7 +147,7 @@ export const FinanceSet = {
   name: 'psa_finance',
   label: 'Project Accountant',
   description: 'Reads every project, timesheet and expense with its prices, cost and margin, keeps the people, what they cost and the rate cards, closes time, and decides who sees cost.',
-  systemPermissions: [SeeExpenses.name, SeePrice.name, SeePeopleCost.name, SeeProjectCost.name, CloseTime.name],
+  systemPermissions: [FillInWeek.name, SeeExpenses.name, SeePrice.name, SeePeopleCost.name, SeeProjectCost.name, CloseTime.name],
   objects: {
     ...exported({
       ...CUSTOMER_RIGHTS.finance,

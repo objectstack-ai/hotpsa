@@ -256,8 +256,10 @@ describe('hours stay with who entered them', () => {
     expect([answer.status, answer.code, answer.message]).toEqual([409, 'RECORD_LOCKED',
       'The person of a timesheet with hours on it cannot change. Delete the timesheet, and create one for the other person.']);
     expect((await patchSheet(manager, sheet, { owner_id: team[0].id })).status).toBe(403);
+    // It goes with its last hours, and a new one has none yet.
     expectOk(await manager.user.call('DELETE', `/data/psa_time_entry/${entry.id}`), 'delete');
-    expectOk(await patchSheet(admin, sheet, { owner_id: team[0].id }), 'without hours');
+    expect((await stored(sheet)).sheet).toEqual([]);
+    expectOk(await patchSheet(admin, await sheetFor(project.id, manager), { owner_id: team[0].id }), 'without hours');
   });
 });
 
@@ -291,6 +293,11 @@ describe('what comes back from the recycle bin', () => {
       const { id: sheet } = record(await admin.user.call('POST', '/data/psa_timesheet', { psa_project: project.id, owner_id: team[2 + at].id, ...week() }), 'create');
       const entry = record(await post(admin, { psa_timesheet: sheet, psa_project: project.id, entry_date: dated('2026-03-04'), hours: 5 }), 'add');
       const bin = await remove(admin, 'psa_time_entry', entry.id);
+      // The timesheet went with its last hours, and comes back before them.
+      expect([(await restore('psa_time_entry', bin)).code, (await stored(sheet)).sheet]).toEqual(['RESTORE_PARENT_IN_RECYCLE_BIN', []]);
+      const { data } = expectOk(await admin.user.call('GET', '/data/psa_timesheet/recycle-bin'), 'the recycle bin');
+      const gone = (data.entries ?? data.records ?? data).find((one: Record<string, unknown>) => (one.recordId ?? one.record_id) === sheet);
+      expectOk(await restore('psa_timesheet', gone.id ?? gone.recycleBinEntryId), 'restore the timesheet');
       expectOk(await patchSheet(admin, sheet, values), 'change');
       const answer = await restore('psa_time_entry', bin);
       expect([answer.status, answer.code, answer.message], JSON.stringify(values)).toEqual([409, 'RECORD_LOCKED',
@@ -627,8 +634,16 @@ describe('nobody waits for somebody who waits for them', () => {
     const on = (sheet: string) => entries.find((one) => one.psa_timesheet === sheet)!;
     const project = (id: string): [string, string] => ['psa_project', id];
     const sheet = (id: string): [string, string] => ['psa_timesheet', id];
-    const line = (one: Record<string, unknown>) => ({ psa_project: one.psa_project, entry_date: one.entry_date, hours: 1 });
-    const bring = (rows: object[]) => () => person.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows });
+    // Hours that stay, so that no timesheet goes while the others move. What an import brings goes again, since a job takes one entry a day.
+    for (const project of projects) for (const day of [dated('2026-03-02'), dated('2026-03-09')]) expectOk(await book(person, project, day, 1), 'book');
+    const next = (day: unknown) => new Date(Date.parse(String(day).slice(0, 10)) + 86_400_000).toISOString().slice(0, 10);
+    const line = (one: Record<string, unknown>) => ({ psa_project: one.psa_project, entry_date: next(one.entry_date), hours: 1, notes: 'imported' });
+    const bring = (rows: object[]) => async () => {
+      await app.database.query(`delete from psa_time_entry where notes = 'imported' and owner_id = '${person.id}'`);
+      const answer = await person.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows });
+      expect(answer.data).toMatchObject({ ok: rows.length, errors: 0 });
+      return answer;
+    };
 
     // An import that names them in either order.
     for (const rows of [sheets, [...sheets].reverse()].map((ids) => ids.map((id) => line(on(id))))) {
@@ -646,9 +661,11 @@ describe('nobody waits for somebody who waits for them', () => {
     // An entry that moves, there and back, and then to a week without a timesheet.
     const [low, high] = [entries[0], entries[2]].map((each) => each.psa_timesheet as string).sort();
     const moving = on(high).id;
+    expectOk(await patchEntry(person, moving, { entry_date: dated('2026-03-06') }), 'a day that is free on both');
     for (const [target, at] of [[low, on(low)], [high, on(high)]] as const) {
       await takes(sheet(low), [sheet(high), ...projects.map(project)], () => patchEntry(person, moving, { psa_timesheet: target, psa_project: at.psa_project }));
     }
+    expectOk(await patchEntry(person, moving, { entry_date: dated('2026-03-04') }), 'its own day');
     for (const [from, to] of [[entries[0], projects[1]], [entries[2], projects[0]]] as const) {
       const [row] = await app.database.query<{ id: string }>(`select id from psa_project_member where psa_project = '${to}' and person = '${person.id}'`);
       await takes(['psa_project_member', row.id], [sheet(from.psa_timesheet), ...projects.map(project)], () => patchEntry(person, from.id, { psa_project: to, entry_date: dated('2026-03-25') }));
@@ -709,14 +726,18 @@ describe('nobody waits for somebody who waits for them', () => {
 
   test('hours that are moved crosswise, and imports in opposite order, are all saved', async () => {
     const projects = [await staffedProject(app, manager, team, 'Crosswise one'), await staffedProject(app, manager, team, 'Crosswise two')].map((one) => one.id as string);
-    const weeks = await Promise.all(team.map((person) => Promise.all(projects.map(async (project) => record(await book(person, project, dated('2026-03-04'), 1), 'book')))));
-    for (const day of [dated('2026-03-04'), dated('2026-03-25')]) {
-      const answers = await Promise.all(team.flatMap((person, at) => weeks[at].map((entry, which) => patchEntry(person, entry.id, { psa_project: projects[1 - which], entry_date: day }))));
-      expect(answers.filter((answer) => !answer.ok).map((answer) => `${answer.status} ${answer.code}`), day).toEqual([]);
+    // Each has hours on both that stay, so that no timesheet goes meanwhile. The two that change places are on days of their own, since a job takes one entry a day.
+    for (const person of team) for (const project of projects) expectOk(await book(person, project, dated('2026-03-02'), 1), 'book');
+    const DAYS = [[dated('2026-03-04'), dated('2026-03-05')], [dated('2026-03-25'), dated('2026-03-26')]];
+    const weeks = await Promise.all(team.map((person) => Promise.all(projects.map(async (project, which) => record(await book(person, project, DAYS[0][which], 1), 'book')))));
+    for (const days of DAYS) {
+      const answers = await Promise.all(team.flatMap((person, at) => weeks[at].map((entry, which) => patchEntry(person, entry.id, { psa_project: projects[1 - which], entry_date: days[which] }))));
+      expect(answers.filter((answer) => !answer.ok).map((answer) => `${answer.status} ${answer.code}`), days[0]).toEqual([]);
       projects.reverse();
     }
-    const rows = projects.flatMap((project) => [dated('2026-03-03'), dated('2026-03-05'), dated('2026-03-12')].map((day) => ({ psa_project: project, entry_date: day, hours: 1 })));
-    const imports = await Promise.all(team.flatMap((person) => [rows, [...rows].reverse()].map((each) => person.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows: each }))));
+    const rowsOn = (...days: string[]) => projects.flatMap((project) => days.map((day) => ({ psa_project: project, entry_date: day, hours: 1 })));
+    const two = [rowsOn(dated('2026-03-03'), dated('2026-03-05'), dated('2026-03-12')), rowsOn(dated('2026-03-06'), dated('2026-03-07'), dated('2026-03-13')).reverse()];
+    const imports = await Promise.all(team.flatMap((person) => two.map((each) => person.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows: each }))));
     for (const answer of imports) expect(expectOk(answer, 'import').data).toMatchObject({ ok: 6, errors: 0 });
   });
 });

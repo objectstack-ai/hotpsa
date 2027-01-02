@@ -97,8 +97,8 @@ test('example 29', async () => {
 test('it says how many hours of which days first, and days before a chosen one can be left out', async () => {
   const [ana, ben] = team;
   const { project, job } = await mistyped('Told first', [ana, ben]);
-  const days = ['2026-03-03', '2026-03-04', '2026-03-10'].map((day) => dated(day));
-  const entries = [await book(ana, project, days[0], 2), await book(ben, project, days[1], 7.5), await book(ana, project, days[2], 1.25), await book(ana, project, days[2], 3)];
+  const days = ['2026-03-03', '2026-03-04', '2026-03-10', '2026-03-11'].map((day) => dated(day));
+  const entries = [await book(ana, project, days[0], 2), await book(ben, project, days[1], 7.5), await book(ana, project, days[2], 1.25), await book(ana, project, days[3], 3)];
   const other = await addJob(app, manager, project, 'Another job', { bill_rate: 15 });
   await putOnJob(app, manager, project, ana, other);
   const elsewhere = await book(ana, project, days[0], 4, { psa_project_job: other });
@@ -113,10 +113,10 @@ test('it says how many hours of which days first, and days before a chosen one c
     expect([status, code]).toEqual([409, 'HOURS_TO_CONFIRM']);
     return message;
   };
-  const all = `${days[0]} (2), ${days[1]} (7.5), ${days[2]} (4.25)`;
+  const all = `${days[0]} (2), ${days[1]} (7.5), ${days[2]} (1.25), ${days[3]} (3)`;
   expect(await asked({})).toBe(`Nothing is changed yet. 13.75 hours will take the right price: ${all}. Enter 13.75 under Hours to Change to go on.`);
   expect(await asked({ hours: 13 })).toBe(`Nothing is changed. It is 13.75 hours that will take the right price: ${all}. Enter 13.75 under Hours to Change to go on.`);
-  expect(await asked({ from_day: days[1] })).toContain(`11.75 hours will take the right price: ${days[1]} (7.5), ${days[2]} (4.25).`);
+  expect(await asked({ from_day: days[1] })).toContain(`11.75 hours will take the right price: ${days[1]} (7.5), ${days[2]} (1.25), ${days[3]} (3).`);
   expect(await before()).toEqual([15, 15, 15, 15, 15, 20]);
   expect([(await jobOf(job))[0], await changesOf(job)]).toEqual([15, []]);
 
@@ -290,37 +290,39 @@ test('hours that are on their way at the wrong price when the job takes the righ
   expectOk(await patch(manager, 'psa_project_job', job, { bill_rate: 20 }), 'another price');
   const { sheet } = await book(ana, project, dated('2026-03-03'), 1);
   expectOk(await patch(manager, 'psa_project_job', job, { bill_rate: 15 }), 'type it wrongly');
-  const rows = Array.from({ length: 60 }, () => ({ psa_project: project, entry_date: dated('2026-03-04'), hours: 0.25 }));
+  const rows = ['2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07', '2026-03-08'].map((day) => ({ psa_project: project, entry_date: dated(day), hours: 0.25 }));
   const importing = ana.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows });
   // It holds the timesheet, and nobody sees its hours yet.
   await expect.poll(() => app.database.query<Row>(`select id from psa_timesheet where id = '${sheet}' for update skip locked`), { interval: 5, timeout: 10_000 }).toEqual([]);
   const { data } = await corrected(job, 0);
-  expect(expectOk(await importing, 'import').data).toMatchObject({ ok: 60 });
-  expect(data.entries, 'the import was on its way').toBeGreaterThan(0); // it is saved in parts, and the later ones read the right price
+  expect(expectOk(await importing, 'import').data).toMatchObject({ ok: 5 });
+  expect(data.entries, 'the import was on its way').toBeGreaterThan(0); // its later rows read the right price
   expect(await app.database.query<Row>(`select bill_rate::float as rate, sum(bill_amount)::float as amount from psa_time_entry where psa_project_job = '${job}' group by 1 order by 1`))
-    .toEqual([{ rate: 20, amount: 20 }, { rate: 150, amount: 2250 }]);
+    .toEqual([{ rate: 20, amount: 20 }, { rate: 150, amount: 187.5 }]);
 });
 
 test('the first hours of somebody in a week, on their way at that moment, are counted and changed too', async () => {
   const [ana] = team;
   const { project, job } = await mistyped('A new week', [ana]);
-  const rows = Array.from({ length: 20 }, () => ({ psa_project: project, entry_date: dated('2026-03-04'), hours: 0.25 }));
+  const rows = Array.from({ length: 7 }, (_, at) => ({ psa_project: project, entry_date: dated(`2026-03-0${2 + at}`), hours: 0.25 }));
   const importing = ana.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows });
   // There is no timesheet of that week to hold. It holds the project, and nobody sees its hours yet.
   await expect.poll(() => app.database.query<Row>(`select id from psa_project where id = '${project}' for update skip locked`), { interval: 5, timeout: 10_000 }).toEqual([]);
   expect(await app.database.query<Row>(`select id from psa_time_entry where psa_project = '${project}'`)).toEqual([]);
-  expect(await corrected(job, 5)).toMatchObject({ data: { outcome: 'done', entries: 20, hours: 5, left: 0 } });
-  expect(expectOk(await importing, 'import').data).toMatchObject({ ok: 20 });
+  expect(await corrected(job, 1.75)).toMatchObject({ data: { outcome: 'done', entries: 7, hours: 1.75, left: 0 } });
+  expect(expectOk(await importing, 'import').data).toMatchObject({ ok: 7 });
   expect(await app.database.query<Row>(`select distinct bill_rate::float as rate, bill_amount::float as amount from psa_time_entry where psa_project_job = '${job}'`)).toEqual([{ rate: 150, amount: 37.5 }]);
 });
 
 test('when its time is up it says how many hours are left, and another run puts them right', async () => {
   const [ana] = team;
   const { project, job } = await mistyped('Two runs', [ana]);
-  // 40 days of a quarter of an hour, and 30 more on one of them: more than one step for that timesheet, and more days than are named one by one.
+  // 40 days of a quarter of an hour, and 30 more on one of them, from before a job took one time entry a day: more than one step for that timesheet, and more days than are named one by one.
   const days = Array.from({ length: 40 }, (_, at) => new Date(Date.parse(dated('2026-04-12')) - at * 86_400_000).toISOString().slice(0, 10)).sort();
   const rows = [...days, ...Array(30).fill(days[0])].map((day) => ({ psa_project: project, entry_date: day, hours: 0.25 }));
-  expect(expectOk(await ana.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows }), 'import').data).toMatchObject({ ok: 70 });
+  expect(expectOk(await ana.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows: rows.slice(0, 40) }), 'import').data).toMatchObject({ ok: 40 });
+  const [{ columns }] = await app.database.query<Row>(`select string_agg(quote_ident(column_name), ',') as columns from information_schema.columns where table_name = 'psa_time_entry' and column_name not in ('id', 'once_key')`);
+  await app.database.query(`insert into psa_time_entry (id, ${columns}) select id || '-' || n, ${columns} from psa_time_entry, generate_series(1, 30) n where psa_project = '${project}' and entry_date = '${days[0]}'`);
   const sheets = await app.database.query<Row>(`select id from psa_timesheet where psa_project = '${project}' order by period_start`);
   expect(sheets.length).toBeGreaterThan(3);
   const months = new Map<string, number>();

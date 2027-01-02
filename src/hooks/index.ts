@@ -27,7 +27,11 @@ import expenseHooks from '../objects/expense.hook.js';
 import personPeopleWeek from '../objects/person_people_week.hook.js';
 import timeEntryWeek from '../objects/time_entry_week.hook.js';
 import timesheetWeek from '../objects/timesheet_week.hook.js';
+import personWeekRows from '../objects/person_week_rows.hook.js';
+import projectMemberWeek from '../objects/project_member_week.hook.js';
+import timeEntryOnce from '../objects/time_entry_once.hook.js';
+import weekRowHooks from '../objects/week_row.hook.js';
 
-const weekHooks = [personWeekState, personPeopleWeek, timeEntryWeek, timesheetWeek];
+const weekHooks = [personWeekState, personWeekRows, personPeopleWeek, ...timeEntryWeek, ...timesheetWeek, projectMemberWeek, ...weekRowHooks];
 
-export const allHooks = [...personHooks, projectMemberJob, ...projectMemberHooks, ...projectTermsHooks, ...projectStaffingHooks, projectOwner, ...projectCostHooks, ...projectJobHooks, ...projectJobEstimateHooks, ...timeEntryTurns, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover, timesheetSendBack, timesheetMove, timesheetState, timesheetPeriod, ...closedDayHooks, ...hoursOfADayHooks, settingsKeep, ...expenseHooks, ...weekHooks];
+export const allHooks = [...personHooks, projectMemberJob, ...projectMemberHooks, ...projectTermsHooks, ...projectStaffingHooks, projectOwner, ...projectCostHooks, ...projectJobHooks, ...projectJobEstimateHooks, ...timeEntryTurns, timeEntryTimesheet, timeEntryCosting, ...timeEntryOnce, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover, timesheetSendBack, timesheetMove, timesheetState, timesheetPeriod, ...closedDayHooks, ...hoursOfADayHooks, settingsKeep, ...expenseHooks, ...weekHooks];

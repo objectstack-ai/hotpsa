@@ -10,7 +10,7 @@ import type { HookApi } from './_hook-api.js';
  *
  * ⛔ The user row of the person is the turn of all these, and it comes last: after staffing rows, timesheets, projects
  * and the settings, in the order that a booking takes them. Of several people all are held in one call. So hours booked in the same moment as
- * *Nothing to Book* come before it or after it, also while the week has no row yet.
+ * *Nothing to Book* come before it or after it, also while the week has no row yet. Under it alone the rows of My Week are worked out (`week_rows.ts`).
  */
 const personWeekState: Hook = {
   name: 'person_week_state',
