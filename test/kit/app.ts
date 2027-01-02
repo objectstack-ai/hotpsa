@@ -1,6 +1,6 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
@@ -157,7 +157,9 @@ export const startApp = async (configFile: string, { into, settings }: { into?: 
   cleanup.add('directory', home);
 
   try {
-    await build(configFile, artifact);
+    // `test/built-once.ts` has built the app's own config already, for the whole run.
+    const built = configFile === 'objectstack.config.ts' ? process.env.VITEST_BUILT_APP : undefined;
+    await (built ? copyFile(built, artifact) : build(configFile, artifact));
 
     const database = await createDatabase(cleanup);
 
