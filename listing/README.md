@@ -16,7 +16,8 @@ After you install it, HotPSA appears in the list of apps as *Projects & Time*.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
 - **Time**: people book hours by project and day, and submit their week. The project manager approves it. Only approved time counts, and nobody approves their own.
   Who may approve a timesheet can also send it back after that, with a reason.
-- **Closed time**: once a month is reported, close time through its last day. Nobody adds, changes or deletes hours up to it any more.
+- **Expenses**: people enter what they paid for a project, and the project manager approves it. Expenses do not count in a project's cost or margin yet.
+- **Closed time**: once a month is reported, close time through its last day. Nobody adds, changes or deletes hours or expenses up to it any more.
 
 ## Who sees what
 
@@ -24,10 +25,10 @@ Give each person one of these positions after you install HotPSA:
 
 | Position | Can |
 | --- | --- |
-| Project Accountant | read every project and timesheet, see cost and margin, keep the people and the rate cards, close time, and decide who else sees cost |
-| Project Director | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards; cost and margin only with *Sees Cost* |
-| Project Manager | open and staff projects, approve their team's time, see prices; cost and margin only of the projects they manage, and only with *Sees Cost* |
-| Project Team Member | read the projects they are staffed on and book their own time; prices, cost and margin stay hidden |
+| Project Accountant | read every project, timesheet and expense, see cost and margin, keep the people and the rate cards, close time, and decide who else sees cost |
+| Project Director | read and edit every project, approve the project managers' own time and expenses, keep the people and the prices on the rate cards; cost and margin only with *Sees Cost* |
+| Project Manager | open and staff projects, approve their team's time and expenses, see prices; cost and margin only of the projects they manage, and only with *Sees Cost* |
+| Project Team Member | read the projects they are staffed on and enter their own time and expenses; prices, cost and margin stay hidden |
 
 ## Start in four steps
 
@@ -45,7 +46,7 @@ HotPSA needs no credentials and connects to no outside service.
 
 ## Good to know
 
-- *Gross margin* is the contract value less the cost so far. While a project is still running it reads too high, so do not rely on it before the project ends.
+- *Gross margin* is the contract value less the cost of hours so far, without expenses. While a project is still running it reads too high, so do not rely on it before the project ends.
 - Invoices, tax and payments stay in your accounting software.
 
 ## Licence and help

@@ -31,7 +31,7 @@ export const CloseTimeAction: Action = {
   locations: ['record_page'],
   variant: 'primary',
   requiredPermissions: [CloseTime.name],
-  description: 'Up to and including the day you choose, nobody adds, changes, moves or deletes hours any more. The timesheets below begin by that day and are not approved yet. They can still be submitted, approved or rejected.',
+  description: 'Up to and including the day you choose, nobody adds, changes, moves or deletes hours or expenses any more. The timesheets below begin by that day and are not approved yet; such expenses stand under All Expenses, in the view Not Approved Yet. All of them can still be submitted, approved or rejected.',
   params: [
     { name: 'day', label: 'Close Through', type: 'date', required: true, helpText: 'Yesterday at the latest.' },
     // Filled in by the answer, and required: so nobody closes before the list is there.
@@ -86,7 +86,7 @@ export const OpenTimeAgainAction: Action = {
   locations: ['record_page'],
   requiredPermissions: [CloseTime.name],
   visible: P`has(record.closed_through) && record.closed_through != null`,
-  description: 'Everybody can add, change and delete hours on these days again, until you close time once more.',
+  description: 'Everybody can add, change and delete hours and expenses on these days again, until you close time once more.',
   params: [
     { name: 'from', label: 'First Day That Opens Again', type: 'date', required: true },
     { name: 'through', label: 'Last Day That Opens Again', type: 'date', required: true },

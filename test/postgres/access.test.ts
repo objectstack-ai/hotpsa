@@ -290,10 +290,10 @@ describe('somebody with several rights reads what any of them opens', () => {
   });
 
   test('an administrator reads everything but prices and cost, and with the position Finance those too', async () => {
-    const readsWithoutMoney = async (user: User) => {
+    const readsWithoutMoney = async (user: User, held: Position[] = []) => {
       for (const object of NAMES) {
         const read = record(expectOk(await user.call('GET', `/data/${object}/${records[object].member}`), object));
-        expect(Object.keys(read).filter((field) => !PLATFORM_FIELDS.includes(field)).sort(), object).toEqual(fieldsForAdministrator(object).sort());
+        expect(Object.keys(read).filter((field) => !PLATFORM_FIELDS.includes(field)).sort(), object).toEqual(fieldsForAdministrator(object, held).sort());
       }
     };
     await readsWithoutMoney(app.owner);
@@ -303,7 +303,7 @@ describe('somebody with several rights reads what any of them opens', () => {
     const setsCost = async () => (await user.call('PATCH', `/data/psa_rate_card/${records.psa_rate_card.member}`, { cost_rate: 51 })).status;
     expect(await setsCost()).toBe(403);
     await alsoHolds({ user, id }, 'member');
-    await readsWithoutMoney(user);
+    await readsWithoutMoney(user, ['member']);
     expect(await setsCost()).toBe(403);
     await alsoHolds({ user, id }, 'manager');
     for (const object of NAMES) {

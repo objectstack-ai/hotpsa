@@ -19,20 +19,22 @@ app is called *Projects & Time*.
 - **Rate cards**: what an hour or a day costs and is billed at. Hours keep the rate they were booked at.
 - **Time**: book hours by project and day; the week's timesheet is created for you. The project manager approves it in
   the Inbox, and only approved time counts toward the project. Nobody approves their own. An approved timesheet can be sent back to its person, with a reason.
-- **Closed time**: a project accountant closes time through a day. Up to it nobody adds, changes, moves or deletes hours, and no timesheet with hours there is sent back. What waits can still be approved.
+- **Expenses**: what somebody paid for a project, with *Rebilled* when the customer pays it back. The project manager approves each one, and nobody their own. Who manages
+  the project reads what is submitted and approved on it, and can send an approved one back. Expenses do not count in a project's cost or margin yet.
+- **Closed time**: a project accountant closes time through a day. Up to it nobody adds, changes, moves or deletes hours or expenses, and neither a timesheet with hours there nor an expense is sent back. What waits can still be approved.
 - **Reminder**: on Monday at 9 in the company's time zone, whoever has not submitted the hours of last week gets a message, once. *Not Submitted*
   shows them to their project manager. Who did not work that week says so with *Nothing to Book*.
 
 | Position | Can |
 | --- | --- |
-| Project Accountant | read every project and timesheet with cost and margin, keep the people and the rate cards, close time, decide who sees cost |
-| Project Director | read and edit every project, approve the project managers' own time, keep the people and the prices on the rate cards; cost and margin only with *Sees Cost* |
-| Project Manager | open and staff projects, approve their team's time, see prices; cost and margin only of the projects they manage, and only with *Sees Cost* |
-| Project Team Member | read the projects they are staffed on and book their own time, without prices, cost or margin |
+| Project Accountant | read every project, timesheet and expense with cost and margin, keep the people and the rate cards, close time, decide who sees cost |
+| Project Director | read and edit every project, approve the project managers' own time and expenses, keep the people and the prices on the rate cards; cost and margin only with *Sees Cost* |
+| Project Manager | open and staff projects, approve their team's time and expenses, see prices; cost and margin only of the projects they manage, and only with *Sees Cost* |
+| Project Team Member | read the projects they are staffed on and enter their own time and expenses, without prices, cost or margin |
 
 ## Not here yet
 
-Budgets, tasks and project plans, project expenses, a to-bill list, dashboards, languages other than English, and a
+Budgets, tasks and project plans, expenses in the margin, a to-bill list, dashboards, languages other than English, and a
 connection to HotCRM. Gross margin is the contract value less the cost so far, so it reads too high until a project ends. When a user is renamed, their staffing rows and their weeks show the old name until each is saved again.
 
 ## Run it

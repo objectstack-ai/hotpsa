@@ -2,6 +2,7 @@
 
 import { App } from '@objectstack/spec/ui';
 import { CustomersMenu } from './customers.menu.js';
+import { ExpensesMenu } from './expenses.menu.js';
 import { PeopleMenu } from './people.menu.js';
 import { ProjectsMenu } from './projects.menu.js';
 import { RatesMenu } from './rates.menu.js';
@@ -11,8 +12,8 @@ import { TimeMenu } from './time.menu.js';
 export const PsaApp = App.create({
   name: 'psa',
   label: 'Projects & Time',
-  description: 'Customers, projects, the people staffed on them, their time, and the margin that results',
+  description: 'Customers, projects, the people staffed on them, their time and expenses, and the margin that results',
   icon: 'briefcase',
   branding: { primaryColor: '#0F766E' },
-  navigation: [ProjectsMenu, TimeMenu, CustomersMenu, PeopleMenu, RatesMenu],
+  navigation: [ProjectsMenu, TimeMenu, ExpensesMenu, CustomersMenu, PeopleMenu, RatesMenu],
 });

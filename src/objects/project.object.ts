@@ -198,9 +198,10 @@ export const Project = ObjectSchema.create({
     { fields: ['project_manager'] },
   ],
 
-  // Whose weeks a project manager sees (`psa_person_week`): a policy in `src/security/time.rights.ts` reads it at each request.
+  // Whose weeks (`psa_person_week`) and which expenses (`psa_expense`) a project manager sees: policies in `src/security/*.rights.ts` read them at each request.
   membershipKeys: {
     psa_my_team_ids: { userField: 'project_manager', valueField: 'team_members', filter: 'status == "active"', label: 'People on My Active Projects' },
+    psa_managed_project_ids: { userField: 'project_manager', valueField: 'id', label: 'Projects I Manage' },
   },
 
   enable: {
