@@ -1,5 +1,6 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
+import { P } from '@objectstack/spec';
 import type { Hook } from '@objectstack/spec/data';
 import { dropLeftEmpty, followTimesheet } from '../logic/weeks_follow.js';
 
@@ -25,6 +26,8 @@ const timesheetEmptied: Hook = {
   events: ['afterUpdate'],
   priority: 220,
   async: true,
+  // Each booking saves the total of its timesheet, and this is not for those.
+  condition: P`record.status == previous.status && (record.status == "rejected" || record.sent_back_reason != null)`,
   runAs: 'system',
   description: 'Delete a rejected timesheet that was left without hours.',
   handler: dropLeftEmpty,

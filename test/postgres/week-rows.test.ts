@@ -52,10 +52,13 @@ const submit = (person: Person, sheet: string) => person.user.call('PATCH', `/da
 describe('what is typed', () => {
   let anna: Person;
   let projects: Row[];
+  beforeAll(async () => {
+    projects = [];
+    for (const name of ['A', 'B', 'C', 'D', 'E']) projects.push(await staffedProject(app, manager, [], name));
+  });
   beforeEach(async () => {
     anna = await member();
-    projects = [];
-    for (const name of ['A', 'B', 'C', 'D', 'E']) projects.push(await staffedProject(app, manager, [anna], name));
+    for (const { id, job } of projects) await putOnJob(app, manager, id, anna, job);
   });
 
   test('five rows become entries, on one timesheet for each project, and an emptied day deletes its entry', async () => {
@@ -141,28 +144,39 @@ describe('what is typed', () => {
     expect([a.status, a.reason, ...cells(a)]).toEqual(['draft', 'Wrong day', '5', '3', '', '', '', '', '', 8]);
   });
 
-  test('hours that go from one job to another in one save keep the rejected timesheet, whichever row comes first; without any it goes', async () => {
+  test.each(['rejected', 'sent back'])('hours that go from one job to another in one save keep a timesheet that was %s, whichever row comes first; without any it goes', async (how) => {
     const [{ id: project }] = projects;
-    const second = await addJob(app, manager, project, 'The right job');
+    const second = await addJob(app, manager, project, `The right job, ${how}`);
     await putOnJob(app, manager, project, anna, second);
     const rows = async () => (await rowsOf(anna)).filter((row) => row.psa_project === project);
     const [wrong] = (await rows()).filter((row) => row.psa_project_job !== second);
     expectOk(await save(anna, [[wrong, { monday: '8' }]]), 'type');
     const [{ id: sheet }] = await sheetsOf(anna);
-    for (const comment of ['Not on Monday', 'Wrong job']) {
+    const decided = async (action: 'approve' | 'reject', comment: string) => {
       expectOk(await submit(anna, sheet), 'submit');
-      expectOk(await manager.user.call('POST', `/approvals/requests/${await pending(sheet)}/reject`, { comment }), 'reject');
-      await expect.poll(async () => (await rows()).find((row) => row.id === wrong.id)!.reason, { timeout: 20_000 }).toBe(comment);
-      if (comment !== 'Wrong job') expectOk(await anna.user.call('PATCH', `/data/psa_timesheet/${sheet}`, { status: 'draft' }), 'to draft');
+      expectOk(await manager.user.call('POST', `/approvals/requests/${await pending(sheet)}/${action}`, { comment }), action);
+    };
+    const reason = () => rows().then((all) => all.find((row) => row.id === wrong.id)!.reason);
+    if (how === 'rejected') {
+      await decided('reject', 'Not on Monday');
+      await expect.poll(reason, { timeout: 20_000 }).toBe('Not on Monday');
+      expectOk(await anna.user.call('PATCH', `/data/psa_timesheet/${sheet}`, { status: 'draft' }), 'to draft');
+      await decided('reject', 'Wrong job');
+    } else {
+      await decided('approve', 'ok');
+      await expect.poll(async () => (await sheetsOf(anna))[0].status, { timeout: 20_000 }).toBe('approved');
+      expectOk(await manager.user.action('psa_timesheet', 'send_back', { reason: 'Wrong job' }, sheet), 'send back');
     }
+    await expect.poll(reason, { timeout: 20_000 }).toBe('Wrong job');
+    const status = how === 'rejected' ? 'rejected' : 'draft';
     for (const emptied of [wrong.id, undefined]) {
       const [from, to] = (await rows()).sort((a, b) => Number(b.total) - Number(a.total));
       const both: [Row, Row][] = [[from, { monday: '' }], [to, { monday: '8' }]];
       expectOk(await save(anna, emptied ? both : both.reverse()), 'to the other job');
       await new Promise((done) => setTimeout(done, 1_000)); // what would delete it comes after the save
-      expect(await sheetsOf(anna)).toEqual([{ id: sheet, psa_project: project, status: 'rejected' }]);
+      expect(await sheetsOf(anna)).toEqual([{ id: sheet, psa_project: project, status }]);
       const now = (await rows()).find((row) => row.id === to.id)!;
-      expect([now.status, now.reason, ...cells(now)]).toEqual(['rejected', 'Wrong job', '8', '', '', '', '', '', '', 8]);
+      expect([now.status, now.reason, ...cells(now)]).toEqual([status, 'Wrong job', '8', '', '', '', '', '', '', 8]);
     }
     const [full] = (await rows()).filter((row) => Number(row.total) > 0);
     expectOk(await save(anna, [[full, { monday: '' }]]), 'nothing at all');
@@ -253,6 +267,21 @@ describe('an entry that changes elsewhere', () => {
     const [after] = await rowsOf(ben);
     expect(after.updated_at).toBe(row.updated_at);
     expectOk(await save(ben, [[row, { tuesday: '1' }]]), 'what was loaded before the note is still good');
+  });
+
+  test('Correct Rate writes no row, and holds none', async () => {
+    const ben = await member();
+    const { id, job } = await staffedProject(app, manager, [ben], 'Mistyped');
+    const entry = idOf(expectOk(await book(ben, id, LAST, 4), 'book'));
+    const before = await rowsOf(ben);
+    await app.database.atOnce(async (held) => {
+      await held.query(`select id from sys_user where id = '${ben.id}' for no key update`);
+      await held.query(`select id from psa_week_row where id = '${before[0].id}' for update`);
+      expectOk(await manager.user.call('PATCH', `/data/psa_project_job/${job}`, { bill_rate: 150 }), 'the rate');
+      expectOk(await manager.user.action('psa_project_job', 'correct_rate', { rate_before: 100, rate_after: 150, hours: 4, reason: 'Typed wrongly' }, job), 'correct');
+    });
+    expect((await app.database.query<Row>(`select bill_amount::float as amount from psa_time_entry where id = '${entry}'`))[0].amount).toBe(600);
+    expect(await rowsOf(ben)).toEqual(before);
   });
 
   test('of several changes only the rows that differ are written', async () => {

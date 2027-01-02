@@ -85,6 +85,7 @@ export async function dropLeftEmpty(ctx: HookContext): Promise<void> {
 /** Deletes a rejected timesheet, or one that was sent back, if it is still without hours when it is held. */
 export async function dropIfEmpty(api: Transaction, id: string): Promise<void> {
   await api.transaction(async (tx) => {
+    // ⛔ Held before it is looked at: hours that are booked on it in this moment would be deleted with it.
     const [sheet] = await tx.object('psa_timesheet').find({ where: { id, status: { $in: ['draft', 'rejected'] } }, fields: ['id', 'status', 'sent_back_reason'], lockRows: true });
     if (!sheet || (sheet.status === 'draft' && !sheet.sent_back_reason)) return;
     const [left] = await tx.object('psa_time_entry').find({ where: { psa_timesheet: id }, fields: ['id'], top: 1 });
