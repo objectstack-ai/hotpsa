@@ -29,8 +29,9 @@ const timesheetPeriod: Hook = {
     const api = ctx.api as HookApi | undefined;
     const input = (ctx.input ?? {}) as Record<string, unknown>;
     const id = ctx.previous?.id;
-    if (!api || !id || !('period_start' in input || 'period_end' in input)) return;
     const date = (value: unknown): string => (typeof value === 'string' ? value.slice(0, 10) : '');
+    // An import sends every column, also the days that stay as they are.
+    if (!api || !id || !['period_start', 'period_end'].some((key) => key in input && date(input[key]) !== date(ctx.previous?.[key]))) return;
     const sheet = await api.object('psa_timesheet').findOne({ where: { id }, fields: ['id', 'period_start', 'period_end'] });
     const [from, to] = [date(sheet?.period_start), date(sheet?.period_end)];
     const [first] = await api.object('psa_time_entry').find({

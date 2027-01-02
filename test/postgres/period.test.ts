@@ -82,6 +82,16 @@ describe('a period that leaves out hours of the timesheet is refused', () => {
     }
   });
 
+  test('but one that holds such hours from before can be saved with the same period', async () => {
+    const monday = '2025-02-24';
+    const sheet = await weekOf(team[2], monday, [3]);
+    const period = { period_start: monday, period_end: plus(monday, 2) };
+    await app.database.query(`update psa_timesheet set period_end = '${period.period_end}' where id = '${sheet}'`); // as it was before this rule
+    expectOk(await patchSheet(team[2], sheet, { ...period, notes: 'All columns' }), 'the same period');
+    expect(said(await patchSheet(team[2], sheet, { period_end: plus(monday, 1) }))).toEqual(LEFT_OUT(plus(monday, 3), monday, plus(monday, 1)));
+    expectOk(await patchSheet(team[2], sheet, { period_end: plus(monday, 3) }), 'a period that includes them');
+  });
+
   test('and neither an entry nor a timesheet that is restored brings hours outside it', async () => {
     const monday = '2025-02-17';
     const sheet = await weekOf(team[2], monday, [0], admin);
