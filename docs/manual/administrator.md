@@ -29,6 +29,13 @@ Somebody can hold several positions, and may then do what any of them allows.
 
 An administrator can give any position, also to themselves. So the rule that hides cost from you keeps it out of sight. It does not lock you out. It is also the way back when the only project accountant leaves.
 
+## Who Sees What Was Changed
+
+**Activity** on a record says who changed what, and when. On hours, timesheets and expenses it depends on the position:
+
+- **Project managers and team members** see when one was submitted, approved or rejected. Why one was sent back stands on it. On a single time entry they read *No activity recorded*, because it is approved with its timesheet. Whoever took over a project finds no approvals from before their time there; **Approver** on the timesheet or expense names who was asked.
+- **Project directors, project accountants and administrators** see every change. Ask one of them when you need to know who changed an entry.
+
 ## The Monday Reminder
 
 On Monday at 9, in the company's time zone, whoever has not submitted all hours of last week gets one message.

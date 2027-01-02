@@ -58,6 +58,21 @@ export const COLLABORATION = {
   sys_activity: { allowRead: true },
 };
 
+/**
+ * The history of a record, for whoever reads the record. Of these objects, these positions read its approvals alone; the others read all of it, and so
+ * does who holds one of the others too. `only` is what the sets say for that, as in `Rights`.
+ */
+export const HISTORY: { approvalsAlone: { objects: string[]; positions: Position[] }; only: Record<'approvals' | 'all', NonNullable<Rights['only']>> } = {
+  approvalsAlone: { objects: ['psa_time_entry', 'psa_timesheet', 'psa_expense'], positions: ['member', 'manager'] },
+  only: {
+    approvals: [
+      { operation: 'select', using: 'source_object == "sys_approval_request" || !(object_name in ["psa_time_entry","psa_timesheet","psa_expense"])' },
+      { operation: 'select', using: 'true', positions: ['platform_admin'] },
+    ],
+    all: [{ operation: 'select', using: 'true' }],
+  },
+};
+
 /** What the platform adds to every record. */
 export const PLATFORM_FIELDS = [
   'id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'organization_id', 'owner_id', 'owning_company_id', 'queue',

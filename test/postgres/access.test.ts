@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import * as objects from '../../src/objects/index';
 import { expectOk, startApp, type Answer, type RunningApp, type User } from '../kit/app';
 import { inPeople, people, staffedProject, type Person } from '../kit/people';
-import { ACCESS, allFields, EXPORTERS, fieldsFor, fieldsForAdministrator, PLATFORM_FIELDS, POSITIONS, unknownField, type Place, type Position, type Reach } from './access.table';
+import { ACCESS, allFields, EXPORTERS, fieldsFor, fieldsForAdministrator, HISTORY, PLATFORM_FIELDS, POSITIONS, unknownField, type Place, type Position, type Reach } from './access.table';
 
 /**
  * Who may see and do what, tried over HTTP on the built app as every position, against the table in `access.table.ts`.
@@ -93,6 +93,25 @@ const expectClosed = async (user: User, object: string, asked: Row) => {
   const answer = await query(user, object, asked);
   if (answer.status !== 403) expect([answer.status, (await query(who.finance.user, object, asked)).status], `${JSON.stringify(asked)} on ${object}`).toEqual([400, 400]);
 };
+/**
+ * The history of these records that somebody reads who holds these positions, or none as an administrator. Of some objects that is the approvals of a
+ * record alone, and of a record that none was ever asked for, nothing.
+ */
+const checkHistory = async (user: User, object: string, ids: string[], held: Position[]) => {
+  const where = { object_name: object, record_id: { $in: ids } };
+  const { data } = expectOk(await query(user, 'sys_activity', { where, limit: 200 }), 'history');
+  const rows = data.records as Row[];
+  const count = expectOk(await query(user, 'sys_activity', { where, aggregations: [{ function: 'count', alias: 'n' }] }), 'count of the history');
+  expect(Number(count.data.records[0]?.n ?? 0), 'how many lines they are told there are').toBe(rows.length);
+  const { objects: narrowed, positions: narrow } = HISTORY.approvalsAlone;
+  if (!narrowed.includes(object)) return rows;
+  if (held.length > 0 && held.every((position) => narrow.includes(position))) {
+    const asked = await app.database.query<{ id: string }>(`select distinct record_id as id from sys_approval_request where record_id in (${ids.map((id) => `'${id}'`).join()})`);
+    expect(rows.filter((row) => row.source_object !== 'sys_approval_request'), `the history of ${object} beside its approvals`).toEqual([]);
+    expect([...new Set(rows.map((row) => row.record_id))].sort(), `whose approvals in the history of ${object}`).toEqual(asked.map(({ id }) => id).sort());
+  } else for (const id of ids) expect(rows.filter((row) => row.record_id === id).map((row) => row.type), `the history of ${object}`).toContain('created');
+  return rows;
+};
 /** The platform says that the person may not, or that there is no such record. Any other answer is about what was sent. */
 const isRefused = ({ status, code }: Answer) => status === 404 || status === 405 || (status === 403 && code === 'PERMISSION_DENIED');
 
@@ -164,8 +183,13 @@ for (const position of positions) {
     test('reads the history', async () => {
       const closed = closedTo(object, [position]);
       const { data } = expectOk(await query(user(), 'sys_activity', { where: { record_id: { $in: all(object) } }, limit: 200 }), 'history');
+      const whose = [...new Set(data.records.map((row: Row) => row.record_id))].sort();
+      if (HISTORY.approvalsAlone.objects.includes(object)) {
+        expect(whose.filter((id) => !mine().includes(id as string)), 'the history of records that they do not read').toEqual([]);
+        await checkHistory(user(), object, mine(), [position]);
+      }
       // Every record has at least the line that says it was created.
-      expect([...new Set(data.records.map((row: Row) => row.record_id))].sort(), 'whose history').toEqual(ACCESS[object].ofOnePerson ? [] : mine());
+      else expect(whose, 'whose history').toEqual(ACCESS[object].ofOnePerson ? [] : mine());
       for (const row of data.records as Row[]) {
         const { old, new: after, summary_message } = JSON.parse(row.metadata ?? '{}');
         for (const values of [old, after]) if (values) checkFields(object, values, [position], 'the history', false);
@@ -236,7 +260,10 @@ const readsAs = async (user: User, held: Position[], recordOf = (object: string)
     if (ACCESS[object].ofOnePerson) expect(answer.status, `${object} of somebody else`).toBe(404);
     // An object that is closed to each of the positions is closed to who holds them all.
     else if (held.every((position) => ACCESS[object].rights[position].read === 'none')) expect([answer.status, answer.data], object).toEqual([403, undefined]);
-    else checkFields(object, record(expectOk(answer, object)), held, held.join(' and '));
+    else {
+      checkFields(object, record(expectOk(answer, object)), held, held.join(' and '));
+      await checkHistory(user, object, [recordOf(object)], held);
+    }
   }
 };
 const alsoHolds = async (person: Person, position: Position) =>
@@ -321,6 +348,7 @@ describe('somebody with several rights reads what any of them opens', () => {
         }
         const read = record(expectOk(answer, object));
         expect(Object.keys(read).filter((field) => !PLATFORM_FIELDS.includes(field)).sort(), object).toEqual(fieldsForAdministrator(object, held).sort());
+        await checkHistory(user, object, [records[object].member], []);
       }
     };
     await readsWithoutMoney(app.owner);

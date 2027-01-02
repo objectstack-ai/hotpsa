@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import config from './objectstack.config.js';
-import { ACCESS, ACTS, allFields, ASKED, COLLABORATION, EXPORTERS, fieldsFor, POSITIONS, READERS, TOTALS_ALONE, unknownField, type Group, type Position } from './test/postgres/access.table';
+import { ACCESS, ACTS, allFields, ASKED, COLLABORATION, EXPORTERS, fieldsFor, HISTORY, POSITIONS, READERS, TOTALS_ALONE, unknownField, type Group, type Position } from './test/postgres/access.table';
 
 /**
  * What `src/security` declares, compared with the table of who may see what. It runs in a second and says what is missing. That the running app
@@ -79,7 +79,8 @@ describe.each(positions)('the permission set of %s', (position) => {
     for (const [name, rights] of Object.entries(COLLABORATION)) expect(set.objects[name], `${set.name} on ${name}`).toEqual({ ...NOTHING, ...rights });
     const { name, label, description, objects, fields, systemPermissions = [], rowLevelSecurity = [], ...rest } = set as Bits;
     const only = Object.entries(ACCESS).flatMap(([object, { rights }]) => (rights[position].only ?? []).map((one) => ({ object, enabled: true, ...one })));
-    expect(rowLevelSecurity.map(({ name: _, label: __, ...policy }: Bits) => policy), `rowLevelSecurity of ${name}`).toEqual(only);
+    const history = HISTORY.only[HISTORY.approvalsAlone.positions.includes(position) ? 'approvals' : 'all'].map((one) => ({ object: 'sys_activity', enabled: true, ...one }));
+    expect(rowLevelSecurity.map(({ name: _, label: __, ...policy }: Bits) => policy), `rowLevelSecurity of ${name}`).toEqual([...only, ...history]);
     expect(rest, `what else ${name} gives`).toEqual({ isDefault: false });
     const sees = Object.entries(ASKED).filter(([group]) => (READERS[group as Group] as Position[]).includes(position)).map(([, asked]) => asked);
     const does = Object.keys(ACTS).filter((asked) => ACTS[asked].includes(position));

@@ -4,6 +4,7 @@ import { FULL, READ } from './_levels.js';
 import { CloseTime, FillInWeek, SeeExpenses, SeePeopleCost, SeePrice, SeeProjectCost } from './capabilities.js';
 import { CUSTOMER_RIGHTS } from './customers.rights.js';
 import { EXPENSE_POLICIES, EXPENSE_RIGHTS } from './expenses.rights.js';
+import { HISTORY_ACCESS } from './history.access.js';
 import { PEOPLE_RIGHTS } from './people.rights.js';
 import { PROJECT_COST_ACCESS } from './project_cost.access.js';
 import { PROJECT_COST_RIGHTS } from './project_cost.rights.js';
@@ -89,7 +90,7 @@ export const ProjectMemberSet = {
     ...EXPENSE_RIGHTS.member,
     ...COLLABORATION,
   },
-  rowLevelSecurity: TIME_POLICIES.member,
+  rowLevelSecurity: [...TIME_POLICIES.member, ...HISTORY_ACCESS.member],
   fields: { ...open(MONEY_FIELDS.expense), ...closed(MONEY_FIELDS.bill, MONEY_FIELDS.cost, MONEY_FIELDS.project_cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost) },
 };
 
@@ -111,7 +112,7 @@ export const ProjectManagerSet = {
     }),
     ...COLLABORATION,
   },
-  rowLevelSecurity: [...PROJECT_COST_ACCESS.manager, ...TIME_POLICIES.manager, ...EXPENSE_POLICIES.manager],
+  rowLevelSecurity: [...PROJECT_COST_ACCESS.manager, ...TIME_POLICIES.manager, ...EXPENSE_POLICIES.manager, ...HISTORY_ACCESS.manager],
   fields: { ...open(MONEY_FIELDS.expense, MONEY_FIELDS.bill, MONEY_FIELDS.project_cost), ...TOTAL_ALONE, ...closed(MONEY_FIELDS.cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost) },
 };
 
@@ -133,7 +134,7 @@ export const DeliveryLeadSet = {
     }),
     ...COLLABORATION,
   },
-  rowLevelSecurity: [...PROJECT_COST_ACCESS.lead, ...TIME_POLICIES.lead, ...EXPENSE_POLICIES.lead],
+  rowLevelSecurity: [...PROJECT_COST_ACCESS.lead, ...TIME_POLICIES.lead, ...EXPENSE_POLICIES.lead, ...HISTORY_ACCESS.lead],
   fields: { ...open(MONEY_FIELDS.expense, MONEY_FIELDS.bill, MONEY_FIELDS.project_cost, PERSON_FIELDS.kept), ...TOTAL_ALONE, ...closed(MONEY_FIELDS.cost, PERSON_FIELDS.sees_cost) },
 };
 
@@ -155,6 +156,6 @@ export const FinanceSet = {
     }),
     ...COLLABORATION,
   },
-  rowLevelSecurity: [...PROJECT_COST_ACCESS.finance, ...TIME_POLICIES.finance, ...EXPENSE_POLICIES.finance],
+  rowLevelSecurity: [...PROJECT_COST_ACCESS.finance, ...TIME_POLICIES.finance, ...EXPENSE_POLICIES.finance, ...HISTORY_ACCESS.finance],
   fields: open(MONEY_FIELDS.expense, MONEY_FIELDS.bill, MONEY_FIELDS.cost, MONEY_FIELDS.project_cost, PERSON_FIELDS.kept, PERSON_FIELDS.sees_cost),
 };
