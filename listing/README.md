@@ -4,7 +4,7 @@ Run client projects in one place: who works on them, the hours they book, and wh
 mid-size IT services and consulting firms that keep this in spreadsheets today. It works on its own, with no CRM needed.
 After you install it, HotPSA appears in the list of apps as *Projects & Time*.
 
-> **Beta.** Try it with the sample data or one real project first. The user interface is in English.
+> **Beta.** Try it with the sample data first. The user interface is in English.
 
 ## What you can do with it
 
@@ -47,6 +47,8 @@ HotPSA needs no credentials and connects to no outside service.
 ## Good to know
 
 - *Gross margin* is the contract value less the cost of hours so far, without expenses. While a project is still running it reads too high, so do not rely on it before the project ends.
+- On the free cloud plan nothing runs by a schedule. There an administrator chooses *Ask for a Week* to remind people who have not submitted their hours.
+  Booking, approving and margins work as everywhere.
 - Invoices, tax and payments stay in your accounting software.
 
 ## Licence and help
