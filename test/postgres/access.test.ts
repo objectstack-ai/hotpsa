@@ -235,7 +235,7 @@ const readsAs = async (user: User, held: Position[], recordOf = (object: string)
     const answer = await user.call('GET', `/data/${object}/${recordOf(object)}`);
     if (ACCESS[object].ofOnePerson) expect(answer.status, `${object} of somebody else`).toBe(404);
     // An object that is closed to each of the positions is closed to who holds them all.
-    if (held.every((position) => ACCESS[object].rights[position].read === 'none')) expect([answer.status, answer.data], object).toEqual([403, undefined]);
+    else if (held.every((position) => ACCESS[object].rights[position].read === 'none')) expect([answer.status, answer.data], object).toEqual([403, undefined]);
     else checkFields(object, record(expectOk(answer, object)), held, held.join(' and '));
   }
 };
