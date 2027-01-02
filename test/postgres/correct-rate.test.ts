@@ -333,8 +333,8 @@ test('when its time is up it says how many hours are left, and another run puts 
   const atRight = async () => (await app.database.query<Row>(`select count(*)::int as entries, sum(hours)::float as hours, sum(bill_amount)::float as amount from psa_time_entry where psa_project_job = '${job}' and bill_rate = 150`))[0];
   const first = await atRight();
   expect(data).toEqual({ outcome: 'partly', entries: first.entries, hours: first.hours, left: 17.5 - first.hours });
-  expect(first.entries).toBeGreaterThan(30);
-  expect(first.entries).toBeLessThan(70);
+  const [{ done }] = await app.database.query<Row>(`select count(*)::int as done from psa_time_entry where psa_timesheet in ('${sheets[0].id}', '${sheets[1].id}')`);
+  expect([first.entries, done > 30, done < 70], 'the whole of the first two timesheets').toEqual([done, true, true]);
 
   expect(await corrected(job, 17.5 - first.hours)).toMatchObject({ data: { outcome: 'done', entries: 70 - first.entries, left: 0 } });
   expect(await atRight()).toEqual({ entries: 70, hours: 17.5, amount: 2625 });
