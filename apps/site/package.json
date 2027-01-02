@@ -20,7 +20,7 @@
     "fumadocs-core": "16.19.5",
     "fumadocs-mdx": "15.0.10",
     "fumadocs-ui": "16.19.5",
-    "next": "16.2.1",
+    "next": "16.5.3",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },

@@ -29,7 +29,7 @@ Presales and internal projects usually have no contract value, so their margin i
 
 ## An Example
 
-A project from the [demo company](../../README.md#run-it), with a fixed fee of $36,000:
+A project from the [demo company](../../README.md#try-it), with a fixed fee of $36,000:
 
 | | Labor cost | Gross margin | |
 | --- | --- | --- | --- |

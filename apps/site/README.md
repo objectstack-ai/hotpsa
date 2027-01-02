@@ -13,8 +13,8 @@ pnpm preview               # http://localhost:4104, the built files as Cloudflar
 
 It is a project of its own, with its own lockfile. HotPSA is installed and built without it.
 
-**Write a text where it belongs.** `scripts/collect.mjs` takes the manual from [`docs/manual/`](../../docs/manual), *What HotPSA Does* and *Try the Demo Company*
-from the [README](../../README.md), and the versions on the home page from the [roadmap](../../docs/ROADMAP.md). Only the home page (`app/page.tsx`) and the pages
+**Write a text where it belongs.** `scripts/collect.mjs` takes the manual from [`docs/manual/`](../../docs/manual), *What HotPSA Does* from
+[`docs/what-it-does.md`](../../docs/what-it-does.md), *Try the Demo Company* from the section *Try it* of the [README](../../README.md), and the versions on the home page from the [roadmap](../../docs/ROADMAP.md). Only the home page (`app/page.tsx`) and the pages
 in `content/` are written here. The build stops when one of those files no longer has the shape it reads. A new page is added to the menu in `collect.mjs`.
 
 **The manual is plain Markdown,** so that the app can show it too: a title, one line that says what the page is for, then the text.
