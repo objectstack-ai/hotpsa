@@ -80,6 +80,7 @@ what the owner is asked, this file holds for this repository.
   by ObjectStack AI LLC and has no contract that gives it the rights.
 - **Release:** `pnpm changeset:version` in a PR of its own; its merge makes the tag and the GitHub release. *Publish to marketplace* is then started by hand for
   that tag: staging, where a session that did not build it installs and tries it, then production, on the product owner's word for that version.
+  Without a tag the same workflow puts `main` on staging as a preview.
   `objectstack.manifest.json` and `listing/` are what customers read before they install: they name only what the version does.
 - ⛔ No secret, real address or real customer's data in this repository, its issues or its pull requests: all of them are public.
 - Speak Chinese with the product owner. Code, commits, issues, pull requests and comments are in English.
