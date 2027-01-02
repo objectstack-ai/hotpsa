@@ -80,6 +80,8 @@ export async function keepEstimate(ctx: Context): Promise<void> {
   // Nobody but the app writes these sums, and the night the day for which it runs.
   if (ctx.session?.isSystem) for (const key of ['approved_hours', 'submitted_hours']) if (key in input) job[key] = input[key];
   const day = (ctx.session?.isSystem && dayOf(input.estimate_checked_on)) || today;
+  // It only says for which day. Kept on the job, it would write a line into its history every night.
+  delete input.estimate_checked_on;
 
   if ('hours_left' in input) {
     const entered = given(input.hours_left);
@@ -105,6 +107,13 @@ export async function followProject(ctx: Context): Promise<void> {
   if (jobs.length === 0) return;
   const today = todayIn(ctx.timezone);
   await api.object('psa_project_job').updateEach(jobs.map((job) => ({ where: { id: String(job.id) }, data: { estimate_checked_on: today } })));
+}
+
+/** What `project_job_restored` does: the project may be over by now, or have another manager. `project_job_terms` holds it, and the record of cost is there by now. */
+export async function takeJobAnew(ctx: Context): Promise<void> {
+  const api = ctx.api as HookApi | undefined;
+  const id = refId(((ctx.result ?? ctx.previous ?? {}) as Doc).id);
+  if (api && id) await api.object('psa_project_job').update({ id, estimate_checked_on: todayIn(ctx.timezone) }, { where: { id } });
 }
 
 /**
@@ -186,6 +195,7 @@ export async function pointToJobCost(ctx: HookContext): Promise<void> {
     if (cost !== (refId(entry.job_cost) || null)) await api.object('psa_time_entry').update({ id: String(entry.id), job_cost: cost }, { where: { id: entry.id } });
     return;
   }
-  delete input.job_cost;
+  // Only the app says where an hour counts, as it does for one that is restored.
+  if (!ctx.session?.isSystem) delete input.job_cost;
   if ('psa_project_job' in input) input.job_cost = await costOf(refId(input.psa_project_job));
 }

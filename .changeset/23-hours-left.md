@@ -16,6 +16,6 @@ A project accountant can change after how many days an estimate is old, as *Esti
 
 The nightly run now also works out the hours left of each job on a project that is not over. Where nothing runs by a schedule, as on the free cloud plan, *Out of Date* appears with the next booking on the job, or when you choose *Run the Nightly Run Now* under *Project Margins*.
 
-For integrations: writing `hours_left` of a job enters a new estimate, dated today.
+For integrations: writing `hours_left` of a job enters a new estimate, dated today, also when the number is the same. So does an import with the column *Hours Left*. Writing it empty goes back to the budget hours.
 
-On a test installation with data from before this update, choose *Run the Nightly Run Now* once to fill in the hours left. The cost of hours booked before stays out of the cost of their job. It is simpler to start with an empty database.
+On a test installation with data from before this update, choose *Run the Nightly Run Now* once to fill in the hours left. The cost of hours booked before is missing from *Approved Cost*, *Submitted Cost* and *Cost Left* of their job, which therefore read too low. Start with an empty database if you need them right.

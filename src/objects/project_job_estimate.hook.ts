@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import type { Hook } from '@objectstack/spec/data';
-import { followHoursLeft, followProject, followUsualCost, keepCostLeft, keepEstimate, pointToJobCost } from '../logic/job_estimate.js';
+import { followHoursLeft, followProject, followUsualCost, keepCostLeft, keepEstimate, pointToJobCost, takeJobAnew } from '../logic/job_estimate.js';
 
 /**
  * The hours left of a job (rules 13 to 17 of `docs/phases/02/design.md`). All as the system: who books an hour may edit neither the job nor its cost.
@@ -36,6 +36,18 @@ const projectEstimates: Hook = {
   runAs: 'system',
   description: 'Work out the jobs again when their project is over, is opened again, is billed in another way or gets another manager.',
   handler: followProject,
+  capabilities: ['api.read', 'api.write'],
+};
+
+const projectJobRestored: Hook = {
+  name: 'project_job_restored',
+  object: 'psa_project_job',
+  events: ['afterRestore'],
+  // After `project_job_follow`, which gives the job its record of cost.
+  priority: 110,
+  runAs: 'system',
+  description: 'Work out a restored job for its project as that is now.',
+  handler: takeJobAnew,
   capabilities: ['api.read', 'api.write'],
 };
 
@@ -85,4 +97,4 @@ const timeEntryJobCost: Hook = {
   capabilities: ['api.read', 'api.write'],
 };
 
-export default [projectJobEstimate, projectEstimates, jobCostLeft, projectJobCostLeft, rateCardCostLeft, timeEntryJobCost];
+export default [projectJobEstimate, projectEstimates, projectJobRestored, jobCostLeft, projectJobCostLeft, rateCardCostLeft, timeEntryJobCost];

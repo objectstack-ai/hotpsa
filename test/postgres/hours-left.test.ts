@@ -3,6 +3,7 @@
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp, type User } from '../kit/app';
+import { ProjectJobViews } from '../../src/views/project_job.view';
 import { addJob, inPeople, people, putOnJob, rateCard, staffedProject, type Person } from '../kit/people';
 
 /**
@@ -77,6 +78,11 @@ const approved = async (person: Person, project: string, job: string, hours: num
 const nightly = async (day: string) => {
   const { runId } = expectOk(await app.owner.call('POST', '/automation/nightly_by_hand/trigger', {}), 'start the nightly run').data;
   return expectOk(await app.owner.call('POST', `/automation/nightly_by_hand/runs/${runId}/resume`, { inputs: { day } }), 'run it');
+};
+/** An administrator deletes a record. Answers what restores it. */
+const deleted = async (object: string, id: string) => {
+  const { recycleBinEntryId } = expectOk(await app.owner.call('DELETE', `/data/${object}/${id}`), 'delete').data;
+  return async () => expectOk(await app.owner.call('POST', `/data/${object}/recycle-bin/${recycleBinEntryId}/restore`, {}), 'restore');
 };
 /** A project under way with one job. */
 const projectWith = async (name: string, on: Person[], job: Row = {}, project: Row = { billing_type: 'fixed_fee' }, cost: number | null = 80) => {
@@ -246,7 +252,7 @@ describe('a job with neither budget hours nor an estimate', () => {
     expect(await leftOf(job)).toEqual([0, null]);
   });
 
-  test('says nothing once the project is over or cancelled, and says it again when that is opened again', async () => {
+  test('says nothing once the project is over, and says it again when that is opened again', async () => {
     const { id, job } = await projectWith('Over', []);
     const estimated = await addJob(app, manager, id, 'Estimated');
     expectOk(await estimate(manager, estimated, 30), 'estimate');
@@ -258,8 +264,28 @@ describe('a job with neither budget hours nor an estimate', () => {
     expect(await estimate(manager, estimated, 5)).toMatchObject({ ok: false, code: 'RECORD_LOCKED', message: expect.stringContaining('completed, closed or cancelled') });
     expectOk(await patch(manager, 'psa_project', id, { status: 'active' }), 'open it again');
     expect(await both()).toEqual(before);
-    expectOk(await patch(manager, 'psa_project', id, { status: 'cancelled' }), 'cancel');
+    for (const status of ['completed', 'closed']) expectOk(await patch(lead, 'psa_project', id, { status }), status);
     expect(await both()).toEqual([[0, null], [0, null], 0]);
+  });
+
+  test('says nothing once the project is cancelled', async () => {
+    const { id, job } = await projectWith('Cancelled', [], { budget_hours: 30 });
+    expect(await leftOf(job)).toEqual([30, 'not_estimated']);
+    expectOk(await patch(manager, 'psa_project', id, { status: 'cancelled' }), 'cancel');
+    expect([await leftOf(job), await costOf(manager, job)]).toEqual([[0, null], [0, 0, 0, false]]);
+  });
+
+  test('follows the project as it is now when it is restored', async () => {
+    const { id, job } = await projectWith('Restored', [colleague], { budget_hours: 20 });
+    let restore = await deleted('psa_project_job', job);
+    expectOk(await patch(manager, 'psa_project', id, { project_manager: colleague.id }), 'hand over');
+    await restore();
+    expect(await read(lead, job)).toMatchObject({ hours_left: 20, estimate_mark: 'not_estimated', project_manager: colleague.id });
+    restore = await deleted('psa_project_job', job);
+    expectOk(await patch(lead, 'psa_project', id, { status: 'completed' }), 'complete');
+    await restore();
+    expect(await read(lead, job)).toMatchObject({ hours_left: 0, amount_left: 0, estimate_mark: null });
+    expect(await costOf(finance, job)).toEqual([0, 0, 0, false]);
   });
 });
 
@@ -286,7 +312,9 @@ test('without approved hours the cost left is the usual cost, as it is now, and 
   await usual(null);
   expect(await costOf(manager, job)).toEqual([0, 0, null, false]);
   // Hours without a cost: what is known is not shown as the whole.
-  const without = await approved(ana, id, job, 10);
+  const without = await submitted(ana, id, job, 10);
+  expect(await costOf(manager, job)).toEqual([0, null, null, false]);
+  await decide(without, 'approve');
   expect(await costOf(manager, job)).toEqual([null, 0, null, false]);
   await usual(50);
   expect(await costOf(manager, job)).toEqual([null, 0, null, false]);
@@ -301,7 +329,7 @@ test('without approved hours the cost left is the usual cost, as it is now, and 
   expect(await costOf(finance, job)).toEqual([500, 0, 4500, false]);
 });
 
-test('hours that go to another job, are deleted or restored count on the job where they are', async () => {
+test('hours that go to another job count there', async () => {
   const [ana] = team;
   const { id, job } = await projectWith('Moved', [ana], { budget_hours: 50 });
   const other = await addJob(app, manager, id, 'The other', { budget_hours: 50 });
@@ -313,10 +341,72 @@ test('hours that go to another job, are deleted or restored count on the job whe
   expect([await leftOf(job), await leftOf(other)]).toEqual([[50, 'not_estimated'], [42, 'not_estimated']]);
 });
 
+test('hours that are restored count with their cost on their job, also when that was deleted and restored meanwhile', async () => {
+  const [ana] = team;
+  const { id, job } = await projectWith('Brought back', [], { budget_hours: 10 });
+  const row = await putOnJob(app, manager, id, ana, job);
+  const entry = record(await ana.user.call('POST', '/data/psa_time_entry', { psa_project: id, psa_project_job: job, entry_date: nextWeek(), hours: 8 }), 'book');
+  const entryBack = await deleted('psa_time_entry', entry.id);
+  await deleted('psa_project_member', row);
+  const jobBack = await deleted('psa_project_job', job);
+  await jobBack();
+  await putOnJob(app, manager, id, ana, job);
+  await entryBack();
+  expectOk(await patch(ana, 'psa_timesheet', entry.psa_timesheet, { status: 'submitted' }), 'submit');
+  expect([await leftOf(job), await costOf(finance, job)]).toEqual([[2, 'not_estimated'], [0, 640, 160, true]]);
+});
+
+test('a project accountant says after how many days an estimate is old', async () => {
+  const { id, job } = await projectWith('Sooner old', [team[0]]);
+  expectOk(await estimate(manager, job, 50), 'estimate');
+  await submitted(team[0], id, job, 5);
+  const [{ id: settings }] = await app.database.query<Row>('select id from psa_settings');
+  expectOk(await patch(finance, 'psa_settings', settings, { estimate_old_after: 3 }), 'three days');
+  const marks = [];
+  for (const days of [3, 4]) {
+    await nightly(after(await today(), days));
+    marks.push((await leftOf(job))[1]);
+  }
+  expectOk(await patch(finance, 'psa_settings', settings, { estimate_old_after: 14 }), 'as before');
+  expect(marks).toEqual([null, 'out_of_date']);
+});
+
+test('the nightly run also visits projects that are unconfirmed or on hold, adds no line to the history of a job, and says so when one fails', async () => {
+  const all: Row[] = [];
+  for (const status of ['active', 'on_hold', 'draft']) {
+    const one = await projectWith(`At night ${status}`, [team[0]]);
+    expectOk(await estimate(manager, one.job, 50), 'estimate');
+    await submitted(team[0], one.id, one.job, 5);
+    if (status === 'on_hold') expectOk(await patch(manager, 'psa_project', one.id, { status }), status);
+    // Hours are on it, so nobody makes it unconfirmed again in the app.
+    if (status === 'draft') await app.database.query(`update psa_project set status = 'draft' where id = '${one.id}'`);
+    all.push(one);
+  }
+  const lines = async () => (await app.database.query<Row>(`select count(*)::int as lines from sys_activity where record_id in (${all.map(({ job }) => `'${job}'`)})`))[0].lines;
+  const before = await lines();
+  await nightly(after(await today(), 1));
+  await nightly(after(await today(), 2));
+  expect(await lines()).toBe(before);
+
+  await app.database.query(`
+    create or replace function refuses_job() returns trigger language plpgsql as $$ begin
+      if old.id = '${all[0].job}' then raise exception 'Refused by the database.'; end if;
+      return new;
+    end $$;
+    create trigger refuses_job before update on psa_project_job for each row execute function refuses_job()`);
+  const { runId } = expectOk(await app.owner.call('POST', '/automation/nightly_by_hand/trigger', {}), 'start').data;
+  const answer = await app.owner.call('POST', `/automation/nightly_by_hand/runs/${runId}/resume`, { inputs: { day: after(await today(), 15) } });
+  await app.database.query('drop trigger refuses_job on psa_project_job');
+  expect(JSON.stringify(answer)).toContain('or the hours left of some jobs');
+  expect(await Promise.all(all.map(async ({ job }) => (await leftOf(job))[1]))).toEqual([null, 'out_of_date', 'out_of_date']);
+});
+
 test('the list Estimates to Update holds the jobs of whoever manages the project now', async () => {
   const { id, job } = await projectWith('Handed over', [colleague]);
+  // What the view asks for. That it shows the jobs is in test/browser/hours-left.spec.ts.
+  const filter = ProjectJobViews.listViews!.estimates_to_update.filter as Row[];
   const listOf = async (person: Person) => (expectOk(await person.user.call('POST', '/data/psa_project_job/query', {
-    where: { project_manager: person.id, estimate_mark: { $in: ['missing', 'used_up', 'out_of_date'] } }, limit: 200,
+    where: { $and: filter.map(({ field, operator, value }) => ({ [field]: operator === 'in' ? { $in: value } : value === '{current_user_id}' ? person.id : value })) }, limit: 200,
   }), 'the list').data.records as Row[]).some((row) => row.id === job);
   expect([await listOf(manager), await listOf(colleague)]).toEqual([true, false]);
   expectOk(await patch(manager, 'psa_project', id, { project_manager: colleague.id }), 'hand over');

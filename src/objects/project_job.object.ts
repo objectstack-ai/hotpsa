@@ -271,11 +271,11 @@ export const ProjectJob = ObjectSchema.create({
     }),
 
     estimate_checked_on: Field.date({
-      label: 'Estimate Checked On',
+      label: 'Estimate Checked For',
       group: 'estimate',
       readonly: true,
       hidden: true,
-      description: 'The day for which the nightly run, or a change of the project, last worked out what the estimate says.',
+      description: 'Always empty. The nightly run and a change of the project name the day here for which the estimate is worked out again.',
     }),
   },
 
