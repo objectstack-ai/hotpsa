@@ -47,7 +47,8 @@ test('hours that are moved into a new week all at once land on one timesheet the
   const sheets = await app.database.query<{ owner_id: string; week: string; total_hours: string }>(
     `select owner_id, period_start::text as week, total_hours from psa_timesheet where psa_project = '${project.id}'`,
   );
-  const expected = team.flatMap(({ id }) => [[id, '2026-03-02', 0], [id, '2026-03-09', 8]]);
+  // The timesheet of the week before went with its last hours.
+  const expected = team.map(({ id }) => [id, '2026-03-09', 8]);
   expect(sheets.map((sheet) => [sheet.owner_id, sheet.week, Number(sheet.total_hours)]).sort()).toEqual(expected.sort());
 });
 
@@ -91,6 +92,7 @@ test('who starts a week is not named as the one who last changed the staffing', 
   // A first week, and a second one that begins when a line is moved into it: both take the turn.
   for (const person of team) {
     const { data } = expectOk(await book(person, project.id, '2026-03-04', 5), 'book');
+    expectOk(await book(person, project.id, '2026-03-05', 5), 'book what stays');
     expectOk(await person.user.call('PATCH', `/data/psa_time_entry/${(data.record ?? data).id}`, { entry_date: '2026-03-11' }), 'move');
   }
   expect(await sheetsOf(project.id)).toHaveLength(12);

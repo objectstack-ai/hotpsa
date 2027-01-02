@@ -7,7 +7,8 @@ export interface HookObjectApi {
   /** `lockRows` holds the rows it answers until the write that runs the hook is saved: who wants to change or hold one waits. */
   find: (q: { where?: Doc; fields?: string[]; orderBy?: { field: string; order: 'asc' | 'desc' }[]; top?: number; lockRows?: boolean }) => Promise<Doc[]>;
   findOne: (q: { where?: Doc; fields?: string[] }) => Promise<Doc | null>;
-  insert: (doc: Doc) => Promise<unknown>;
+  /** One record, or several that are saved together. */
+  insert: (doc: Doc | Doc[]) => Promise<unknown>;
   update: {
     (doc: Doc & { id: string }, options: { where: Doc }): Promise<unknown>;
     /** The same values for all records that match. */

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { checkWeekScript } from './src/jobs/check_week.js';
 import { TimesheetReminderJob } from './src/jobs/index.js';
+import { checkWeekByClock, checkWeekByHand } from './src/logic/check_week.js';
 
 // When the job of Monday does its work. What it does then is tested on the running app (test/postgres/person_week.test.ts).
 type Query = { where: Record<string, unknown> };
@@ -23,16 +23,17 @@ const run = async (instant: string, timezone: string | undefined, before: Before
   const api = {
     object: (object: string) => ({
       find: async (query: Query) => find(object, query),
-      insert: async (row: { person: string; week_start: string }) => {
+      insert: async (row: { person: string; week_start: string; checked_at?: string }) => {
+        if (!row.checked_at) return; // a week that is made ahead, and not one that is asked for
         made.push(`${row.person} ${row.week_start}`);
         if (press) vi.setSystemTime(Date.now() + press.seconds * 1_000);
       },
     }),
     transaction: (work: (tx: unknown) => unknown) => work(api),
   };
-  const source = press ? checkWeekScript('"2026-03-09"').source : (TimesheetReminderJob.body as { source: string }).source;
-  const script = new Function('ctx', `return (async () => { ${source} })()`);
-  const answer = await script({ api, timezone, log: { info: () => undefined, error: () => undefined } });
+  const ctx = { api, timezone, log: { info: () => undefined, error: () => undefined } } as unknown as Parameters<typeof checkWeekByClock>[0];
+  expect(TimesheetReminderJob.handler).toBe(checkWeekByClock);
+  const answer = press ? await checkWeekByHand({ monday: '2026-03-09' }, ctx) : await checkWeekByClock(ctx);
   return press ? answer : made;
 };
 

@@ -165,7 +165,7 @@ for (const position of positions) {
       const closed = closedTo(object, [position]);
       const { data } = expectOk(await query(user(), 'sys_activity', { where: { record_id: { $in: all(object) } }, limit: 200 }), 'history');
       // Every record has at least the line that says it was created.
-      expect([...new Set(data.records.map((row: Row) => row.record_id))].sort(), 'whose history').toEqual(mine());
+      expect([...new Set(data.records.map((row: Row) => row.record_id))].sort(), 'whose history').toEqual(ACCESS[object].ofOnePerson ? [] : mine());
       for (const row of data.records as Row[]) {
         const { old, new: after, summary_message } = JSON.parse(row.metadata ?? '{}');
         for (const values of [old, after]) if (values) checkFields(object, values, [position], 'the history', false);
@@ -233,8 +233,9 @@ test('no refusal tells a delivery lead what a rate card costs', async () => {
 const readsAs = async (user: User, held: Position[], recordOf = (object: string) => records[object].member) => {
   for (const object of NAMES) {
     const answer = await user.call('GET', `/data/${object}/${recordOf(object)}`);
+    if (ACCESS[object].ofOnePerson) expect(answer.status, `${object} of somebody else`).toBe(404);
     // An object that is closed to each of the positions is closed to who holds them all.
-    if (held.every((position) => ACCESS[object].rights[position].read === 'none')) expect([answer.status, answer.data], object).toEqual([403, undefined]);
+    else if (held.every((position) => ACCESS[object].rights[position].read === 'none')) expect([answer.status, answer.data], object).toEqual([403, undefined]);
     else checkFields(object, record(expectOk(answer, object)), held, held.join(' and '));
   }
 };
@@ -281,6 +282,18 @@ describe('a project that one runs, and on which another project manager works', 
   });
 });
 
+test.each(['member', 'manager', 'lead', 'finance'] as Position[])('who runs the server finds no row of My Week of somebody else with the position %s either', async (position) => {
+  const [{ id }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${app.owner.email}'`);
+  const given = expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: id, position: POSITIONS[position].position }), 'assign').data;
+  try {
+    const { status, data } = await query(app.owner, 'psa_week_row', {});
+    expect([status, data?.records]).toEqual([200, []]);
+    expect((await app.owner.call('GET', `/data/psa_week_row/${records.psa_week_row.member}`)).status).toBe(404);
+  } finally {
+    expectOk(await app.owner.call('DELETE', `/data/sys_user_position/${(given.record ?? given).id}`), 'take it away');
+  }
+});
+
 describe('somebody with several rights reads what any of them opens', () => {
   test.each([
     ['member', 'finance'],
@@ -298,7 +311,15 @@ describe('somebody with several rights reads what any of them opens', () => {
   test('an administrator reads everything but prices and cost, and with the position Finance those too', async () => {
     const readsWithoutMoney = async (user: User, held: Position[] = []) => {
       for (const object of NAMES) {
-        const read = record(expectOk(await user.call('GET', `/data/${object}/${records[object].member}`), object));
+        const answer = await user.call('GET', `/data/${object}/${records[object].member}`);
+        if (ACCESS[object].ofOnePerson) {
+          // Without a position the whole object is closed to them, and with one they read their own.
+          expect(answer.status, `${object} of somebody else`).toBe(held.length === 0 ? 403 : 404);
+          const { status, data } = await query(user, object, {});
+          expect([status, data?.records], `the list of ${object}`).toEqual(held.length === 0 ? [403, undefined] : [200, []]);
+          continue;
+        }
+        const read = record(expectOk(answer, object));
         expect(Object.keys(read).filter((field) => !PLATFORM_FIELDS.includes(field)).sort(), object).toEqual(fieldsForAdministrator(object, held).sort());
       }
     };
@@ -315,7 +336,7 @@ describe('somebody with several rights reads what any of them opens', () => {
     for (const object of NAMES) {
       const read = await user.call('GET', `/data/${object}/${records[object].member}`);
       // The position shows them cost and margin, and so of the projects alone that they manage, once they are marked. The cost of a job stands under that.
-      if (['psa_project_cost', 'psa_job_cost'].includes(object)) expect(read.status, object).toBe(404);
+      if (['psa_project_cost', 'psa_job_cost'].includes(object) || ACCESS[object].ofOnePerson) expect(read.status, object).toBe(404);
       else expectOk(read, `${object} as a manager too`);
     }
     await alsoHolds({ user, id }, 'finance');

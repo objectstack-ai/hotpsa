@@ -116,19 +116,27 @@ test('after a change of manager the previous one can hand the request on to the 
   expect((await sheet(id)).status).toBe('approved');
 });
 
-test('a week that is submitted in the call that makes it goes to the project manager', async () => {
+test('a week is not submitted in the call that makes it, since it has no hours yet, and goes to the project manager after them', async () => {
   const project = await staffedProject(app, before, team, 'Made submitted');
   const made = { psa_project: project.id, period_start: dated('2026-03-02'), period_end: dated('2026-03-08'), status: 'submitted' };
-  const { id } = await team[0].user.create('psa_timesheet', made);
+  const answer = await team[0].user.call('POST', '/data/psa_timesheet', made);
+  expect([answer.status, answer.code]).toEqual([400, 'VALIDATION_FAILED']);
+  expect(await app.database.query(`select id from psa_timesheet where psa_project = '${project.id}'`)).toEqual([]);
+  const id = await week(team[0], project.id);
+  expectOk(await submit(team[0].user, id), 'submit');
   expect(await sheet(id)).toMatchObject({ status: 'submitted', approver: before.id, entered_by: team[0].id });
   expect((await asked(id)).map((request) => request.people)).toEqual([[before.id]]);
 });
 
-test('a week that moves to another project as it is submitted goes to the manager of that one', async () => {
+test('a week that moves to another project and is submitted there goes to the manager of that one', async () => {
   const from = await staffedProject(app, before, team, 'Moved from');
   const to = await staffedProject(app, after, team, 'Moved to');
-  const { id } = await team[0].user.create('psa_timesheet', { psa_project: from.id, period_start: dated('2026-03-02'), period_end: dated('2026-03-08') });
-  expectOk(await team[0].user.call('PATCH', `/data/psa_timesheet/${id}`, { psa_project: to.id, status: 'submitted' }), 'move and submit');
+  const id = await week(team[0], from.id);
+  // Not both in one save: the hours get other rates there.
+  expect((await team[0].user.call('PATCH', `/data/psa_timesheet/${id}`, { psa_project: to.id, status: 'submitted' })).code).toBe('RECORD_LOCKED');
+  expect([(await sheet(id)).approver, await asked(id)]).toEqual([null, []]);
+  expectOk(await team[0].user.call('PATCH', `/data/psa_timesheet/${id}`, { psa_project: to.id }), 'move');
+  expectOk(await submit(team[0].user, id), 'submit');
   expect((await sheet(id)).approver).toBe(after.id);
   const requests = await asked(id);
   expect(requests.map((request) => request.people)).toEqual([[after.id]]);
@@ -146,6 +154,7 @@ describe('nobody approves what is their own, or what they entered', () => {
     // The only delivery lead manages this project, and an administrator has entered the week for them.
     const project = await staffedProject(app, lead, [], 'Nobody left');
     const entered = await app.owner.create('psa_timesheet', { psa_project: project.id, owner_id: lead.id, period_start: dated('2026-03-02'), period_end: dated('2026-03-08') });
+    await app.owner.create('psa_time_entry', { psa_timesheet: entered.id, psa_project: project.id, entry_date: dated('2026-03-04'), hours: 8 });
     expectOk(await submit(lead.user, entered.id), 'submit');
     const [request] = await asked(entered.id);
     expect(request.people).toEqual([member.user_id]);

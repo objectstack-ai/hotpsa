@@ -37,7 +37,7 @@ test('the schedule follows the time zone of the company, also when it is changed
   const [member] = await people(app, 1, 'psa_team_member');
   await staffedProject(app, manager, [member], 'By the clock');
   const runs = async () => Number((await app.database.query<{ n: string }>(`select count(*) as n from sys_job_run where job_name = 'psa_timesheet_reminder' and status = 'success'`))[0].n);
-  const weeks = () => app.database.query<{ person: string; week: string }>(`select person, week_start::date::text as week from psa_person_week`);
+  const weeks = () => app.database.query<{ person: string; week: string }>(`select person, week_start::date::text as week from psa_person_week where checked_at is not null`);
 
   const before = await runs();
   await expect.poll(runs, { timeout: 30_000 }).toBeGreaterThan(before + 1);

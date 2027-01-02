@@ -42,8 +42,8 @@ export const TOTALS_ALONE: Record<string, Position[]> = {
   'psa_project_cost.known_labor_cost': ['manager', 'lead'], 'psa_project_cost.entries_without_cost': ['manager', 'lead'],
 };
 
-/** What an action asks for, and who holds it. No field asks for one of these. */
-export const ACTS: Record<string, Position[]> = { 'psa.close_time': ['finance'] };
+/** What an action or a whole object asks for, and who holds it. No field asks for one of these. */
+export const ACTS: Record<string, Position[]> = { 'psa.close_time': ['finance'], 'psa.fill_in_week': ['member', 'manager', 'lead', 'finance'] };
 
 /** Who takes what they read out as a file. */
 export const EXPORTERS: Position[] = ['manager', 'lead', 'finance'];
@@ -104,6 +104,8 @@ export interface ObjectAccess {
   values(place: Place): Promise<Record<string, unknown>>;
   /** A change that is harmless. */
   change: Record<string, unknown>;
+  /** A copy of other records, which keep the history. Nobody but the person reads it, administrators included. */
+  ofOnePerson?: true;
 }
 
 /** Weeks for hours: nobody books them after the current one. */
@@ -111,6 +113,9 @@ const MONDAYS = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2024, 
 /** Weeks that are over, for what can only be said of those. */
 const PAST_MONDAYS = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2025, 0, 6 + 7 * week)).toISOString().slice(0, 10));
 const sunday = (monday: string) => new Date(Date.parse(monday) + 6 * 86_400_000).toISOString().slice(0, 10);
+
+/** The app makes and deletes them, and each is read by its person alone. */
+const THEIR_OWN_ROWS: Rights = { read: 'own', edit: 'own', only: [{ operation: 'all', using: 'owner_id == current_user.id' }] };
 
 export const ACCESS: Record<string, ObjectAccess> = {
   psa_customer: {
@@ -360,7 +365,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
 
   psa_time_entry: {
     fields: {
-      everyone: ['psa_project', 'psa_project_job', 'entry_date', 'psa_timesheet', 'hours', 'not_billable', 'is_billable', 'timesheet_status', 'notes'],
+      everyone: ['psa_project', 'psa_project_job', 'entry_date', 'psa_timesheet', 'hours', 'not_billable', 'is_billable', 'timesheet_status', 'notes', 'once_key'],
       price: ['bill_rate', 'bill_amount'],
       finance: ['cost_rate', 'cost_amount', 'cost_source'],
     },
@@ -401,6 +406,20 @@ export const ACCESS: Record<string, ObjectAccess> = {
     // Of whoever saves it: nobody is named.
     values: async () => ({ week_start: PAST_MONDAYS.shift(), nothing_to_book: true }),
     change: { nothing_to_book: false },
+  },
+
+  psa_week_row: {
+    ofOnePerson: true,
+    fields: {
+      everyone: [
+        'name', 'psa_person_week', 'week_start', 'psa_project', 'psa_project_job', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+        'total', 'status', 'reason',
+      ],
+    },
+    rights: { member: THEIR_OWN_ROWS, manager: THEIR_OWN_ROWS, lead: THEIR_OWN_ROWS, finance: THEIR_OWN_ROWS },
+    record: ({ id, project, person }) => id(`select id from psa_week_row where psa_project = '${project}' and owner_id = '${person.id}' order by week_start limit 1`),
+    values: async ({ project }) => ({ psa_project: project }),
+    change: { monday: '0,5' },
   },
 
   psa_expense: {

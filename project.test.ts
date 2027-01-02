@@ -9,10 +9,11 @@ let admin: string;
 let open = false;
 beforeAll(async () => {
   // As the build ships them: `bootStack` cannot run the code in `src/logic/` from its source.
-  const { hooks, actions, objects } = JSON.parse(await readFile('dist/objectstack.json', 'utf8'));
+  const { hooks, actions, jobs, objects } = JSON.parse(await readFile('dist/objectstack.json', 'utf8'));
   stack = await bootStack({
     ...config,
     actions,
+    jobs,
     objects,
     hooks: [
       ...hooks,

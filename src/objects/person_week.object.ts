@@ -6,7 +6,7 @@ import { ObjectSchema, Field } from '@objectstack/spec/data';
  * One week of one person: whether everything was submitted, or whether there was nothing to book. The list *Not Submitted*
  * and every count of it read this row, and nobody works it out a second time.
  *
- * A row is made on Monday for the week before (`check_week.ts`), or earlier by whoever chooses *Nothing to Book*. From then on it
+ * A row is made on Monday for the week before (`src/logic/check_week.ts`), or earlier by whoever chooses *Nothing to Book*. From then on it
  * follows the hours, the timesheets and People. `person_week.hook.ts` alone works out what it says.
  *
  * Who sees it is asked of the projects at each request and never written here (`TIME_POLICIES` in `src/security/time.rights.ts`): a row is added for

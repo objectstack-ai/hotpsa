@@ -23,7 +23,7 @@ const remind = (id: string, label: string, what: string): Node => ({
  * (`person_week.hook.ts`), on Monday at 9 (`timesheet_reminder.job.ts`).
  *
  * Where time is closed in a part of the week, it names the days that are still open. It looks at the settings itself, so it says what holds
- * when it is sent. Nobody is asked for a week in which every day is closed (`check_week.ts`); if the last day was closed in between, nothing is sent.
+ * when it is sent. Nobody is asked for a week in which every day is closed (`src/logic/check_week.ts`); if the last day was closed in between, nothing is sent.
  */
 export const TimesheetReminderFlow: Automation.Flow = {
   name: 'timesheet_reminder',
