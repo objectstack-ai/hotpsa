@@ -9,6 +9,7 @@ import timeEntryTimesheet from '../objects/time_entry_timesheet.hook.js';
 import timeEntryCosting from '../objects/time_entry_costing.hook.js';
 import settingsKeep from '../objects/settings_keep.hook.js';
 import closedDayHooks from '../objects/time_entry_closed_day.hook.js';
+import hoursOfADayHooks from '../objects/time_entry_hours_of_a_day.hook.js';
 import timesheetHooks from '../objects/timesheet.hook.js';
 import timesheetApprover from '../objects/timesheet_approver.hook.js';
 import timesheetMove from '../objects/timesheet_move.hook.js';
@@ -22,4 +23,4 @@ import timesheetWeek from '../objects/timesheet_week.hook.js';
 
 const weekHooks = [personWeekState, personPeopleWeek, timeEntryWeek, timesheetWeek];
 
-export const allHooks = [...personHooks, ...projectMemberHooks, ...projectStaffingHooks, projectOwner, ...projectCostHooks, ...timeEntryTurns, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover, timesheetSendBack, timesheetMove, ...closedDayHooks, settingsKeep, ...weekHooks];
+export const allHooks = [...personHooks, ...projectMemberHooks, ...projectStaffingHooks, projectOwner, ...projectCostHooks, ...timeEntryTurns, timeEntryTimesheet, timeEntryCosting, ...timesheetHooks, timesheetTurn, timesheetSubmit, timesheetApprover, timesheetSendBack, timesheetMove, ...closedDayHooks, ...hoursOfADayHooks, settingsKeep, ...weekHooks];

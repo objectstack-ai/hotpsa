@@ -101,7 +101,8 @@ export interface ObjectAccess {
   change: Record<string, unknown>;
 }
 
-const MONDAYS = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2027, 0, 4 + 7 * week)).toISOString().slice(0, 10));
+/** Weeks for hours: nobody books them after the current one. */
+const MONDAYS = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2024, 0, 1 + 7 * week)).toISOString().slice(0, 10));
 /** Weeks that are over, for what can only be said of those. */
 const PAST_MONDAYS = Array.from({ length: 52 }, (_, week) => new Date(Date.UTC(2025, 0, 6 + 7 * week)).toISOString().slice(0, 10));
 const sunday = (monday: string) => new Date(Date.parse(monday) + 6 * 86_400_000).toISOString().slice(0, 10);
