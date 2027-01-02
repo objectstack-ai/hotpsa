@@ -55,6 +55,11 @@ const entry = async (id: string) => {
   const number = (value: unknown) => (value === null ? null : Number(value));
   return { job, price: number(bill_rate), amount: number(bill_amount), cost_rate: number(cost_rate), cost: number(cost_amount), is_billable };
 };
+/** As the manager reads it: the amounts are worked out then. */
+const jobAsRead = async (id: string) => {
+  const { data } = expectOk(await manager.user.call('GET', `/data/psa_project_job/${id}`), 'read');
+  return (data.record ?? data) as Row;
+};
 const approve = async (person: Person, entryId: string) => {
   const { psa_timesheet: sheet } = await row('psa_time_entry', entryId);
   expectOk(await patch(person.user, 'psa_timesheet', sheet, { status: 'submitted' }), 'submit');
@@ -74,28 +79,29 @@ test('example 25: what is earned follows the job of the hours, keeps their price
   const day = week();
   const project = await twoJobs('Example 25');
   const earned = async () => Number((await row('psa_project', project.id)).billable_labor_amount ?? 0);
+  const onTheJob = async () => Number((await jobAsRead(project.architect)).approved_amount);
   const id = await booked(both.user, project.id, day(2), 5, { psa_project_job: project.consultant });
   expect(await entry(id)).toMatchObject({ job: project.consultant, price: 150, amount: 750 });
   expectOk(await patch(both.user, 'psa_time_entry', id, { psa_project_job: project.architect }), 'another job');
   expect(await entry(id)).toMatchObject({ job: project.architect, price: 250, amount: 1250 });
   const sheet = await approve(both, id);
-  expect(await earned()).toBe(1250);
+  expect([await earned(), await onTheJob()]).toEqual([1250, 1250]);
 
   expectOk(await patch(manager.user, 'psa_project_job', project.architect, { bill_rate: 300 }), 'another price');
   expect(await entry(id)).toMatchObject({ price: 250, amount: 1250 });
-  expect(await earned()).toBe(1250);
+  expect([await earned(), await onTheJob()]).toEqual([1250, 1250]);
 
   for (const [is_billable, expected] of [[false, 0], [true, 1250]] as const) {
     expectOk(await patch(manager.user, 'psa_project_job', project.architect, { is_billable }), `billable: ${is_billable}`);
     expect(await entry(id)).toMatchObject({ price: 250, amount: 1250, is_billable });
     // The timesheet shows the hours at their price, and does not change after its approval.
     expect(Number((await row('psa_timesheet', sheet)).total_bill_amount)).toBe(1250);
-    expect(await earned()).toBe(expected);
+    expect([await earned(), await onTheJob()]).toEqual([expected, expected]);
   }
   // The other way to say so, for the whole project.
   for (const [billing_type, expected] of [['non_billable', 0], ['fixed_fee', 1250], ['time_and_materials', 1250]] as const) {
     expectOk(await patch(manager.user, 'psa_project', project.id, { billing_type }), billing_type);
-    expect(await earned(), billing_type).toBe(expected);
+    expect([await earned(), await onTheJob()], billing_type).toEqual([expected, expected]);
   }
 });
 
@@ -230,7 +236,7 @@ describe('an hour is billable', () => {
     const job = await addJob(app, manager, id, 'Operator');
     const crew = [both, one, ...(await people(app, 2, 'psa_team_member'))];
     for (const person of crew) await putOnJob(app, manager, id, person, job);
-    // 4 people, 16 weeks, 5 days, 5 entries of an hour: 1,600 hours. Two weeks of one of them are approved: 50 hours at 100.
+    // 4 people, 16 weeks, 5 days, 5 entries of an hour: 1,600 hours. Two weeks of one of them are approved: 50 hours at 100. Three of another are submitted: 75 hours.
     const day = (week: number, at: number) => new Date(Date.UTC(2024, 0, 1 + 7 * week + at)).toISOString().slice(0, 10);
     const rows = Array.from({ length: 400 }, (_, i) => ({ psa_project: id, entry_date: day(Math.floor(i / 25), Math.floor(i / 5) % 5), hours: 1 }));
     await Promise.all(crew.map(async (person) => {
@@ -242,19 +248,24 @@ describe('an hour is billable', () => {
       const [first] = await app.database.query<Row>(`select id from psa_time_entry where psa_project = '${id}' and owner_id = '${one.id}' and entry_date = '${day(week, 0)}' limit 1`);
       await approve(one, first.id);
     }
+    for (const week of [0, 1, 2]) {
+      const [first] = await app.database.query<Row>(`select psa_timesheet from psa_time_entry where psa_project = '${id}' and owner_id = '${both.id}' and entry_date = '${day(week, 0)}' limit 1`);
+      expectOk(await patch(both.user, 'psa_timesheet', first.psa_timesheet, { status: 'submitted' }), 'submit');
+    }
     const state = async () => ({
       earned: Number((await row('psa_project', id)).billable_labor_amount),
+      submitted: Number((await jobAsRead(job)).submitted_amount),
       sheets: (await app.database.query<Row>(`select count(*)::int as sheets, sum(total_bill_amount)::float as amount from psa_timesheet where psa_project = '${id}'`))[0],
     });
     const sheets = { sheets: 64, amount: 160_000 };
-    expect(await state()).toEqual({ earned: 5000, sheets });
+    expect(await state()).toEqual({ earned: 5000, submitted: 7500, sheets });
     const began = Date.now();
-    for (const [object, what, values, earned] of [
-      ['psa_project_job', job, { is_billable: false }, 0], ['psa_project_job', job, { is_billable: true }, 5000],
-      ['psa_project', id, { billing_type: 'non_billable' }, 0], ['psa_project', id, { billing_type: 'fixed_fee' }, 5000],
-    ] as [string, string, Row, number][]) {
+    for (const [object, what, values, earned, submitted] of [
+      ['psa_project_job', job, { is_billable: false }, 0, 0], ['psa_project_job', job, { is_billable: true }, 5000, 7500],
+      ['psa_project', id, { billing_type: 'non_billable' }, 0, 0], ['psa_project', id, { billing_type: 'fixed_fee' }, 5000, 7500],
+    ] as [string, string, Row, number, number][]) {
       expectOk(await patch(manager.user, object, what, values), JSON.stringify(values));
-      expect(await state(), JSON.stringify(values)).toEqual({ earned, sheets });
+      expect(await state(), JSON.stringify(values)).toEqual({ earned, submitted, sheets });
     }
     // Written hour by hour, one of these alone took the whole half minute that a hook has, and failed.
     expect(Date.now() - began).toBeLessThan(15_000);
@@ -273,7 +284,7 @@ describe('an hour is billable', () => {
     expect(answers.filter((answer) => !answer.ok).map(refused)).toEqual([]);
     expect((await state()).earned).toBe(0);
     expectOk(await patch(manager.user, 'psa_project_job', job, { is_billable: true }), 'billable');
-    expect(await state()).toEqual({ earned: 7500, sheets: { sheets: 68, amount: 161_200 } });
+    expect(await state()).toEqual({ earned: 7500, submitted: 7500, sheets: { sheets: 68, amount: 161_200 } });
     expect(Date.now() - from).toBeLessThan(15_000);
   });
 
