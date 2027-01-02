@@ -52,14 +52,15 @@ export const WeekRow = ObjectSchema.create({
       readonly: true,
       storage: { notNull: true },
       deleteBehavior: 'cascade',
+      relatedList: false, // The grid of #21 shows them. A list beside the week would tell a manager that there is nothing.
     }),
 
     week_start: Field.date({ label: 'Week From', group: 'basic', required: true, readonly: true, description: 'The Monday of the week.' }),
 
     // ⛔ Not `cascade`, and not required: who deletes a project may delete no row of somebody else, and would be refused. The rows go with the staffing.
-    psa_project: Field.lookup('psa_project', { label: 'Project', group: 'basic', readonly: true, deleteBehavior: 'set_null' }),
+    psa_project: Field.lookup('psa_project', { label: 'Project', group: 'basic', readonly: true, deleteBehavior: 'set_null', relatedList: false }),
 
-    psa_project_job: Field.lookup('psa_project_job', { label: 'Job', group: 'basic', readonly: true, deleteBehavior: 'set_null' }),
+    psa_project_job: Field.lookup('psa_project_job', { label: 'Job', group: 'basic', readonly: true, deleteBehavior: 'set_null', relatedList: false }),
 
     monday: day('Mon'),
     tuesday: day('Tue'),

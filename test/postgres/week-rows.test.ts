@@ -195,10 +195,11 @@ describe('an entry that changes elsewhere', () => {
     const project = await staffedProject(app, manager, [ben], 'Notes');
     const entry = idOf(expectOk(await book(ben, project.id, LAST, 4), 'book'));
     const [row] = await rowsOf(ben);
-    // Somebody holds the row for as long as this takes.
+    // Somebody holds the row for as long as this takes, and the person, whose turn everybody takes who works out rows.
     await app.database.atOnce(async (held) => {
+      await held.query(`select id from sys_user where id = '${ben.id}' for no key update`);
       await held.query(`select id from psa_week_row where id = '${row.id}' for update`);
-      expectOk(await ben.user.call('PATCH', `${ENTRIES}/${entry}`, { notes: 'Workshop', not_billable: true, hours: 4 }), 'note');
+      expectOk(await ben.user.call('PATCH', `${ENTRIES}/${entry}`, { notes: 'Workshop', not_billable: true }), 'note');
     });
     const [{ amount, note }] = await app.database.query<Row>(`select notes as note, bill_amount::float as amount from psa_time_entry where id = '${entry}'`);
     expect([note, amount]).toEqual(['Workshop', 400]);
