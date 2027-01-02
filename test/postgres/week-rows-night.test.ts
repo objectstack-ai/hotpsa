@@ -1,3 +1,5 @@
+// Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
+
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { expectOk, startApp, type RunningApp } from '../kit/app';
 import { people, staffedProject, type Person } from '../kit/people';
@@ -47,6 +49,15 @@ test('a row made wrong by hand in the database is put right, and logged', async 
   await write(`delete from psa_week_row where id = '${id}'`);
   await expect.poll(async () => (await row())?.total, { timeout: 60_000 }).toBe(6);
   expect(logged()).toHaveLength(2);
+});
+
+test('a rejected timesheet that was left without hours goes', async () => {
+  const [{ id: staffed }] = await app.database.query<Row>(`select psa_project as id from psa_timesheet where owner_id = '${anna.id}' limit 1`);
+  const { id } = await anna.user.create('psa_timesheet', { psa_project: staffed, period_start: plus(THIS, -70) });
+  const { id: kept } = await anna.user.create('psa_timesheet', { psa_project: staffed, period_start: plus(THIS, -77) });
+  await write(`update psa_timesheet set status = 'rejected' where id = '${id}'`);
+  const there = async () => (await app.database.query<Row>(`select id from psa_timesheet where id in ('${id}', '${kept}')`)).map((one) => one.id);
+  await expect.poll(there, { timeout: 60_000 }).toEqual([kept]);
 });
 
 test('another name of a project is taken over without a word in the log', async () => {

@@ -12,6 +12,7 @@ import { holdPeople, makeWeeks, mondayOf, plusDays, unique, workOutRows } from '
  */
 type Doc = Record<string, unknown>;
 type Ctx = { api?: unknown; timezone?: string };
+export type Transaction = { transaction: <T>(work: (tx: HookApi) => Promise<T>) => Promise<T> };
 const mergedOf = (ctx: HookContext): Doc => ({ ...(ctx.previous ?? {}), ...((ctx.input ?? {}) as Doc), ...((ctx.result as object | null) ?? {}) });
 
 /** The state of the weeks that are there is worked out again by `person_week.hook.ts` when they are saved. */
@@ -51,18 +52,44 @@ async function hoursChanged(ctx: Ctx, entries: Doc[], { projects, booked, gone }
 /**
  * A timesheet goes with its last entry, deleted or moved away. What it was for, an empty one would only ask an approver. `timesheet_week` follows
  * its deletion, and has worked out the weeks that are answered here.
+ *
+ * ⛔ One that was rejected or sent back does not go at once. My Week saves a batch of rows, and one row may empty it before another fills it: then it
+ * would be lost with the reason that the person is just following. So it is saved again as it is, and `timesheet_emptied` looks once all is stored.
  */
 async function dropEmpty(api: HookApi, sheetIds: string[]): Promise<string[]> {
   const followed: string[] = [];
   for (const id of sheetIds) {
     const [left] = await api.object('psa_time_entry').find({ where: { psa_timesheet: id }, fields: ['id'], top: 1 });
     if (left) continue;
-    const [sheet] = await api.object('psa_timesheet').find({ where: { id, status: { $in: ['draft', 'rejected'] } }, fields: ['id', 'owner_id', 'period_start'] });
+    const [sheet] = await api.object('psa_timesheet').find({ where: { id, status: { $in: ['draft', 'rejected'] } }, fields: ['id', 'owner_id', 'period_start', 'status', 'sent_back_reason'] });
     if (!sheet) continue;
+    if (sheet.status === 'rejected' || sheet.sent_back_reason) {
+      await api.object('psa_timesheet').update({ id, status: sheet.status }, { where: { id } });
+      continue;
+    }
     await api.object('psa_timesheet').delete({ where: { id } });
     followed.push(`${refId(sheet.owner_id)} ${dayOf(sheet.period_start)}`);
   }
   return followed;
+}
+
+/** What `timesheet_emptied` does, once everything is stored. */
+export async function dropLeftEmpty(ctx: HookContext): Promise<void> {
+  const input = (ctx.input ?? {}) as Doc;
+  const previous = (ctx.previous ?? {}) as Doc;
+  // Only what `dropEmpty` saved again. A timesheet that comes back from the recycle bin is empty too, until its hours follow.
+  if (!ctx.api || !ctx.session?.isSystem || !('status' in input) || input.status !== previous.status) return;
+  await dropIfEmpty(ctx.api as unknown as Transaction, String(previous.id));
+}
+
+/** Deletes a rejected timesheet, or one that was sent back, if it is still without hours when it is held. */
+export async function dropIfEmpty(api: Transaction, id: string): Promise<void> {
+  await api.transaction(async (tx) => {
+    const [sheet] = await tx.object('psa_timesheet').find({ where: { id, status: { $in: ['draft', 'rejected'] } }, fields: ['id', 'status', 'sent_back_reason'], lockRows: true });
+    if (!sheet || (sheet.status === 'draft' && !sheet.sent_back_reason)) return;
+    const [left] = await tx.object('psa_time_entry').find({ where: { psa_timesheet: id }, fields: ['id'], top: 1 });
+    if (!left) await tx.object('psa_timesheet').delete({ where: { id } });
+  });
 }
 
 /** What `time_entry_week_new` does, for all entries of one save or import together. */
@@ -132,9 +159,9 @@ export async function followStaffing(ctx: HookContext): Promise<void> {
   for (const person of people) {
     const made = ctx.event === 'afterDelete' ? [] : await makeWeeks(api, person, today);
     const weeks = await api.object('psa_person_week').find({ where: { person, week_start: { $gte: plusDays(mondayOf(today), -7) } }, fields: ['id', 'week_start'] });
-    // Of the job that they are off, the empty rows of older weeks go too.
+    // Of the job that they are off, the empty rows of older weeks go too, also when it was deleted and its rows name none any more.
     const left = refId(previous.person) === person ? refId(previous.psa_project_job) : '';
-    const old = left === '' ? [] : await api.object('psa_week_row').find({ where: { owner_id: person, psa_project_job: left }, fields: ['id', 'week_start'] });
+    const old = left === '' ? [] : await api.object('psa_week_row').find({ where: { owner_id: person, $or: [{ psa_project_job: left }, { psa_project_job: null }] }, fields: ['id', 'week_start'] });
     await workOutRows(api, person, unique([...weeks, ...old].map((one) => dayOf(one.week_start))).filter((one) => !made.includes(one)), today);
   }
 }

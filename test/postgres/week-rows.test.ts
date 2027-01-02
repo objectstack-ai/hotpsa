@@ -1,3 +1,5 @@
+// Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
+
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp, type User } from '../kit/app';
 import { addJob, inPeople, people, putOnJob, staffedProject, type Person } from '../kit/people';
@@ -139,6 +141,51 @@ describe('what is typed', () => {
     expect([a.status, a.reason, ...cells(a)]).toEqual(['draft', 'Wrong day', '5', '3', '', '', '', '', '', 8]);
   });
 
+  test('hours that go from one job to another in one save keep the rejected timesheet, whichever row comes first; without any it goes', async () => {
+    const [{ id: project }] = projects;
+    const second = await addJob(app, manager, project, 'The right job');
+    await putOnJob(app, manager, project, anna, second);
+    const rows = async () => (await rowsOf(anna)).filter((row) => row.psa_project === project);
+    const [wrong] = (await rows()).filter((row) => row.psa_project_job !== second);
+    expectOk(await save(anna, [[wrong, { monday: '8' }]]), 'type');
+    const [{ id: sheet }] = await sheetsOf(anna);
+    for (const comment of ['Not on Monday', 'Wrong job']) {
+      expectOk(await submit(anna, sheet), 'submit');
+      expectOk(await manager.user.call('POST', `/approvals/requests/${await pending(sheet)}/reject`, { comment }), 'reject');
+      await expect.poll(async () => (await rows()).find((row) => row.id === wrong.id)!.reason, { timeout: 20_000 }).toBe(comment);
+      if (comment !== 'Wrong job') expectOk(await anna.user.call('PATCH', `/data/psa_timesheet/${sheet}`, { status: 'draft' }), 'to draft');
+    }
+    for (const emptied of [wrong.id, undefined]) {
+      const [from, to] = (await rows()).sort((a, b) => Number(b.total) - Number(a.total));
+      const both: [Row, Row][] = [[from, { monday: '' }], [to, { monday: '8' }]];
+      expectOk(await save(anna, emptied ? both : both.reverse()), 'to the other job');
+      await new Promise((done) => setTimeout(done, 1_000)); // what would delete it comes after the save
+      expect(await sheetsOf(anna)).toEqual([{ id: sheet, psa_project: project, status: 'rejected' }]);
+      const now = (await rows()).find((row) => row.id === to.id)!;
+      expect([now.status, now.reason, ...cells(now)]).toEqual(['rejected', 'Wrong job', '8', '', '', '', '', '', '', 8]);
+    }
+    const [full] = (await rows()).filter((row) => Number(row.total) > 0);
+    expectOk(await save(anna, [[full, { monday: '' }]]), 'nothing at all');
+    await expect.poll(() => sheetsOf(anna), { timeout: 20_000 }).toEqual([]);
+    await expect.poll(async () => (await rows()).map((row) => [row.status, row.reason, Number(row.total)]), { timeout: 20_000 }).toEqual([['draft', null, 0], ['draft', null, 0]]);
+  });
+
+  test('the first row of a save takes the turn of every timesheet of the week, so that two saves never stand crosswise', async () => {
+    const rows = await rowsOf(anna);
+    expectOk(await save(anna, [[rows[0], { monday: '1' }], [rows[1], { monday: '1' }]]), 'type');
+    const [row] = await rowsOf(anna);
+    const other = (await sheetsOf(anna)).find((one) => one.psa_project === projects[1].id)!;
+    let done = false;
+    let saving: Promise<Answer> | undefined;
+    await app.database.atOnce(async (held) => {
+      await held.query(`select id from psa_timesheet where id = '${other.id}' for no key update`);
+      saving = save(anna, [[row, { tuesday: '1' }]]).finally(() => (done = true));
+      await new Promise((go) => setTimeout(go, 3_000));
+      expect(done, 'it waits for the timesheet of another row').toBe(false);
+    });
+    expectOk(await saving!, 'save');
+  });
+
   test('a row cannot be made, deleted, moved or given other numbers than its days', async () => {
     const [row] = await rowsOf(anna);
     expect((await anna.user.call('POST', ROWS, { psa_person_week: row.psa_person_week, psa_project_job: row.psa_project_job })).status).toBe(405);
@@ -235,8 +282,12 @@ describe('one entry for a person, a job and a day', () => {
     const twice = await cleo.user.call('POST', `${ENTRIES}/import`, {
       format: 'json', rows: [1, 2].map((hours) => ({ psa_project: project.id, entry_date: plus(LAST, 3), hours })),
     });
-    expect((await entriesOf(cleo)).filter((one) => one.day === plus(LAST, 3)).length, JSON.stringify(twice.data)).toBeLessThan(2);
-    expect((await entriesOf(cleo)).slice(0, 2).map((one) => [one.day, one.hours])).toEqual([[LAST, 4], [plus(LAST, 1), 2]]);
+    expect(twice.data.results.map((one: Row) => one.ok)).toEqual([true, false]);
+    expect(twice.data.results[1].error).toContain('a job takes one time entry a day');
+    expect((await entriesOf(cleo)).map((one) => [one.day, one.hours])).toEqual([[LAST, 4], [plus(LAST, 1), 2], [plus(LAST, 3), 1]]);
+    // A day that hours have left is free again.
+    expectOk(await cleo.user.call('PATCH', `${ENTRIES}/${other}`, { entry_date: plus(LAST, 2) }), 'move');
+    expectOk(await book(cleo, project.id, plus(LAST, 1), 3), 'the day that is free again');
   });
 
   test('another job on that day is another entry, and so is another person', async () => {
@@ -283,6 +334,11 @@ test('entries that stood twice before the app was updated stay, and a cell that 
   expect(cells(row)).toEqual(['8', '1', '', '', '', '', '', 9]);
   expect(said(await save(dan, [[row, { monday: '5' }]]))).toEqual([400, 'VALIDATION_FAILED',
     `There are several time entries for this job on ${LAST}, so it is not clear which one to change. Delete all but one of them first.`]);
+  for (const id of [first, `twice-${first}`]) {
+    expect(said(await dan.user.call('PATCH', `${ENTRIES}/${id}`, { hours: 3 }))).toEqual([409, 'DUPLICATE_VALUE',
+      `There are several time entries on ${LAST} for Before job, from before HotPSA kept them in one. Delete all but one of them, or move them to other days. Then change the one that is left.`]);
+    expectOk(await dan.user.call('PATCH', `${ENTRIES}/${id}`, { hours: 4, notes: 'As it is' }), 'a note');
+  }
   expectOk(await dan.user.call('DELETE', `${ENTRIES}/twice-${first}`), 'delete one');
   expectOk(await save(dan, [[(await rowsOf(dan))[0], { monday: '5' }]]), 'type');
   expect(said(await book(dan, project.id, LAST, 2))[1]).toBe('DUPLICATE_VALUE');
@@ -325,6 +381,21 @@ describe('a timesheet without hours', () => {
 });
 
 describe('the weeks that are there', () => {
+  test('who leaves a job has no empty row of it in an older week either, also when the project is deleted', async () => {
+    for (const leave of ['staffing', 'project'] as const) {
+      const fay = await member();
+      const { id } = await staffedProject(app, manager, [fay], `Leaves the ${leave}`);
+      const job = await addJob(app, manager, id, 'For a while');
+      const staffing = await putOnJob(app, manager, id, fay, job);
+      const OLD = plus(THIS, -28);
+      const entry = idOf(expectOk(await book(fay, id, OLD, 1, { psa_project_job: job }), 'book'));
+      expectOk(await fay.user.call('DELETE', `${ENTRIES}/${entry}`), 'delete');
+      expect((await rowsOf(fay, OLD)).filter((row) => row.psa_project_job === job).map(cells)).toEqual([['', '', '', '', '', '', '', 0]]);
+      expectOk(await (leave === 'project' ? app.owner.call('DELETE', `/data/psa_project/${id}`) : manager.user.call('DELETE', `/data/psa_project_member/${staffing}`)), leave);
+      for (const week of [OLD, LAST, THIS, NEXT]) expect((await rowsOf(fay, week)).filter((row) => row.psa_project_job === job || row.psa_project_job === null), `${leave} ${week}`).toEqual([]);
+    }
+  });
+
   test('somebody new in People has last week, this one and the next, without rows, and a job brings a row into each', async () => {
     const fay = await member();
     await inPeople(app, fay);
@@ -378,7 +449,8 @@ describe('the weeks that are there', () => {
     };
     expectOk(await book(fay, id, OLD, 1), 'three weeks ago');
     await back();
-    const { data } = expectOk(await fay.user.action('psa_person_week', 'my_week', {}), 'My Week');
+    // Whoever else is named, it is the week of who asks.
+    const { data } = expectOk(await fay.user.action('psa_person_week', 'my_week', { person: manager.id, user: manager.id }), 'My Week');
     const [{ id: now }] = await app.database.query<Row>(`select id from psa_person_week where person = '${fay.id}' and week_start::date = '${THIS}'`);
     expect(data.result ?? data).toEqual({ id: now, week_start: THIS, made: 4 });
     expect(await weeksOf(fay)).toEqual([OLD, plus(THIS, -14), LAST, THIS, NEXT]);

@@ -178,7 +178,7 @@ test('an administrator creates a timesheet for somebody else and enters hours on
 test('a team member submits their week with the button', async ({ page, browser }) => {
   const entry = { psa_project: project.id, entry_date: '2026-03-04', hours: 8 };
   expectOk(await member.user.call('POST', '/data/psa_time_entry', entry), 'book');
-  const [sheet] = await app.database.query<{ id: string }>(`select id from psa_timesheet where psa_project = '${project.id}'`);
+  const [sheet] = await app.database.query<{ id: string }>(`select id from psa_timesheet where psa_project = '${project.id}' and period_start = '2026-03-02'`);
   // An administrator opens the same draft and has no button: only the person submits their hours.
   const other = await browser.newPage();
   await openAs(other, app, app.owner, `psa_timesheet/record/${sheet.id}`);

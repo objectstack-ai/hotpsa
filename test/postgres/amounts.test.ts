@@ -229,7 +229,7 @@ describe('a timesheet that moves to another project', () => {
     const all = () => entriesOf(`psa_timesheet = '${sheet}'`);
     // On the one job that they have there, fourteen entries would stand on one day.
     const refused = await patchSheet(team[0], sheet, { psa_project: far.id });
-    expect([refused.status, refused.code, refused.message]).toEqual([409, 'DUPLICATE_VALUE', 'There are hours for several jobs on 2026-08-03, and this person has one job on the other project. A job takes one time entry a day, so put them together in one first.']);
+    expect([refused.status, refused.code, refused.message]).toEqual([409, 'DUPLICATE_VALUE', 'There are several time entries on 2026-08-03, and this person has one job on the other project. A job takes one time entry a day, so put them together in one first.']);
     expect((await all()).filter((one) => one.psa_project === wide.id && one.cost_amount === 50)).toHaveLength(93);
     // And a whole week on one job takes the rates of the other.
     const week = Array.from({ length: 7 }, (_, at) => ({ psa_project: near.id, entry_date: `2026-08-0${3 + at}`, hours: 1 }));

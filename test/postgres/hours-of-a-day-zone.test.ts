@@ -53,3 +53,8 @@ test('where it is still Sunday, late in the evening, that Sunday passes and the 
   expectOk(await book('2026-03-08'), 'this Sunday');
   expect(await days()).toEqual(['2026-03-08', '2026-03-15']);
 });
+
+test('and My Week is the week that ends on that Sunday', async () => {
+  const { data } = expectOk(await member.user.action('psa_person_week', 'my_week', {}), 'My Week');
+  expect((data.result ?? data).week_start).toBe('2026-03-02');
+});

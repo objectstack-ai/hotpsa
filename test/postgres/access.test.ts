@@ -282,6 +282,18 @@ describe('a project that one runs, and on which another project manager works', 
   });
 });
 
+test.each(['member', 'manager', 'lead', 'finance'] as Position[])('who runs the server finds no row of My Week of somebody else with the position %s either', async (position) => {
+  const [{ id }] = await app.database.query<{ id: string }>(`select id from sys_user where email = '${app.owner.email}'`);
+  const given = expectOk(await app.owner.call('POST', '/data/sys_user_position', { user_id: id, position: POSITIONS[position].position }), 'assign').data;
+  try {
+    const { status, data } = await query(app.owner, 'psa_week_row', {});
+    expect([status, data?.records]).toEqual([200, []]);
+    expect((await app.owner.call('GET', `/data/psa_week_row/${records.psa_week_row.member}`)).status).toBe(404);
+  } finally {
+    expectOk(await app.owner.call('DELETE', `/data/sys_user_position/${(given.record ?? given).id}`), 'take it away');
+  }
+});
+
 describe('somebody with several rights reads what any of them opens', () => {
   test.each([
     ['member', 'finance'],

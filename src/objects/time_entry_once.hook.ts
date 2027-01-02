@@ -17,6 +17,7 @@ const REFUSALS = {
     params: ['hours', 'day', 'job'],
     reasons: {
       twice: { message: '{{day}} stands here twice for {{job}}. A job takes one time entry a day, so add the hours together in one.' },
+      stood_twice: { message: 'There are several time entries on {{day}} for {{job}}, from before HotPSA kept them in one. Delete all but one of them, or move them to other days. Then change the one that is left.' },
       of_somebody_else: { message: 'There are hours of this person on {{day}} for {{job}} already. Change those instead: a job takes one time entry a day.' },
     },
   },

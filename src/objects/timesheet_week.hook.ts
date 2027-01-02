@@ -1,7 +1,7 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import type { Hook } from '@objectstack/spec/data';
-import { followTimesheet } from '../logic/weeks_follow.js';
+import { dropLeftEmpty, followTimesheet } from '../logic/weeks_follow.js';
 
 /**
  * A timesheet that is submitted, decided, recalled, sent back, moved or deleted reaches the week of its person and its rows, if it has one. As the
@@ -18,4 +18,17 @@ const timesheetWeek: Hook = {
   capabilities: ['api.read', 'api.write'],
 };
 
-export default timesheetWeek;
+/** `timesheet_emptied`: a rejected timesheet, or one that was sent back, goes once the save that emptied it is stored and has put no other hours on it. */
+const timesheetEmptied: Hook = {
+  name: 'timesheet_emptied',
+  object: 'psa_timesheet',
+  events: ['afterUpdate'],
+  priority: 220,
+  async: true,
+  runAs: 'system',
+  description: 'Delete a rejected timesheet that was left without hours.',
+  handler: dropLeftEmpty,
+  capabilities: ['api.read', 'api.write', 'api.transaction'],
+};
+
+export default [timesheetWeek, timesheetEmptied];

@@ -3,6 +3,7 @@
 import type { HookApi } from '../objects/_hook-api.js';
 import { refId, todayIn } from './refs.js';
 import { dayOf } from './values.js';
+import { dropIfEmpty } from './weeks_follow.js';
 import { holdPeople, makeWeeks, plusDays, mondayOf, unique, workOutRows, type Difference } from './week_rows.js';
 
 interface Context {
@@ -42,6 +43,11 @@ export async function checkRows(ctx: Context): Promise<{ people: number; made: n
       return once();
     });
   };
+  // `timesheet_emptied` deletes them right after the save that emptied them. Here go those that it missed, because the server stopped in that moment.
+  const empty = await ctx.api.object('psa_timesheet').find({
+    where: { $and: [{ $or: [{ total_hours: 0 }, { total_hours: null }] }, { $or: [{ status: 'rejected' }, { status: 'draft', sent_back_reason: { $ne: null } }] }] }, fields: ['id'],
+  });
+  for (const { id } of empty) await dropIfEmpty(ctx.api, String(id)).catch((error) => ctx.log.error('A timesheet without hours could not be deleted', { timesheet: id, reason: String((error as Error)?.message ?? error) }));
   for (const person of people) {
     try {
       const theirs = (await ctx.api.object('psa_person_week').find({ where: { person }, fields: ['id', 'week_start'] })).map((one) => dayOf(one.week_start)).sort();

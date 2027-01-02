@@ -1,3 +1,5 @@
+// Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
+
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp, type User } from '../kit/app';
 import { inPeople, people, staffedProject, type Person } from '../kit/people';

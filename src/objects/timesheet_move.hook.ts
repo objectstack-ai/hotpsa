@@ -17,7 +17,7 @@ const timesheetMove: Hook = {
   runAs: 'system',
   refusals: {
     DUPLICATE_VALUE: {
-      message: 'There are hours for several jobs on {{day}}, and this person has one job on the other project. A job takes one time entry a day, so put them together in one first.',
+      message: 'There are several time entries on {{day}}, and this person has one job on the other project. A job takes one time entry a day, so put them together in one first.',
       status: 409,
       params: ['day'],
     },

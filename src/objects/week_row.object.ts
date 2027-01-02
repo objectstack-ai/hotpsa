@@ -13,9 +13,10 @@ const day = (label: string) => Field.text({ label, group: 'days', maxLength: 20 
  *
  * ⛔ The days are text. A column of numbers reads `1,5` as 15 without a word.
  *
- * ⛔ Nobody but the person reads it, administrators included: without a position they lack the capability that it asks for, and with one
+ * ⛔ Nobody but the person finds it, administrators included: without a position they lack the capability that it asks for, and with one
  * `WEEK_ROW_POLICY` in `src/security/time.rights.ts` narrows them to their own. An `access` of `private` here would undo that: on
- * such an object the platform passes an administrator by every policy.
+ * such an object the platform passes an administrator by every policy. The audit log of the platform, which administrators alone read, keeps
+ * each change of a row, as it keeps those of the time entries.
  */
 export const WeekRow = ObjectSchema.create({
   name: 'psa_week_row',
