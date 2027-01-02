@@ -1,6 +1,6 @@
 import { devices, expect, test, type Page } from '@playwright/test';
 import { expectOk, startApp, type RunningApp } from '../kit/app';
-import { people, staffedProject, type Person } from '../kit/people';
+import { inPeople, people, staffedProject, type Person } from '../kit/people';
 import { openAs } from './sign-in';
 
 let app: RunningApp;
@@ -16,7 +16,7 @@ test.beforeAll(async () => {
   [finance] = await people(app, 1, 'psa_finance');
   [member] = await people(app, 1, 'psa_team_member');
   project = await staffedProject(app, manager, [member], 'Harbor Rollout');
-  managing = await finance.user.create('psa_person', { user: manager.id });
+  managing = await inPeople(app, manager);
 });
 test.afterAll(() => app?.stop());
 
