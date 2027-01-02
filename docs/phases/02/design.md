@@ -66,6 +66,7 @@ What is built after the release finds customers' data in place: a field that is 
 | `psa_rate_change`, new | each Correct Rate: job, price before and after, from which day, why, by whom, how many entries and hours took the new price |
 | `psa_cost_change`, new | each time a project accountant recalculates cost: whose hours, from when, why, by whom, how many entries got another cost, and what those cost before and after |
 | `psa_person_week`, new | person, week, whether everything was submitted, *nothing to book* and who set it. The list *Not Submitted* reads it |
+| `psa_week_row`, new, under `psa_person_week` | job on the project, the seven days as typed, total, state and reason of the timesheet. A copy for typing (*Screens*, My Week) |
 | `psa_settings`, new, one row | *time is closed through* (a day), *an estimate is old after* (14 days) |
 
 Everything is in the company's one currency.
@@ -87,6 +88,7 @@ Project Accountant is a new position. Cost is opened person by person: a project
 | Cost and margin of a project and of its jobs | no | **with *sees cost***, of the projects they manage | **with *sees cost***, all | all |
 | Cost of a person; cost on an entry or a timesheet; usual cost of a job; cost of an hour for the budget; `psa_cost_change` | no | no | no | reads and writes |
 | *Nothing to book this week* | their own | people of the projects they manage | all | reads |
+| Rows of My Week | their own | their own | their own | their own |
 | People | name and job | name and job | keeps them | keeps them |
 | Set *sees cost*; close time through a day | no | no | no | yes |
 
@@ -185,15 +187,21 @@ Project Accountant is a new position. Cost is opened person by person: a project
 
 ## Screens
 
-**My Week** is a page of its own: one row for each job that the person holds on an open project, and for each job with hours of theirs in that week; seven days, totals below. A cell is one entry and is saved when it is left;
-emptying it deletes the entry. A second ordinary entry of one person for the same job and day is refused, also when two windows save at once. Corrections stand in rows of their own and are not typed into a cell. *Submit Week* submits every timesheet of that week, and says for each
-project that was refused why. A row that is submitted or approved cannot be typed in. *Notes* and *Not billable* open from the cell. All jobs are there without being added, so no button *same rows as last week* is needed. On a phone it shows one day.
+**My Week** is the record of one week of one person, built from the platform's own blocks. The menu opens this week; *My Weeks* lists the others. It has one row for each job that the person holds on an open project, and for each job with hours of
+theirs in that week: seven days, the total and the state. *Save* stores all rows at once, or none: a refusal says why, and keeps what was typed. Emptying a cell deletes the entry. A second ordinary entry of one person for the same job and day is refused,
+also when two windows save at once. Corrections are not shown here. *Submit Week* submits every timesheet of that week, and says for each project that was refused why. A row that is submitted or approved cannot be typed in. All jobs are there without
+being added, so no button *same rows as last week* is needed. Below stands *Notes*: the entries of the week with *Notes* and *Not billable*. On a phone a row opens as a form with its seven days.
 
-- A cell takes `1.5`, `1,5` and `1:30`. The total of the week stands beside the person's hours a week, *32 of 40 hours*, and stops nobody from submitting.
-- A cell that cannot be typed in says why: *closed through 31 March*, *submitted* or *approved*, and for the first two what to do.
-- Under *Notes* stands: *What you did. The customer may read this on the list of billed hours.* There is one field for it, and not a second one for remarks that stay inside.
+- A cell takes `1.5`, `1,5` and `1:30`. The totals follow when it is saved. *Hours a week* of the person stands above the rows, and stops nobody from submitting.
+- A row that was rejected or sent back shows the reason and can be typed in at once. Hours on a closed day are refused when they are saved, and the sentence names the day through which time is closed.
+- Above the list *Notes* stands: *What you did. The customer may read this on the list of billed hours.* There is one field for it, and not a second one for remarks that stay inside.
+- The entries stay the truth. A row is a copy of them for typing: saving it writes the entries through the same rules as any other way, and whatever else changes an entry writes the row again. Every night the rows are compared with the entries, put right,
+  and a difference is logged.
+- The week and its rows are there before anybody opens it: every night for this week and the next, when somebody is put on a job, and when hours are entered in another week. A week that exists is not one that was asked for: *Not Submitted* and the reminder
+  stay as rule 30 says.
+- Only the person reads their rows. A manager sees hours as before, by timesheet.
 
-![My Week of a consultant: three rows, seven days, the total of each day and the button Submit Week.](images/my-week.png)
+![My Week of a consultant: three jobs, seven days, the total of each row, Save and Submit Week, and the notes below.](images/my-week.png)
 
 **A project** begins with what was earned, what it cost, and the forecast beside the budget. Below are the jobs with their hours and estimates. Who does not see cost sees hours against budget, the contract and what was earned.
 
@@ -236,8 +244,7 @@ person costs.
 
 ## What the host has to know
 
-My Week is a page with code in it. The platform runs such pages only where the host sets `OS_PAGE_REACT_ENABLED=true`. The code is HotPSA's own, is in this repository and is reviewed like the rest. The README, the Docker file
-and the test kit set it. Where it is off, the page says so, and hours can still be booked from the list as today.
+Nothing for My Week: it runs no code in the browser and needs no setting. A page with code would need `OS_PAGE_REACT_ENABLED=true`, which the cloud does not set, because it would let every app of every customer run code there.
 
 ## Not in this phase
 
