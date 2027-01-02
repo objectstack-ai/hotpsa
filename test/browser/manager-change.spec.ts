@@ -34,9 +34,16 @@ for (const [screen, use] of [['a computer', {}], ['a phone', iPhone]] as const) 
 
       await openAs(page, app, next.user, `psa_project/record/${project.id}`);
       await expect(page.getByText(`Onyx on ${screen}`).filter({ visible: true }).first()).toBeVisible();
-      const tab = page.getByRole('tab', { name: /Timesheets|Related/ }).first();
-      if (await tab.isVisible()) await tab.click();
-      await page.getByText(name).filter({ visible: true }).first().click();
+      const sheet = page.getByText(name).filter({ visible: true }).first();
+      // Its tab stands under "More" where the row is too narrow for it, which is known only once the other tabs have their numbers.
+      await expect(async () => {
+        const tab = page.getByRole('tab', { name: /^Timesheets/ }).filter({ visible: true });
+        const more = page.getByLabel(/^\d+ more tabs$/);
+        if (!(await tab.count())) await more.click({ timeout: 2_000 });
+        await tab.or(page.getByRole('menuitem', { name: /^Timesheets/ })).or(page.getByRole('menuitemradio', { name: /^Timesheets/ })).first().click({ timeout: 2_000 });
+        await expect(sheet).toBeVisible({ timeout: 3_000 });
+      }).toPass({ timeout: 30_000 });
+      await sheet.click();
       await expect(page.getByRole('heading', { name }).filter({ visible: true }).first()).toBeVisible();
       // On a computer it opens beside the project, with its buttons under "More".
       const button = page.getByRole('button', { name: 'Send Back', exact: true }).or(page.getByRole('menuitem', { name: 'Send Back' })).filter({ visible: true }).first();
