@@ -14,7 +14,7 @@ concurrency:
   group: "ci-${{ github.event.pull_request.number || github.sha }}"
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# The names of the four jobs are the required checks of `main`: ⛔ a job is not renamed without changing the rule of the branch with it.
+# The names of the jobs Verify, On PostgreSQL, In a browser and Changeset are the required checks of `main`: ⛔ a job is not renamed without changing the rule of the branch with it.
 jobs:
   verify:
     name: Verify
@@ -97,6 +97,26 @@ jobs:
           name: playwright-report
           path: playwright-report
           if-no-files-found: ignore
+
+  # hotpsa.com is a project of its own, with its own lockfile. Not a required check.
+  website:
+    name: Website
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/site
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: apps/site/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build # checks the types too
+      - run: pnpm check
 
   changeset:
     name: Changeset

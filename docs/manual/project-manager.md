@@ -1,0 +1,48 @@
+# For the Project Manager
+
+Open a project, put your people on it, and approve their hours and expenses.
+
+You see the prices on your projects. Cost and margin show only if a project accountant ticked **Sees Cost** for you, and only on the projects you manage.
+
+## Open a Project
+
+1. Press **New Project** under **All Projects**.
+2. Choose the **Kind**: *Delivery* for paid work, *Presales* for work on an offer, *Internal* for your own company. Every project but an internal one needs a **Customer**.
+3. Choose the **Billing Type** of a delivery project: *Fixed Fee*, *Time and Materials* or *Non-billable*. Do not use *Retainer* yet: HotPSA cannot count a monthly fee, and the margin would be wrong.
+4. Enter the **Contract Value**. The margin is measured against it.
+
+A new project is *Unconfirmed*, and hours can be booked on it already. Set it to *Active* when the customer has confirmed. HotPSA then keeps what was agreed on that day beside what holds later, as **Original Value**, **Original Cap** and **Original Hours**.
+
+From *Active* a project goes to *On Hold* and back, or to *Completed*, and from there to *Closed*. A completed project can be opened again. A closed or cancelled one cannot.
+
+## Add Jobs and People
+
+1. **Jobs** say what you sell on the project. Add one from a rate card. Name and **Bill Rate** come from the card, and you can change both for this project. Enter the **Budget Hours**.
+2. **Staffing** puts people on a job. Choose the person, their **Responsibility** and the **Job**.
+
+Without a job somebody can read the project but book no hours. Who does two jobs gets two rows. You are on the staffing yourself as soon as you are the project manager. Give yourself a job too if you want to book hours.
+
+If a name is missing, the person is not under **People** yet. A project director or a project accountant adds them.
+
+## Approve Hours
+
+A submitted week waits under **Timesheets to Approve** and in your **Inbox**. Open it to see each day, then press **Approve** or **Reject**. When you reject, write why: the person reads it.
+
+Only approved hours count in the cost of the project.
+
+- **Approved by mistake?** Open the timesheet and choose **Send Back**, with a reason. It is a draft again, and its hours no longer count. This works only while none of its days is closed.
+- **Your own hours** go to a project director.
+- **You took over a project?** You can read and send back what was approved before your time.
+
+Expenses work the same way, under **Expenses to Approve**.
+
+## Who Has Not Submitted
+
+**Not Submitted** shows who on your active projects owes hours of a past week. HotPSA reminds them on Monday by itself, or an administrator does. If somebody did not work that week, open the line and choose **Nothing to Book**.
+
+## Stop Hours From Coming In
+
+- **Lock Time** on a project: drafts can still be written, but nothing can be submitted.
+- Untick **Active** on a job when nobody is to work on it any more.
+
+HotPSA does not refuse hours when a budget is used up. Otherwise people would book them on another project.
