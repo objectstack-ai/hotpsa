@@ -153,7 +153,8 @@ export async function costTimeEntry(ctx: HookContext): Promise<void> {
   const storedDay = typeof stored.entry_date === 'string' ? stored.entry_date.slice(0, 10) : '';
   const again = ctx.event === 'beforeInsert' || moved || day !== storedDay || (given !== undefined && given !== refId(stored.psa_project_job));
   let costRate = amount(stored.cost_rate);
-  let billRate = amount(stored.bill_rate);
+  // Correct Rate alone writes a price (`correct_rate.ts`). The platform drops one that anybody else sends, because the field is read-only.
+  let billRate = amount(ctx.session?.isSystem && 'bill_rate' in input ? input.bill_rate : stored.bill_rate);
   const hours = num(pick('hours'));
   // Hours that were booked before a project was closed can be taken back, and no more are added.
   const more = ctx.event === 'beforeUpdate' && hours > num(stored.hours);
