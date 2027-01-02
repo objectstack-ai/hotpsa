@@ -4,7 +4,7 @@ import { FULL, READ } from './_levels.js';
 
 /**
  * What each of the sets may do with rate cards. A delivery lead keeps the prices on them. Only Finance adds or deletes
- * one, because each carries a cost that the others may not see.
+ * one, because the usual cost on it stays closed to the others.
  */
 export const RATE_RIGHTS = {
   member: {

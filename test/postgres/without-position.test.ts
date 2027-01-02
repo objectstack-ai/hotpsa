@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type RunningApp, type User } from '../kit/app';
-import { people, staffedProject, type Person } from '../kit/people';
+import { inPeople, people, staffedProject, type Person } from '../kit/people';
 import { ACCESS, allFields, fieldsFor, POSITIONS, type Position } from './access.table';
 
 /**
@@ -38,7 +38,7 @@ describe.each([
     const team = Object.keys(POSITIONS).map((position) => left[position as Position]);
 
     // So that nothing but the position keeps the cost of the project from them later.
-    for (const person of [left.manager, left.lead, approver]) await left.finance.user.create('psa_person', { user: person.id, sees_cost: true });
+    for (const person of [left.manager, left.lead, approver]) await inPeople(app, person, { sees_cost: true });
 
     const submitted = async (person: Person, project: string) => {
       await person.user.create('psa_time_entry', { psa_project: project, entry_date: '2026-03-04', hours: 8 });

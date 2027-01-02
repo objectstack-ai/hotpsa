@@ -67,7 +67,10 @@ const asItStands: Hook = {
   },
 };
 
-/** `time_entry_closed_day`: hours that are changed, moved, deleted or restored. */
+/**
+ * `time_entry_closed_day`: hours that are changed, moved, deleted or restored. The state of their timesheet goes on
+ * changing on a closed day: the app itself copies it (`timesheet_state.hook.ts`), and nothing else of the hours with it.
+ */
 const sameHours: Hook = {
   name: 'time_entry_closed_day',
   object: 'psa_time_entry',
@@ -79,6 +82,9 @@ const sameHours: Hook = {
   handler: async (ctx: HookContext) => {
     const api = ctx.api as HookApi | undefined;
     if (!api) return;
+    const input = (ctx.input ?? {}) as Record<string, unknown>;
+    const kept = ['psa_timesheet', 'psa_project', 'psa_project_job', 'entry_date', 'owner_id', 'hours', 'not_billable', 'notes', 'cost_rate', 'bill_rate'];
+    if (ctx.event === 'afterUpdate' && ctx.session?.isSystem && 'timesheet_status' in input && !kept.some((key) => key in input)) return;
     // As they were, and as they are now. What is deleted has no now, and what is restored no before.
     const rows = [ctx.previous, ctx.event === 'afterDelete' ? null : { ...(ctx.previous ?? {}), ...(ctx.input ?? {}), ...((ctx.result as object | null) ?? {}) }] as (Record<string, unknown> | null)[];
     const values = (field: string): string[] => [...new Set(rows.map((row) => row?.[field]).filter((value): value is string => typeof value === 'string' && value !== ''))].sort();

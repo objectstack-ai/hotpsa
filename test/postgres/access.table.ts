@@ -1,3 +1,4 @@
+import { expectOk } from '../kit/app';
 import type { Person } from '../kit/people';
 
 /**
@@ -140,14 +141,18 @@ export const ACCESS: Record<string, ObjectAccess> = {
   },
 
   psa_person: {
-    fields: { everyone: ['name'], keepers: ['user', 'weekly_hours', 'active'], mark: ['sees_cost'] },
+    fields: { everyone: ['name', 'usual_job'], keepers: ['user', 'weekly_hours', 'active'], mark: ['sees_cost'] },
     rights: {
       member: { read: 'all' },
       manager: { read: 'all' },
       lead: { read: 'all', create: true, edit: 'all' },
       finance: { read: 'all', create: true, edit: 'all' },
     },
-    record: async ({ person, finance }) => (await finance.user.create('psa_person', { user: person.id, sees_cost: true })).id,
+    record: async ({ id, person, finance }) => {
+      const one = await id(`select id from psa_person where "user" = '${person.id}'`); // there since they were put on a job
+      expectOk(await finance.user.call('PATCH', `/data/psa_person/${one}`, { sees_cost: true }), 'mark');
+      return one;
+    },
     values: async ({ newcomer }) => ({ user: (await newcomer()).id }),
     change: { weekly_hours: 32 },
   },
@@ -157,8 +162,9 @@ export const ACCESS: Record<string, ObjectAccess> = {
       everyone: [
         'project_number', 'name', 'kind', 'billing_type', 'status', 'description', 'psa_customer', 'source_project', 'planned_start', 'planned_end',
         'actual_start', 'actual_end', 'time_entry_locked', 'project_manager', 'team_members',
+        'confirmed_on',
       ],
-      price: ['planned_revenue', 'billable_labor_amount'],
+      price: ['planned_revenue', 'original_contract_value', 'billing_cap', 'original_billing_cap', 'jobs_approved_amount', 'billable_labor_amount'],
     },
     rights: {
       member: { read: 'project' },
@@ -195,9 +201,41 @@ export const ACCESS: Record<string, ObjectAccess> = {
     change: { name: 'Changed' },
   },
 
+  psa_job_cost: {
+    fields: { everyone: ['name', 'project_cost', 'psa_project_job'], finance: ['budget_cost_rate'] },
+    // It is read by whoever reads the cost of the project, and the policies for that stand there.
+    rights: {
+      member: { read: 'none' },
+      manager: { read: 'project' },
+      lead: { read: 'all' },
+      finance: { read: 'all', edit: 'all' },
+    },
+    record: ({ id, project }) => id(`select c.id from psa_job_cost c join psa_project_job j on j.id = c.psa_project_job where j.psa_project = '${project}' and j.name like '% job'`),
+    values: async ({ id, project }) => ({
+      project_cost: await id(`select id from psa_project_cost where psa_project = '${project}'`),
+      psa_project_job: await id(`select id from psa_project_job where psa_project = '${project}' and name like '% job'`),
+    }),
+    change: { budget_cost_rate: 55 },
+  },
+
+  psa_project_job: {
+    fields: { everyone: ['psa_project', 'rate_card', 'name', 'is_billable', 'active', 'budget_hours', 'original_budget_hours'], price: ['bill_rate', 'approved_at_price', 'approved_amount'] },
+    rights: {
+      member: { read: 'project' },
+      manager: { read: 'project', create: true, edit: 'project', delete: true },
+      lead: { read: 'all', create: true, edit: 'all', delete: true },
+      finance: { read: 'all' },
+    },
+    record: ({ id, project }) => id(`select id from psa_project_job where psa_project = '${project}' and name like '% job'`),
+    values: async ({ id, project }) => ({
+      psa_project: project, name: 'Another one', rate_card: await id(`select rate_card as id from psa_project_job where psa_project = '${project}' and name like '% job'`),
+    }),
+    change: { budget_hours: 100 },
+  },
+
   psa_project_member: {
     fields: {
-      everyone: ['psa_project', 'person', 'person_name', 'responsibility', 'rate_card', 'allocation_percent', 'start_date', 'end_date', 'is_billable'],
+      everyone: ['psa_project', 'person', 'person_name', 'responsibility', 'psa_project_job', 'allocation_percent', 'start_date', 'end_date'],
     },
     rights: {
       member: { read: 'project' },
@@ -212,7 +250,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
 
   psa_rate_card: {
     fields: {
-      everyone: ['name', 'seniority', 'unit', 'is_internal', 'effective_from', 'effective_to'],
+      everyone: ['name', 'active'],
       price: ['bill_rate'],
       finance: ['cost_rate'],
     },
@@ -222,9 +260,9 @@ export const ACCESS: Record<string, ObjectAccess> = {
       lead: { read: 'all', edit: 'all', also: { writeScope: 'org' } },
       finance: { read: 'all', create: true, edit: 'all', delete: true, also: { viewAllRecords: true, modifyAllRecords: true } },
     },
-    record: ({ id, project }) => id(`select distinct rate_card as id from psa_project_member where psa_project = '${project}'`),
-    values: async () => ({ name: 'Another card', seniority: 'senior', unit: 'hour', bill_rate: 100, cost_rate: 50 }),
-    change: { effective_to: '2030-12-31' },
+    record: ({ id, project }) => id(`select distinct rate_card as id from psa_project_job where psa_project = '${project}' and name like '% job'`),
+    values: async () => ({ name: 'Another card', bill_rate: 100, cost_rate: 50 }),
+    change: { active: false },
   },
 
   // One row, which comes with the app. Its day is read-only for everybody: who may close time is in `closed-time.test.ts`.
@@ -243,7 +281,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
 
   psa_timesheet: {
     fields: {
-      everyone: ['name', 'psa_project', 'period_start', 'period_end', 'status', 'approver', 'entered_by', 'sent_back_reason', 'total_hours', 'billable_hours', 'notes'],
+      everyone: ['name', 'psa_project', 'period_start', 'period_end', 'status', 'approver', 'entered_by', 'sent_back_reason', 'total_hours', 'not_billable_hours', 'notes'],
       price: ['total_bill_amount'],
       finance: ['total_cost', 'project_cost'],
     },
@@ -279,7 +317,7 @@ export const ACCESS: Record<string, ObjectAccess> = {
 
   psa_time_entry: {
     fields: {
-      everyone: ['psa_project', 'entry_date', 'psa_timesheet', 'hours', 'is_billable', 'notes'],
+      everyone: ['psa_project', 'psa_project_job', 'entry_date', 'psa_timesheet', 'hours', 'not_billable', 'is_billable', 'timesheet_status', 'notes'],
       price: ['bill_rate', 'bill_amount'],
       finance: ['cost_rate', 'cost_amount'],
     },

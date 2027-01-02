@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { expectOk, startApp, type Answer, type RunningApp, type User } from '../kit/app';
 import { CloseTimeAction } from '../../src/actions/close_time.action';
-import { people, staffedProject, type Person } from '../kit/people';
+import { inPeople, people, staffedProject, type Person } from '../kit/people';
 
 /** Closing time through a day, and sending an approved timesheet back: rules 7 and 9 of docs/phases/02/design.md. */
 let app: RunningApp;
@@ -103,14 +103,14 @@ describe('up to the closed day, hours stay as they are', () => {
     after = await booked(person, project.id, '2026-05-06');
     await closeThrough(closed);
   });
-  const all = () => app.database.query(`select id, entry_date::text, hours, notes, is_billable, psa_project, psa_timesheet, owner_id, updated_at::text from psa_time_entry where psa_project = '${project.id}' order by id`);
+  const all = () => app.database.query(`select id, entry_date::text, hours, notes, not_billable, psa_project, psa_timesheet, owner_id, updated_at::text from psa_time_entry where psa_project = '${project.id}' order by id`);
 
   test.each([
     ['are not added', () => book(person, project.id, '2026-05-05'), '2026-05-05'],
     ['are not added to a week that has no timesheet yet', () => book(person, project.id, '2026-04-20'), '2026-04-20'],
     ['are not changed', () => change(person.user, inside, { hours: 1 }), '2026-05-05'],
     ['keep their notes', () => change(person.user, inside, { notes: 'Changed' }), '2026-05-05'],
-    ['stay billable or not', () => change(person.user, inside, { is_billable: false }), '2026-05-05'],
+    ['stay billable or not', () => change(person.user, inside, { not_billable: true }), '2026-05-05'],
     ['are not moved to an open day', () => change(person.user, inside, { entry_date: '2026-05-07' }), '2026-05-05'],
     ['are not moved there from an open day', () => change(person.user, after, { entry_date: '2026-05-04' }), '2026-05-04'],
     ['are not deleted', () => person.user.call('DELETE', `/data/psa_time_entry/${inside}`), '2026-05-05'],
@@ -324,8 +324,8 @@ describe('an approved timesheet is sent back', () => {
   test('not by a former manager, a teammate, a project accountant or an administrator', async () => {
     const { project, id } = await week('Former manager', team[2]);
     await approved(team[2], id);
-    const [{ rate_card }] = await app.database.query<{ rate_card: string }>(`select rate_card from psa_project_member where psa_project = '${project.id}' limit 1`);
-    await lead.user.create('psa_project_member', { psa_project: project.id, person: next.id, responsibility: 'project_manager', rate_card });
+    await inPeople(app, next);
+    await lead.user.create('psa_project_member', { psa_project: project.id, person: next.id, responsibility: 'project_manager', psa_project_job: project.job });
     const [{ id: staffing }] = await app.database.query<{ id: string }>(`select id from psa_project_member where psa_project = '${project.id}' and person = '${manager.id}'`);
     expectOk(await lead.user.call('DELETE', `/data/psa_project_member/${staffing}`), 'the manager leaves');
     expect(await app.database.query(`select project_manager from psa_project where id = '${project.id}'`)).toEqual([{ project_manager: next.id }]);

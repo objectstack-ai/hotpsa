@@ -11,6 +11,7 @@ export const PersonViews = defineView({
     data: { provider: 'object', object: 'psa_person' },
     columns: [
       { field: 'name', width: 240, link: true, pinned: 'left' },
+      { field: 'usual_job', width: 200 },
       { field: 'weekly_hours', width: 140, align: 'right' },
       { field: 'active', width: 100, align: 'center' },
       { field: 'sees_cost', width: 120, align: 'center' },

@@ -17,7 +17,7 @@ export const PROJECT_BILLING_TYPE_OPTIONS = [
 ];
 
 export const PROJECT_STATUS_OPTIONS = [
-  { label: 'Draft', value: 'draft', color: '#94A3B8', kind: 'open' as const },
+  { label: 'Unconfirmed', value: 'draft', color: '#94A3B8', kind: 'open' as const },
   { label: 'Active', value: 'active', color: '#16A34A', kind: 'open' as const },
   { label: 'On Hold', value: 'on_hold', color: '#EA580C', kind: 'open' as const },
   { label: 'Completed', value: 'completed', color: '#0D9488', kind: 'won' as const },
@@ -34,19 +34,6 @@ export const PROJECT_RESPONSIBILITY_OPTIONS = [
   { label: 'Quality Assurance', value: 'quality_assurance' },
   { label: 'Finance Partner', value: 'finance_partner' },
   { label: 'Subcontractor', value: 'subcontractor' },
-];
-
-export const RATE_CARD_SENIORITY_OPTIONS = [
-  { label: 'Junior', value: 'junior' },
-  { label: 'Intermediate', value: 'intermediate' },
-  { label: 'Senior', value: 'senior' },
-  { label: 'Lead', value: 'lead' },
-  { label: 'Principal', value: 'principal' },
-];
-
-export const RATE_CARD_UNIT_OPTIONS = [
-  { label: 'Per Hour', value: 'hour' },
-  { label: 'Per Day', value: 'day' },
 ];
 
 export const SUBMISSION_STATUS_OPTIONS = [

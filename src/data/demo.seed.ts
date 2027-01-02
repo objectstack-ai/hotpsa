@@ -5,6 +5,7 @@ import { defineSeed } from '@objectstack/spec/data';
 import { Contact } from '../objects/contact.object.js';
 import { Customer } from '../objects/customer.object.js';
 import { Project } from '../objects/project.object.js';
+import { ProjectJob } from '../objects/project_job.object.js';
 import { RateCard } from '../objects/rate_card.object.js';
 
 /**
@@ -36,11 +37,11 @@ export const rateCards = defineSeed(RateCard, {
   mode: 'ignore',
   externalId: 'name',
   records: [
-    { name: 'Junior Consultant', seniority: 'junior', unit: 'hour', cost_rate: 45, bill_rate: 90, is_internal: false },
-    { name: 'Consultant', seniority: 'intermediate', unit: 'hour', cost_rate: 65, bill_rate: 130, is_internal: false },
-    { name: 'Senior Consultant', seniority: 'senior', unit: 'hour', cost_rate: 85, bill_rate: 170, is_internal: false },
-    { name: 'Lead Architect', seniority: 'lead', unit: 'day', cost_rate: 880, bill_rate: 1600, is_internal: false },
-    { name: 'Internal Delivery', seniority: 'intermediate', unit: 'hour', cost_rate: 65, bill_rate: 0, is_internal: true },
+    { name: 'Junior Consultant', cost_rate: 45, bill_rate: 90 },
+    { name: 'Consultant', cost_rate: 65, bill_rate: 130 },
+    { name: 'Senior Consultant', cost_rate: 85, bill_rate: 170 },
+    { name: 'Lead Architect', cost_rate: 110, bill_rate: 200 },
+    { name: 'Internal Delivery', cost_rate: 65, bill_rate: 0 },
   ],
 });
 
@@ -69,5 +70,20 @@ export const projects = defineSeed(Project, {
       description: 'Internal time on templates and training.',
       planned_start: cel`daysFromNow(10)`, planned_end: cel`daysFromNow(70)`,
     },
+  ],
+});
+
+/** The name and the price come from the rate card. Each has an id of its own, because jobs on two projects have the same name. */
+export const projectJobs = defineSeed(ProjectJob, {
+  env: ['prod', 'test'],
+  mode: 'ignore',
+  externalId: 'id',
+  records: [
+    { id: 'sample_clinic_senior', psa_project: 'Clinic Operations Pilot', rate_card: 'Senior Consultant', budget_hours: 320 },
+    { id: 'sample_clinic_consultant', psa_project: 'Clinic Operations Pilot', rate_card: 'Consultant', budget_hours: 400 },
+    { id: 'sample_hub_architect', psa_project: 'Regional Hub Rollout', rate_card: 'Lead Architect', budget_hours: 500 },
+    { id: 'sample_hub_consultant', psa_project: 'Regional Hub Rollout', rate_card: 'Consultant', budget_hours: 1200 },
+    { id: 'sample_metering_senior', psa_project: 'Metering Platform Scoping', rate_card: 'Senior Consultant', is_billable: false, budget_hours: 80 },
+    { id: 'sample_practice_internal', psa_project: 'Delivery Practice Enablement', rate_card: 'Internal Delivery', is_billable: false, budget_hours: 60 },
   ],
 });

@@ -45,11 +45,11 @@ const projectManagerNeeded: Hook = {
       // staffing row. It is the one that writes the team as the system. `team_members` is read-only, so nobody who
       // calls the app can send it, and a hook that a customer adds to choose a manager does not write it.
       if ('project_manager' in input && !(ctx.session?.isSystem && 'team_members' in input)) {
-        await api.object('psa_project_member').find({
+        const rows = await api.object('psa_project_member').find({
           where: { psa_project: previous.id, person: { $in: [refId(previous.project_manager), refId(input.project_manager)] } },
           fields: ['id'],
-          lockRows: true,
         });
+        for (const id of rows.map((row) => String(row.id)).sort()) await api.object('psa_project_member').find({ where: { id }, fields: ['id'], lockRows: true });
       }
       // Holds the project until this write is saved, so the manager cannot leave while it becomes Active.
       const [held] = await api.object('psa_project').find({
@@ -94,23 +94,23 @@ const projectManagerStaffed: Hook = {
     const former = refId(previous.project_manager);
     if (!projectId || chosen === former) return;
 
-    const rowOf = async (person: string): Promise<Record<string, unknown> | undefined> =>
-      (await api.object('psa_project_member').find({
-        where: { psa_project: projectId, person },
-        fields: ['id', 'responsibility'],
-        top: 1,
-      }))[0];
+    // One row for each job of theirs.
+    const rowsOf = async (person: string): Promise<Record<string, unknown>[]> =>
+      (await api.object('psa_project_member').find({ where: { psa_project: projectId, person }, fields: ['id', 'responsibility', 'created_at'] }))
+        .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) || String(a.id).localeCompare(String(b.id)));
     if (chosen) {
-      const row = await rowOf(chosen);
+      const rows = await rowsOf(chosen);
+      const [row] = rows;
       if (!row) {
         await api.object('psa_project_member').insert({ psa_project: projectId, person: chosen, responsibility: 'project_manager' });
-      } else if (row.responsibility !== 'project_manager') {
+      } else if (!rows.some((one) => one.responsibility === 'project_manager')) {
         await api.object('psa_project_member').update({ id: String(row.id), responsibility: 'project_manager' }, { where: { id: row.id } });
       }
     }
-    // After a change of the staffing itself the former manager is off it, or on it as something else.
-    const row = former ? await rowOf(former) : undefined;
-    if (row?.responsibility === 'project_manager') await api.object('psa_project_member').delete({ where: { id: row.id } });
+    // After a change of the staffing itself the former manager is off it, or on it as something else. What else they do on the project stays.
+    for (const row of former ? await rowsOf(former) : []) {
+      if (row.responsibility === 'project_manager') await api.object('psa_project_member').delete({ where: { id: row.id } });
+    }
   },
 };
 

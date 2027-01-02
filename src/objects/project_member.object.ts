@@ -5,7 +5,7 @@ import { P } from '@objectstack/spec';
 import { PROJECT_RESPONSIBILITY_OPTIONS } from './_options.js';
 
 /**
- * One person staffed on a project: with what responsibility, at which rate card, for how long.
+ * One person staffed on a project: on which job, with what responsibility, for how long. Who works on two jobs has two rows.
  */
 export const ProjectMember = ObjectSchema.create({
   name: 'psa_project_member',
@@ -13,12 +13,12 @@ export const ProjectMember = ObjectSchema.create({
   pluralLabel: 'Project Members',
   icon: 'user-plus',
   color: 'purple',
-  description: 'A person staffed on a project, with a responsibility, at a rate card',
+  description: 'A person staffed on a project, on a job, with a responsibility',
 
   sharingModel: 'controlled_by_parent',
   nameField: 'person_name',
   searchableFields: ['person_name'],
-  highlightFields: ['responsibility', 'rate_card', 'allocation_percent', 'end_date'],
+  highlightFields: ['psa_project_job', 'responsibility', 'allocation_percent', 'end_date'],
 
   fieldGroups: [
     { key: 'basic', label: 'Staffing', icon: 'user-plus' },
@@ -54,10 +54,13 @@ export const ProjectMember = ObjectSchema.create({
       options: PROJECT_RESPONSIBILITY_OPTIONS.map((o) => (o.value === 'consultant' ? { ...o, default: true } : o)),
     }),
 
-    rate_card: Field.lookup('psa_rate_card', {
-      label: 'Rate Card',
+    psa_project_job: Field.lookup('psa_project_job', {
+      label: 'Job',
       group: 'basic',
-      description: 'The cost and bill rate this person\'s hours on this project are counted at. Hours booked while this is empty count as no cost and nothing to bill.',
+      deleteBehavior: 'restrict',
+      dependsOn: ['psa_project'],
+      lookupFilters: [{ field: 'active', operator: 'eq', value: true }],
+      description: 'The job on which this person books hours here. Without one they read the project and book none. Who works on two jobs gets a second row.',
     }),
 
     allocation_percent: Field.percent({
@@ -69,13 +72,6 @@ export const ProjectMember = ObjectSchema.create({
 
     start_date: Field.date({ label: 'Start Date', group: 'basic' }),
     end_date: Field.date({ label: 'End Date', group: 'basic' }),
-
-    is_billable: Field.boolean({
-      label: 'Billable',
-      group: 'basic',
-      defaultValue: true,
-      description: 'Whether this person\'s hours on this project are billed to the customer.',
-    }),
   },
 
   validations: [
@@ -91,7 +87,7 @@ export const ProjectMember = ObjectSchema.create({
   indexes: [
     { fields: ['psa_project'] },
     { fields: ['person'] },
-    { fields: ['rate_card'] },
+    { fields: ['psa_project_job'] },
   ],
 
   enable: {

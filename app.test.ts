@@ -66,6 +66,7 @@ describe('the project boots and serves what src/ holds', () => {
     const own = items.filter((item) => item._packageId === config.manifest?.id);
     expect(Object.fromEntries(own.map((item) => [item.name, item.color]))).toEqual({
       psa_project: 'teal',
+      psa_project_job: 'teal',
       psa_person: 'purple',
       psa_project_member: 'purple',
       psa_time_entry: 'orange',
@@ -76,6 +77,7 @@ describe('the project boots and serves what src/ holds', () => {
       psa_contact: 'blue',
       psa_rate_card: 'green',
       psa_project_cost: 'green',
+      psa_job_cost: 'green',
       psa_expense: 'green',
     });
   });

@@ -1,6 +1,6 @@
 import { devices, expect, test, type Page } from '@playwright/test';
 import { startApp, type RunningApp } from '../kit/app';
-import { people, type Person } from '../kit/people';
+import { inPeople, people, rateCard, type Person } from '../kit/people';
 import { openAs } from './sign-in';
 
 let app: RunningApp;
@@ -15,6 +15,8 @@ test.beforeAll(async () => {
   [lead] = await people(app, 1, 'psa_delivery_lead');
   [member] = await people(app, 1, 'psa_team_member');
   await lead.user.create('psa_customer', { name: 'Harbor' });
+  await rateCard(app, 'Surveyor');
+  await inPeople(app, member);
 });
 test.afterAll(() => app?.stop());
 
@@ -52,7 +54,7 @@ for (const [screen, use, phone] of [['a computer', {}, false], ['a phone', iPhon
   test.describe(`on ${screen}`, () => {
     test.use(use);
 
-    test('a project manager opens a project, staffs it, and the first hours wait in their Inbox', async ({ page, browser }) => {
+    test('a project manager opens a project, adds a job, puts somebody on it, and the first hours wait in their Inbox', async ({ page, browser }) => {
       test.setTimeout(120_000);
       const project = `First steps on ${screen}`;
       await openAs(page, app, manager.user, 'psa_project');
@@ -66,10 +68,28 @@ for (const [screen, use, phone] of [['a computer', {}, false], ['a phone', iPhon
       await page.goto(`${app.origin}/_console/apps/app.objectstack.hotpsa/psa_project/view/my_projects`);
       await page.getByText(project).first().click();
       await expect(page.getByRole('heading', { name: project })).toBeVisible();
-      if (phone) await page.getByRole('tab', { name: /Project Members/ }).click();
-      await page.getByRole('tabpanel', { name: /Project Members/ }).getByRole('button', { name: 'New', exact: true }).click();
-      const staffing = page.getByRole('dialog', { name: 'Create Project Member' });
+      const openNewIn = async (list: RegExp, what: string) => {
+        const tab = page.getByRole('tab', { name: list });
+        // On a phone the tabs that find no room stand under More.
+        const more = page.getByRole('button', { name: /more tabs?$/ });
+        await expect(tab.or(more).first()).toBeVisible();
+        if (!(await tab.isVisible())) {
+          await more.click();
+          await page.getByRole('menuitem', { name: list }).click();
+        }
+        if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click(); // the one that is open would show its menu
+        await page.getByRole('tabpanel', { name: list }).getByRole('button', { name: 'New', exact: true }).click();
+        return page.getByRole('dialog', { name: `Create ${what}` });
+      };
+      const job = await openNewIn(/^Jobs/, 'Job');
+      await choose(job, 'Rate Card', 'Surveyor');
+      await save(job); // the name and the price come from the rate card
+      // On a phone the message lies over the list of the next form, and it stays as long as the pointer is on it.
+      await page.mouse.move(0, 0);
+      await expect(page.getByText(/^Job ".*" created$/)).toBeHidden();
+      const staffing = await openNewIn(/Project Members/, 'Project Member');
       await choose(staffing, 'Person', name(member));
+      await choose(staffing, 'Job', 'Surveyor');
       await save(staffing);
 
       const theirs = await (await browser.newContext(use)).newPage();
@@ -143,7 +163,7 @@ for (const [screen, use, phone] of [['a computer', {}, false], ['a phone', iPhon
     test('who starts a project without a manager reads what is missing and where to add it', async ({ page }) => {
       await openAs(page, app, lead.user, 'psa_project');
       await page.getByText('Clinic Operations Pilot').first().click(); // a demo project, which nobody manages yet
-      await page.getByRole('button', { name: /^Stage: Draft/ }).click();
+      await page.getByRole('button', { name: /^Stage: Unconfirmed/ }).click();
       await page.getByRole('menuitem', { name: /^Active/ }).click();
       await page.getByRole('button', { name: 'Move', exact: true }).click();
       await expect(page.getByText(/needs a project manager.*Edit the project.*under Project Manager/).first()).toBeVisible();

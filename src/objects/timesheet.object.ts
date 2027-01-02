@@ -29,7 +29,7 @@ export const Timesheet = ObjectSchema.create({
   ],
 
   relatedLists: [
-    { list: 'psa_time_entry', columns: ['entry_date', 'hours', 'is_billable', 'notes', 'cost_amount'] },
+    { list: 'psa_time_entry', columns: ['entry_date', 'psa_project_job', 'hours', 'is_billable', 'notes', 'cost_amount'] },
     '*',
   ],
 
@@ -105,17 +105,18 @@ export const Timesheet = ObjectSchema.create({
       summaryOperations: { object: 'psa_time_entry', field: 'hours', function: 'sum', relationshipField: 'psa_timesheet' },
     }),
 
-    billable_hours: Field.summary({
-      label: 'Billable Hours',
+    not_billable_hours: Field.summary({
+      label: 'Not Billable Hours',
       group: 'totals',
       scale: 2,
       readonly: true,
+      description: 'The hours that are marked Not Billable.',
       summaryOperations: {
         object: 'psa_time_entry',
         field: 'hours',
         function: 'sum',
         relationshipField: 'psa_timesheet',
-        filter: { is_billable: true },
+        filter: { not_billable: true },
       },
     }),
 
@@ -130,18 +131,19 @@ export const Timesheet = ObjectSchema.create({
     }),
 
     total_bill_amount: Field.summary({
-      label: 'Amount to Bill',
+      label: 'Amount at Bill Rates',
       group: 'totals',
       requiredPermissions: [SeePrice.name],
       scale: 2,
       readonly: true,
       currencyConfig: { currencyMode: 'dynamic' },
+      description: 'The hours at the prices of their jobs, without those marked Not Billable. Whether the customer pays is up to the project and the job.',
       summaryOperations: {
         object: 'psa_time_entry',
         field: 'bill_amount',
         function: 'sum',
         relationshipField: 'psa_timesheet',
-        filter: { is_billable: true },
+        filter: { not_billable: false },
       },
     }),
 

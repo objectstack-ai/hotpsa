@@ -42,7 +42,7 @@ const decide = async (person: Person, sheet: string, action: 'approve' | 'reject
 /** Everything that is stored of a timesheet and its entries, without who last touched it. */
 const stored = async (sheet: string) => ({
   sheet: await app.database.query(`select status, owner_id, psa_project, period_start::text, period_end::text, notes, total_hours from psa_timesheet where id = '${sheet}'`),
-  entries: await app.database.query(`select id, psa_project, entry_date::text, hours, notes, is_billable from psa_time_entry where psa_timesheet = '${sheet}' order by id`),
+  entries: await app.database.query(`select id, psa_project, entry_date::text, hours, notes, not_billable from psa_time_entry where psa_timesheet = '${sheet}' order by id`),
 });
 
 /** Every way to add, change, move or take away hours that stand on `sheet`, or to change it. `own` is an entry of whoever tries. */
@@ -53,7 +53,7 @@ const ways = (who: Person, sheet: string, project: string, elsewhere: string, en
     'import an entry': () => who.user.call('POST', '/data/psa_time_entry/import', { format: 'json', rows: [line] }),
     'clone an entry': () => who.user.call('POST', `/data/psa_time_entry/${entry}/clone`, {}),
     'change the hours': () => patchEntry(who, entry, { hours: 12 }),
-    'change what is billable': () => patchEntry(who, entry, { is_billable: false }),
+    'change what is billable': () => patchEntry(who, entry, { not_billable: true }),
     'move an entry to another week': () => patchEntry(who, entry, { entry_date: dated('2026-03-12') }),
     'move an entry to another project': () => patchEntry(who, entry, { psa_project: elsewhere }),
     'delete an entry': () => who.user.call('DELETE', `/data/psa_time_entry/${entry}`),
@@ -347,11 +347,11 @@ describe('what comes back from the recycle bin while something else happens', ()
     expect(await app.database.query(`select id from psa_time_entry where psa_project = '${project}'`)).toEqual([]);
   });
 
-  test('its totals take the timesheet before the project', async () => {
+  test('its totals take the timesheet before the cost of the project', async () => {
     const { project, sheet, restore } = await given('Totals after it');
     let answer!: Promise<Answer>;
     await app.database.atOnce(async (database) => {
-      await database.query(`select id from psa_project where id = '${project}' for no key update`);
+      await database.query(`select id from psa_project_cost where psa_project = '${project}' for no key update`);
       answer = restore();
       await new Promise((done) => setTimeout(done, 1_500));
       expect((await stored(sheet)).entries, 'the entry is back').toHaveLength(2);

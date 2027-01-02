@@ -3,6 +3,8 @@
 import type { HookContext } from '@objectstack/spec/data';
 import type { HookApi } from '../objects/_hook-api.js';
 import { roundToCent } from './money.js';
+import { onlyState, refId } from './refs.js';
+import { jobOfHours } from './time_entry_job.js';
 
 /** What `time_entry_costing.hook.ts` does. */
 export async function costTimeEntry(ctx: HookContext): Promise<void> {
@@ -22,15 +24,9 @@ export async function costTimeEntry(ctx: HookContext): Promise<void> {
     err.userMessage = userMessage;
     return err;
   }
-  const HOURS_PER_DAY = 8;
-  function refId(value: unknown): string {
-    if (typeof value === 'string') return value;
-    if (value && typeof value === 'object' && typeof (value as Record<string, unknown>).id === 'string') {
-      return String((value as Record<string, unknown>).id);
-    }
-    return '';
-  }
   const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  /** An amount of money, rounded to the cent. Null when there is none. */
+  const amount = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : roundToCent(Number(v)));
   const api = ctx.api as HookApi | undefined;
   // Taken off a project that is being deleted: the platform keeps that project while it has timesheets, and says so.
   if (!api || ctx.referentialFieldClear === true) return;
@@ -40,18 +36,29 @@ export async function costTimeEntry(ctx: HookContext): Promise<void> {
   let stored = previous;
   const pick = (key: string): unknown => (key in input ? input[key] : stored[key]);
   const byPerson = Boolean(ctx.user?.id);
+  // The timesheet is being saved, and holds itself.
+  if (ctx.event === 'beforeUpdate' && onlyState(ctx)) return;
 
   const sheetId = refId(pick('psa_timesheet'));
   if (!sheetId) return;
   if (ctx.event === 'afterRestore') {
     // By now its timesheet is back too, or was there all along. One that was deleted in the same moment is not.
-    if (await api.object('psa_timesheet').findOne({ where: { id: sheetId }, fields: ['id'] })) return;
+    const back = await api.object('psa_timesheet').findOne({ where: { id: sheetId }, fields: ['id', 'status'] });
+    if (back) {
+      const entry = { ...previous, ...input, ...((ctx.result as object | null) ?? {}) } as Record<string, unknown>;
+      if (entry.timesheet_status !== back.status) await api.object('psa_time_entry').update({ id: String(entry.id), timesheet_status: back.status }, { where: { id: entry.id } });
+      return;
+    }
     throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE', reason: 'timesheet' });
+  }
+  if (ctx.event === 'beforeRestore' && refId(input.psa_project_job)
+    && !(await api.object('psa_project_job').findOne({ where: { id: refId(input.psa_project_job) }, fields: ['id'] }))) {
+    throw Object.assign(new Error(), { code: 'RECORD_LOCKED', reason: 'job_gone' });
   }
   const fromId = ctx.event === 'beforeUpdate' ? refId(previous.psa_timesheet) : '';
   const sheetIds = [sheetId, fromId].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
   // Holds the timesheet until this entry is saved, and writes nothing to it: a submission comes before it or after it.
-  // An entry that moves holds both, and then their projects. ⛔ In the order that `time_entry_turn.hook.ts` names.
+  // An entry that moves holds both. Then the projects. ⛔ In the order that `time_entry_turn.hook.ts` names.
   const held: Record<string, unknown>[] = [];
   for (const id of sheetIds) {
     held.push(...await api.object('psa_timesheet').find({
@@ -67,14 +74,18 @@ export async function costTimeEntry(ctx: HookContext): Promise<void> {
     throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE', reason: 'timesheet' });
   }
   const leaving = fromId !== sheetId ? held.find((one) => one.id === fromId) : undefined;
-  const projectIds = held.map((one) => refId(one.psa_project)).filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
-  if (projectIds.length > 1) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
+  // The project that the entry was on when this began counts too, if its timesheet has gone to another one since: the totals of its job there follow.
+  const projectIds = [...held, previous].map((one) => refId(one.psa_project)).filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
+  // The totals reach a job before its project, and whoever changes that job holds the project first. New hours wait for theirs until all of them are
+  // in (`time_entry_projects_turn`), so that imports over several projects take them in one order. Hours that come back are on no approved timesheet,
+  // so no job changes with them, and their totals follow later.
+  if (!['beforeInsert', 'beforeRestore'].includes(ctx.event) || projectIds.length > 1) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
   if (previous.id) {
     // While this waited, the entry may have moved to a timesheet that is not held here. Or its timesheet went to another
     // project, and where the entry is to move was found for the project before.
     const entry = await api.object('psa_time_entry').findOne({
       where: { id: previous.id },
-      fields: ['id', 'psa_timesheet', 'psa_project', 'owner_id', 'entry_date', 'hours', 'cost_rate', 'bill_rate'],
+      fields: ['id', 'psa_timesheet', 'psa_project', 'owner_id', 'entry_date', 'hours', 'psa_project_job', 'not_billable', 'cost_rate', 'bill_rate'],
     });
     const elsewhere = leaving !== undefined && refId(entry?.psa_project) !== refId(previous.psa_project);
     if (!entry || refId(entry.psa_timesheet) !== refId(previous.psa_timesheet) || elsewhere) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
@@ -135,49 +146,38 @@ export async function costTimeEntry(ctx: HookContext): Promise<void> {
     ), { params: { day, from, to } });
   }
 
-  let costRate = num(stored.cost_rate);
-  let billRate = num(stored.bill_rate);
-  // Another timesheet, or the same one on another project: cost and price are taken again there.
+  // The job, and with it price and cost, is taken again with another project, job or day, and with nothing else (rule 3).
   const moved = leaving !== undefined || refId(stored.psa_project) !== sheetProject;
-  if (ctx.event === 'beforeInsert' || moved) {
-    const projectId = refId(sheet.psa_project);
-    const person = refId(sheet.owner_id) || (ctx.user?.id ?? '');
-    const staffing = projectId && person
-      ? await api.object('psa_project_member').find({
-        where: { psa_project: projectId, person },
-        fields: ['id', 'rate_card', 'is_billable'],
-        top: 1,
-      })
-      : [];
-    if (staffing.length === 0) {
-      if (byPerson) {
-        const project = projectId
-          ? await api.object('psa_project').findOne({ where: { id: projectId }, fields: ['id', 'name'] })
-          : null;
-        throw Object.assign(refuse(
-          `Hours can only be booked by people staffed on the project${project?.name ? ` "${String(project.name)}"` : ''}. Ask its project manager to add you.`,
-          'FORBIDDEN',
-          403,
-        ), project?.name ? { reason: 'named', params: { project: String(project.name) } } : {});
-      }
-      costRate = 0;
-      billRate = 0;
-    } else {
-      const cardId = refId(staffing[0].rate_card);
-      const card = cardId
-        ? await api.object('psa_rate_card').findOne({ where: { id: cardId }, fields: ['id', 'cost_rate', 'bill_rate', 'unit'] })
-        : null;
-      const perUnit = card?.unit === 'day' ? HOURS_PER_DAY : 1;
-      costRate = card ? num(card.cost_rate) / perUnit : 0;
-      billRate = card && staffing[0].is_billable !== false ? num(card.bill_rate) / perUnit : 0;
-    }
-    input.cost_rate = roundToCent(costRate);
-    input.bill_rate = roundToCent(billRate);
-    costRate = roundToCent(costRate);
-    billRate = roundToCent(billRate);
-  }
-
+  const given = 'psa_project_job' in input ? refId(input.psa_project_job) : undefined;
+  const storedDay = typeof stored.entry_date === 'string' ? stored.entry_date.slice(0, 10) : '';
+  const again = ctx.event === 'beforeInsert' || moved || day !== storedDay || (given !== undefined && given !== refId(stored.psa_project_job));
+  let costRate = amount(stored.cost_rate);
+  let billRate = amount(stored.bill_rate);
   const hours = num(pick('hours'));
-  input.cost_amount = roundToCent(hours * costRate);
-  input.bill_amount = roundToCent(hours * billRate);
+  // Hours that were booked before a project was closed can be taken back, and no more are added.
+  const more = ctx.event === 'beforeUpdate' && hours > num(stored.hours);
+  if (again || more) {
+    const project = sheetProject ? await api.object('psa_project').findOne({ where: { id: sheetProject }, fields: ['id', 'name', 'status'] }) : null;
+    if (project && byPerson && !ctx.session?.isSystem && (project.status === 'closed' || project.status === 'cancelled')) {
+      throw Object.assign(new Error(), { code: 'RECORD_LOCKED', reason: `project_${project.status}`, params: { project: String(project.name ?? '') } });
+    }
+    if (again && project) {
+      // A job of the project before is none here.
+      const chosen = given ?? (refId(stored.psa_project) === sheetProject ? refId(stored.psa_project_job) : '');
+      const job = await jobOfHours(api, project, sheetOwner || (ctx.user?.id ?? ''), chosen, byPerson);
+      const card = job ? await api.object('psa_rate_card').findOne({ where: { id: refId(job.rate_card) }, fields: ['id', 'cost_rate'] }) : null;
+      costRate = amount(card?.cost_rate);
+      billRate = amount(job?.bill_rate);
+      input.psa_project_job = job ? job.id : null;
+      input.cost_rate = costRate;
+      input.bill_rate = billRate;
+    }
+  }
+  if (ctx.event === 'beforeInsert' || 'not_billable' in input) input.not_billable = input.not_billable === true;
+  // A copy, so that the job can sum its approved hours. `timesheet_state.hook.ts` keeps it in step.
+  input.timesheet_status = sheet.status;
+
+  // Without a cost the hours have none, which is not zero.
+  input.cost_amount = costRate === null ? null : roundToCent(hours * costRate);
+  input.bill_amount = roundToCent(hours * (billRate ?? 0));
 }

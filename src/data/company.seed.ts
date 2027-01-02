@@ -6,6 +6,7 @@ import { Contact } from '../objects/contact.object.js';
 import { Customer } from '../objects/customer.object.js';
 import { Person } from '../objects/person.object.js';
 import { Project } from '../objects/project.object.js';
+import { ProjectJob } from '../objects/project_job.object.js';
 import { ProjectMember } from '../objects/project_member.object.js';
 import { TimeEntry } from '../objects/time_entry.object.js';
 import { Timesheet } from '../objects/timesheet.object.js';
@@ -29,12 +30,12 @@ const people = defineSeed(Person, {
   records: [
     { user: GRETA, sees_cost: true },
     { user: FARAH, weekly_hours: 32, sees_cost: true },
-    { user: PRIYA, sees_cost: true },
-    { user: MARCUS },
-    { user: ANNA },
-    { user: ELENA },
-    { user: TOM },
-    { user: YUKI },
+    { user: PRIYA, usual_job: SENIOR, sees_cost: true },
+    { user: MARCUS, usual_job: ARCHITECT },
+    { user: ANNA, usual_job: SENIOR },
+    { user: ELENA, usual_job: ARCHITECT },
+    { user: TOM, usual_job: CONSULTANT },
+    { user: YUKI, usual_job: CONSULTANT },
   ],
 });
 
@@ -116,7 +117,7 @@ const projects = defineSeed(Project, {
 /**
  * Who works on a project, and the hours of each week: eight weeks from the oldest to the last one, Monday to Friday, then the Monday of this week.
  * A dash or an empty text is no hours. A week marked `?` waits for approval, and `!` was rejected.
- * Nobody is alone on a rate card in a project: its cost would tell what that person costs.
+ * Nobody is alone on a job: its cost would tell what that person costs.
  */
 const TEAM: { project: ProjectKey; person: string; responsibility: string; card: string; share: number; weeks: string[] }[] = [
   { project: 'clinic', person: PRIYA, responsibility: 'project_manager', card: SENIOR, share: 35,
@@ -170,10 +171,27 @@ const TEAM: { project: ProjectKey; person: string; responsibility: string; card:
   { project: 'route', person: YUKI, responsibility: 'consultant', card: CONSULTANT, share: 35,
     weeks: ['3 3 3 2 2', '4 3 2 3 2', '3 4 3 2 2', '2 3 2 - -', '', '', '', '', ''] },
 ];
-const BILLED: ProjectKey[] = ['clinic', 'hub', 'claims', 'intake', 'route'];
+/** The jobs of each project with their budget of hours. A job has an id of its own, because two projects can have jobs of the same name. */
+const JOBS: Record<ProjectKey, Record<string, number>> = {
+  clinic: { [SENIOR]: 250, [CONSULTANT]: 300 },
+  hub: { [ARCHITECT]: 600, [CONSULTANT]: 900 },
+  claims: { [ARCHITECT]: 260, [CONSULTANT]: 150 },
+  metering: { [SENIOR]: 160 },
+  practice: { [INTERNAL]: 400 },
+  grid: { [SENIOR]: 200, [CONSULTANT]: 320 },
+  intake: { [SENIOR]: 280 },
+  route: { [ARCHITECT]: 180, [CONSULTANT]: 90 },
+};
+const jobId = (project: string, card: string) => `demo_job_${project}_${card.split(' ')[0].toLowerCase()}`;
+const jobs = defineSeed(ProjectJob, {
+  externalId: 'id',
+  records: Object.entries(JOBS).flatMap(([project, cards]) => Object.entries(cards).map(([card, budget_hours]) => ({
+    id: jobId(project, card), psa_project: PROJECTS[project as ProjectKey], rate_card: card, budget_hours,
+  }))),
+});
 
 const staffed = TEAM.map(({ project, person, responsibility, card, share }) => ({
-  psa_project: PROJECTS[project], person, responsibility, rate_card: card, allocation_percent: share, is_billable: BILLED.includes(project),
+  psa_project: PROJECTS[project], person, responsibility, psa_project_job: jobId(project, card), allocation_percent: share,
 }));
 
 const staffing = defineSeed(ProjectMember, {
@@ -181,20 +199,20 @@ const staffing = defineSeed(ProjectMember, {
   records: staffed.filter(({ responsibility }) => responsibility !== 'project_manager'),
 });
 
-/** The app itself puts a project manager on the staffing, without a rate card. So each start writes these again, also over a change somebody made. */
+/** The app itself puts a project manager on the staffing, without a job. So each start writes these again, also over a change somebody made. */
 const managers = defineSeed(ProjectMember, {
   externalId: ['psa_project', 'person'],
   mode: 'update',
   records: staffed.filter(({ responsibility }) => responsibility === 'project_manager').map(({ responsibility: _, ...row }) => row),
 });
 
-const WEEKS = TEAM.flatMap(({ project, person, weeks }) => weeks.flatMap((text, i) => {
+const WEEKS = TEAM.flatMap(({ project, person, card, weeks }) => weeks.flatMap((text, i) => {
   if (!text) return [];
   const weeksAgo = weeks.length - 1 - i;
   const mark = text.startsWith('?') ? 'waits' : text.startsWith('!') ? 'rejected' : weeksAgo === 0 ? 'draft' : 'approved';
   return [{
     id: `demo_${mark}_${project}_${person.split(' ')[0].toLowerCase()}_${weeksAgo}`,
-    project, person, weeksAgo, approved: mark === 'approved',
+    project, person, job: jobId(project, card), weeksAgo, approved: mark === 'approved',
     hours: text.replace(/^[?!] /, '').split(' ').map((one) => (one === '-' ? 0 : Number(one))),
   }];
 }));
@@ -226,9 +244,8 @@ const WORK: Record<ProjectKey, string[]> = {
 
 const timeEntries = defineSeed(TimeEntry, {
   externalId: 'id',
-  records: WEEKS.flatMap(({ id, project, weeksAgo, hours }) => hours.flatMap((worked, day) => (worked === 0 ? [] : [{
-    id: `${id}_${day + 1}`, psa_timesheet: id, entry_date: fromMonday(day - 7 * weeksAgo), hours: worked,
-    is_billable: BILLED.includes(project), notes: WORK[project][day],
+  records: WEEKS.flatMap(({ id, project, job, weeksAgo, hours }) => hours.flatMap((worked, day) => (worked === 0 ? [] : [{
+    id: `${id}_${day + 1}`, psa_timesheet: id, psa_project_job: job, entry_date: fromMonday(day - 7 * weeksAgo), hours: worked, notes: WORK[project][day],
   }]))),
 });
 
@@ -241,5 +258,5 @@ const administrator: Seed = {
 
 /** In this order: of two that write the same rows, the second one comes later. */
 export const company = [
-  administrator, people, customers, contacts, projects, staffing, managers, timesheets, timesheetsApproved, timeEntries,
+  administrator, people, customers, contacts, projects, jobs, staffing, managers, timesheets, timesheetsApproved, timeEntries,
 ];

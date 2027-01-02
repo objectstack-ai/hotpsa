@@ -1,13 +1,19 @@
 // Copyright (C) 2027 ObjectStack AI LLC. AGPL-3.0-only.
 
 import { ObjectSchema, Field } from '@objectstack/spec/data';
+import { F } from '@objectstack/spec';
+import { SUBMISSION_STATUS_OPTIONS } from './_options.js';
 import { SeePeopleCost, SeePrice } from '../security/capabilities.js';
 
 /**
- * A day's hours in a timesheet, with the cost and the amount to bill they stand for.
+ * A day's hours in a timesheet, with the cost and the amount they stand for.
  *
- * A line names its project and date; its timesheet is found or created for it, and the
- * rates are copied once (`time_entry_costing.hook.ts`).
+ * A line names its project, its job there and its date; its timesheet is found or created for it. Cost and price are
+ * copied when it is first saved, and again when its project, job or date changes (`time_entry_costing.hook.ts`).
+ *
+ * The person says that an hour is not billable (`not_billable`). Whether it is, `is_billable` works out when it is read: the billing type of the
+ * project and the job have a say too, as they are now. So a change of either writes no hours, however many there are: the job sums the approved
+ * hours that are not marked, counts the sum only while it is billable itself, and the project adds up its jobs the same way.
  */
 export const TimeEntry = ObjectSchema.create({
   name: 'psa_time_entry',
@@ -19,7 +25,7 @@ export const TimeEntry = ObjectSchema.create({
 
   sharingModel: 'controlled_by_parent',
   nameField: 'entry_date',
-  highlightFields: ['psa_project', 'hours', 'is_billable'],
+  highlightFields: ['psa_project', 'psa_project_job', 'hours', 'is_billable'],
 
   fieldGroups: [
     { key: 'basic', label: 'Time Entry', icon: 'timer' },
@@ -31,6 +37,15 @@ export const TimeEntry = ObjectSchema.create({
       label: 'Project',
       group: 'basic',
       description: 'The project the hours are for. On a new line, the timesheet for this project and week is found or created for you.',
+    }),
+
+    psa_project_job: Field.lookup('psa_project_job', {
+      label: 'Job',
+      group: 'basic',
+      deleteBehavior: 'restrict',
+      dependsOn: ['psa_project'],
+      lookupFilters: [{ field: 'active', operator: 'eq', value: true }],
+      description: 'The job the hours are for. Filled in for you when you are on one job of the project. With several, choose one of yours.',
     }),
 
     entry_date: Field.date({
@@ -58,10 +73,28 @@ export const TimeEntry = ObjectSchema.create({
       max: 24,
     }),
 
-    is_billable: Field.boolean({
+    not_billable: Field.boolean({
+      label: 'Not Billable',
+      group: 'basic',
+      defaultValue: false,
+      description: 'Tick it when the customer does not pay for these hours, although they pay for the job.',
+    }),
+
+    is_billable: Field.formula({
       label: 'Billable',
       group: 'basic',
-      defaultValue: true,
+      returnType: 'boolean',
+      expression: F`record.not_billable != true && record.psa_project_job.is_billable == true && record.psa_project.billing_type != null && record.psa_project.billing_type != "non_billable"`,
+      description: 'Whether the customer pays for these hours: the billing type of the project, the job and the hours themselves all have to say so.',
+    }),
+
+    timesheet_status: Field.select({
+      label: 'Timesheet Status',
+      group: 'basic',
+      readonly: true,
+      hidden: true,
+      options: SUBMISSION_STATUS_OPTIONS,
+      description: 'The state of the timesheet, copied here so that a job can sum its approved hours.',
     }),
 
     notes: Field.textarea({ label: 'Notes', group: 'basic' }),
@@ -88,7 +121,7 @@ export const TimeEntry = ObjectSchema.create({
     }),
 
     bill_amount: Field.currency({
-      label: 'Amount to Bill',
+      label: 'Amount at Bill Rate',
       group: 'rates',
       requiredPermissions: [SeePrice.name],
       readonly: true,
@@ -99,6 +132,7 @@ export const TimeEntry = ObjectSchema.create({
   indexes: [
     { fields: ['psa_timesheet'] },
     { fields: ['psa_project'] },
+    { fields: ['psa_project_job'] },
     { fields: ['owner_id', 'entry_date'] },
     { fields: ['entry_date'] },
   ],

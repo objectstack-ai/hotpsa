@@ -28,13 +28,14 @@ import { TIME_POLICIES, TIME_RIGHTS } from './time.rights.js';
 /** Money. `bill`: what the customer pays. `cost`: what people cost. `project_cost`: what a project costs, and its margin. `expense`: what somebody paid. */
 const MONEY_FIELDS = {
   bill: [
-    'psa_rate_card.bill_rate',
+    'psa_rate_card.bill_rate', 'psa_project_job.bill_rate', 'psa_project_job.approved_at_price', 'psa_project_job.approved_amount',
     'psa_time_entry.bill_rate', 'psa_time_entry.bill_amount',
     'psa_timesheet.total_bill_amount',
-    'psa_project.planned_revenue', 'psa_project.billable_labor_amount',
+    'psa_project.planned_revenue', 'psa_project.original_contract_value', 'psa_project.billing_cap', 'psa_project.original_billing_cap',
+    'psa_project.jobs_approved_amount', 'psa_project.billable_labor_amount',
   ],
   cost: [
-    'psa_rate_card.cost_rate',
+    'psa_rate_card.cost_rate', 'psa_job_cost.budget_cost_rate',
     'psa_time_entry.cost_rate', 'psa_time_entry.cost_amount',
     'psa_timesheet.total_cost', 'psa_timesheet.project_cost',
   ],
@@ -90,7 +91,7 @@ export const ProjectMemberSet = {
 export const ProjectManagerSet = {
   name: 'psa_project_manager',
   label: 'Project Manager',
-  description: 'Opens and runs projects, staffs them at a rate card, and approves the team\'s timesheets and expenses. Reaches the projects they manage or are staffed on, with their prices. Sees cost and margin only of the projects they manage, and only with Sees Cost.',
+  description: 'Opens and runs projects, adds their jobs, puts people on them, and approves the team\'s timesheets and expenses. Reaches the projects they manage or are staffed on, with their prices. Sees cost and margin only of the projects they manage, and only with Sees Cost.',
   systemPermissions: [SeeExpenses.name, SeePrice.name, SeeProjectCost.name],
   objects: {
     ...exported({
