@@ -289,6 +289,30 @@ export const ACCESS: Record<string, ObjectAccess> = {
     change: { active: false },
   },
 
+  // Written by Correct Rate alone. People write prices into the reason, so it is closed like one.
+  psa_rate_change: {
+    fields: {
+      everyone: ['psa_project', 'psa_project_job', 'name', 'from_day', 'changed_by', 'entries', 'hours'],
+      price: ['rate_before', 'rate_after', 'reason'],
+    },
+    rights: {
+      member: { read: 'none' },
+      manager: { read: 'project' },
+      lead: { read: 'all' },
+      finance: { read: 'all' },
+    },
+    record: async ({ id, project, manager }) => {
+      // On a job of its own, which no hour is booked on. One for each project.
+      const [there] = (await manager.user.call('GET', `/data/psa_rate_change?filter=${encodeURIComponent(JSON.stringify({ psa_project: project }))}`)).data.records;
+      if (there) return there.id;
+      const spare = await manager.user.create('psa_project_job', { psa_project: project, name: 'Typed wrongly', bill_rate: 15, rate_card: await id(`select rate_card as id from psa_project_job where psa_project = '${project}' and name like '% job'`) });
+      expectOk(await manager.user.action('psa_project_job', 'correct_rate', { rate_before: 15, rate_after: 150, reason: '15 was typed for 150', hours: 0 }, spare.id), 'correct a rate');
+      return id(`select id from psa_rate_change where psa_project = '${project}'`);
+    },
+    values: async ({ project }) => ({ psa_project: project, rate_before: 1, rate_after: 2, reason: 'Made up' }),
+    change: { hours: 99 },
+  },
+
   // One row, which comes with the app. Its day is read-only for everybody: who may close time is in `closed-time.test.ts`.
   psa_settings: {
     fields: { everyone: ['name', 'closed_through', 'estimate_old_after'] },

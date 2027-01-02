@@ -37,6 +37,7 @@ export const ProjectJob = ObjectSchema.create({
   relatedLists: [
     { list: 'psa_project_member', columns: ['person', 'responsibility', 'allocation_percent', 'start_date', 'end_date'] },
     { list: 'psa_time_entry', columns: ['entry_date', 'owner_id', 'hours', 'is_billable', 'notes'] },
+    { list: 'psa_rate_change', columns: ['created_at', 'rate_before', 'rate_after', 'hours', 'reason', 'changed_by', 'from_day'] },
     '*',
   ],
 
