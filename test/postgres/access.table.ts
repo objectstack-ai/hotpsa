@@ -306,9 +306,19 @@ export const ACCESS: Record<string, ObjectAccess> = {
     },
     rights: {
       member: { read: 'own', create: true, edit: 'own', delete: true },
-      manager: { read: 'project', create: true, edit: 'own', delete: true },
-      lead: { read: 'all', create: true, edit: 'own', delete: true },
-      finance: { read: 'all', create: true, edit: 'own', delete: true },
+      // What is submitted or approved on the projects that they manage now. A change of manager is in `manager-change.test.ts`.
+      manager: {
+        read: 'project', create: true, edit: 'own', delete: true,
+        also: { readScope: 'org' },
+        only: [
+          { operation: 'select', using: 'owner_id == current_user.id' },
+          { operation: 'select', using: 'psa_project in current_user.psa_managed_project_ids && status in ["submitted", "approved"]' },
+          { operation: 'select', using: 'psa_project in current_user.psa_managed_project_ids && status == "rejected" && approver == current_user.id' },
+          { operation: 'select', using: 'true', positions: ['platform_admin'] },
+        ],
+      },
+      lead: { read: 'all', create: true, edit: 'own', delete: true, only: [{ operation: 'select', using: 'true' }] },
+      finance: { read: 'all', create: true, edit: 'own', delete: true, only: [{ operation: 'select', using: 'true' }] },
     },
     // Submitted, because that is when a project manager is asked for it.
     record: async ({ id, project, person }) => {

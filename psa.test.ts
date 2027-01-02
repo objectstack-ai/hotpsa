@@ -118,6 +118,16 @@ describe('time', () => {
     expect(a).toMatchObject({ cost_rate: 50, cost_amount: 200, bill_rate: 100, bill_amount: 400 });
   });
 
+  it('stands on whole weeks, which the app itself does not change either', async () => {
+    const made = (period_start: unknown) => stack.hooks.run('psa_timesheet', 'insert', { psa_project: project.id, owner_id: consultant.id, period_start }, { system: true });
+    for (const [given, monday, sunday] of [['2025-10-16', '2025-10-13', '2025-10-19'], [new Date('2025-10-26T00:00:00Z'), '2025-10-20', '2025-10-26']] as const) {
+      const { id } = (await made(given)) as Rec;
+      expect(await row('psa_timesheet', id)).toMatchObject({ period_start: monday, period_end: sunday });
+      await expect(stack.hooks.run('psa_timesheet', 'update', { id, period_end: monday }, { system: true })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+      expect(await row('psa_timesheet', id)).toMatchObject({ period_start: monday, period_end: sunday });
+    }
+  });
+
   it('is refused to someone not staffed on the project', async () => {
     await expect(bookDay('2026-03-04', 1, outsider)).rejects.toThrow();
   });

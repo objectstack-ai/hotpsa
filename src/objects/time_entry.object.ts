@@ -61,7 +61,7 @@ export const TimeEntry = ObjectSchema.create({
       required: false,
       storage: { notNull: true },
       deleteBehavior: 'cascade',
-      description: 'Filled in for you from the project and the date. Pick one only to book onto a timesheet with another period.',
+      description: 'Filled in for you from the project and the date. Pick one only to enter hours on a timesheet that you created for somebody else.',
     }),
 
     hours: Field.number({

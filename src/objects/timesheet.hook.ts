@@ -4,7 +4,7 @@ import type { Hook, HookContext } from '@objectstack/spec/data';
 import type { HookApi } from './_hook-api.js';
 
 /**
- * A timesheet's name, one per person, project and period, no time on a closed, cancelled or
+ * A timesheet's name, one per person, project and week, no time on a closed, cancelled or
  * locked project, and the decision left to the approver. Runs as the caller.
  */
 const timesheetStamps: Hook = {
@@ -27,16 +27,16 @@ const timesheetStamps: Hook = {
     },
     FORBIDDEN: { message: 'A timesheet is approved or rejected by its approver, from their Inbox, once it is submitted.', status: 403 },
     DUPLICATE_VALUE: {
-      message: 'There is already a timesheet for this project and period. Add the hours to that one.',
+      message: 'There is already a timesheet for this project and week. Add the hours to that one.',
       status: 409,
       params: ['timesheet'],
       reasons: {
-        named: { message: 'There is already a timesheet for this project and period: {{timesheet}}. Add the hours to that one.' },
-        keeps_their_own: { message: 'The person already has a timesheet for this project and period: {{timesheet}}. Only they and whoever created it enter hours there. Ask them to add the hours.' },
+        named: { message: 'There is already a timesheet for this project and week: {{timesheet}}. Add the hours to that one.' },
+        keeps_their_own: { message: 'The person already has a timesheet for this project and week: {{timesheet}}. Only they and whoever created it enter hours there. Ask them to add the hours.' },
       },
     },
   },
-  description: 'Fill an empty name, keep one timesheet per person, project and period, leave the decision to the approval, refuse a submission on a locked project, and take no timesheet onto a Closed or Cancelled project.',
+  description: 'Fill an empty name, keep one timesheet per person, project and week, leave the decision to the approval, refuse a submission on a locked project, and take no timesheet onto a Closed or Cancelled project.',
   handler: async (ctx: HookContext) => {
     function refuse(
       message: string,
@@ -75,7 +75,7 @@ const timesheetStamps: Hook = {
     const submitting = person && input.status === 'submitted' && previous.status !== 'submitted';
     const moving = ctx.event === 'beforeUpdate' && 'psa_project' in input && projectId !== refId(previous.psa_project);
     const cleared = 'name' in input && (typeof input.name !== 'string' || input.name.trim() === '');
-    const needsProject = ctx.event === 'beforeInsert' || 'psa_project' in input || 'period_start' in input || 'period_end' in input || cleared || submitting;
+    const needsProject = ctx.event === 'beforeInsert' || 'psa_project' in input || cleared || submitting;
     const project = projectId && needsProject
       ? await api.object('psa_project').findOne({ where: { id: projectId }, fields: ['id', 'name', 'status', 'time_entry_locked'] })
       : null;
@@ -107,8 +107,7 @@ const timesheetStamps: Hook = {
     if (project && periodStart) {
       const name = pick('name');
       let fill = typeof name !== 'string' || name.trim() === '';
-      if (!fill && ctx.event === 'beforeUpdate' && !('name' in input)
-        && ('psa_project' in input || 'period_start' in input || 'period_end' in input)) {
+      if (!fill && ctx.event === 'beforeUpdate' && !('name' in input) && 'psa_project' in input) {
         const day = (v: unknown): string => (typeof v === 'string' ? v.slice(0, 10) : '');
         const before = moving
           ? await api.object('psa_project').findOne({ where: { id: refId(previous.psa_project) }, fields: ['id', 'name'] })
@@ -132,7 +131,7 @@ const timesheetStamps: Hook = {
     }
 
     const owner = refId(pick('owner_id')) || (ctx.user?.id ?? '');
-    if (ctx.user?.id && owner && projectId && periodStart && (ctx.event === 'beforeInsert' || 'period_start' in input || 'psa_project' in input)) {
+    if (ctx.user?.id && owner && projectId && periodStart && (ctx.event === 'beforeInsert' || 'psa_project' in input)) {
       const others = await api.object('psa_timesheet').find({
         where: { owner_id: owner, psa_project: projectId, period_start: periodStart },
         fields: ['id', 'name', 'owner_id', 'entered_by'],
@@ -142,7 +141,7 @@ const timesheetStamps: Hook = {
       if (clash) {
         const clashName = typeof clash.name === 'string' && clash.name !== '' ? `: ${clash.name}` : '';
         throw Object.assign(refuse(
-          `There is already a timesheet for this project and period${clashName}. Add the hours to that one.`,
+          `There is already a timesheet for this project and week${clashName}. Add the hours to that one.`,
           'DUPLICATE_VALUE',
           409,
         ), clashName ? { reason: [refId(clash.owner_id), refId(clash.entered_by)].includes(ctx.user.id) ? 'named' : 'keeps_their_own', params: { timesheet: String(clash.name) } } : {});

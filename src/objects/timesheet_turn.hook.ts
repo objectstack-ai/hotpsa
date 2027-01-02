@@ -22,12 +22,12 @@ const timesheetTurn: Hook = {
       message: 'A timesheet is changed only by the person whose hours it holds. Its approver approves or rejects it from their Inbox.',
       status: 403,
       reasons: {
-        keeps_their_own: { message: 'Only the person and whoever created a timesheet delete it, or change its person, project or period. Ask them.' },
+        keeps_their_own: { message: 'Only the person and whoever created a timesheet delete it, or change its person or project. Ask them.' },
         own_hours: { message: 'Nobody approves a timesheet of their own, or one they created for somebody else. Ask another administrator, or reject it so that it can be submitted again.' },
       },
     },
     RECORD_LOCKED: {
-      message: 'This timesheet has been submitted, so its person, project and period cannot change.',
+      message: 'This timesheet has been submitted, so its person and project cannot change.',
       status: 409,
       reasons: {
         holds_hours: { message: 'The person of a timesheet with hours on it cannot change. Delete the timesheet, and create one for the other person.' },
@@ -37,7 +37,7 @@ const timesheetTurn: Hook = {
     },
     CONCURRENT_UPDATE: { message: 'This timesheet has just been changed somewhere else. Load it again, and repeat your change if it is still needed.', status: 409 },
   },
-  description: 'Leave a timesheet to its person, let only one change of it happen at a time, and keep person, project and period from its submission on.',
+  description: 'Leave a timesheet to its person, let only one change of it happen at a time, and keep person and project from its submission on.',
   handler: async (ctx: HookContext) => {
     function refId(value: unknown): string {
       if (typeof value === 'string') return value;
@@ -59,17 +59,16 @@ const timesheetTurn: Hook = {
       }
       return;
     }
-    const day = (value: unknown): unknown => (typeof value === 'string' ? value.slice(0, 10) : value ?? null);
-    const same: Record<string, (value: unknown) => unknown> = { owner_id: refId, psa_project: refId, period_start: day, period_end: day };
-    const another = Object.keys(same).some((key) => key in input && same[key](input[key]) !== same[key](previous[key]));
+    const KEPT = ['owner_id', 'psa_project']; // its days never change: `timesheet_period.hook.ts`
+    const another = KEPT.some((key) => key in input && refId(input[key]) !== refId(previous[key]));
     if (![refId(previous.owner_id), refId(previous.entered_by)].includes(ctx.user.id)) {
       const ADMIN_IDENTITIES = ['platform_admin', 'org_owner', 'org_admin'];
       if (!((ctx.session?.positions ?? []) as string[]).some((one) => ADMIN_IDENTITIES.includes(one))) throw Object.assign(new Error(), { code: 'FORBIDDEN' });
       if (another || ctx.event === 'beforeDelete') throw Object.assign(new Error(), { code: 'FORBIDDEN', reason: 'keeps_their_own' });
     }
     // Holds the timesheet until this change is saved, and both projects when it moves, or the one when its status changes. ⛔ In the order that `time_entry_turn.hook.ts` names.
-    const [held] = await api.object('psa_timesheet').find({ where: { id: previous.id }, fields: ['id', 'status', ...Object.keys(same)], lockRows: true });
-    if (!held || held.status !== previous.status || Object.keys(same).some((key) => same[key](held[key]) !== same[key](previous[key]))) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
+    const [held] = await api.object('psa_timesheet').find({ where: { id: previous.id }, fields: ['id', 'status', ...KEPT], lockRows: true });
+    if (!held || held.status !== previous.status || KEPT.some((key) => refId(held[key]) !== refId(previous[key]))) throw Object.assign(new Error(), { code: 'CONCURRENT_UPDATE' });
     const projectIds = [refId(held.psa_project), refId(input.psa_project)].filter((id, i, all) => id !== '' && all.indexOf(id) === i).sort();
     if (projectIds.length > 1 || (input.status !== undefined && input.status !== held.status)) for (const id of projectIds) await api.object('psa_project').find({ where: { id }, fields: ['id'], lockRows: true });
     if (ctx.event === 'beforeDelete') return;

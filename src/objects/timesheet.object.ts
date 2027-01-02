@@ -6,7 +6,7 @@ import { SUBMISSION_STATUS_OPTIONS } from './_options.js';
 import { SeePeopleCost, SeePrice } from '../security/capabilities.js';
 
 /**
- * One person's hours on one project for one period, submitted and approved as a unit.
+ * One person's hours on one project for one week, from Monday to Sunday, submitted and approved as a unit.
  * Only an approved timesheet counts toward the project's cost.
  */
 export const Timesheet = ObjectSchema.create({
@@ -16,7 +16,7 @@ export const Timesheet = ObjectSchema.create({
   icon: 'clock',
   color: 'orange',
   actionLayout: { record: { pinned: ['submit_timesheet', 'send_back'] } },
-  description: 'One person\'s hours on one project for one period, approved as a unit',
+  description: 'One person\'s hours on one project for one week, approved as a unit',
 
   sharingModel: 'private',
   userActions: { transfer: false },
@@ -63,8 +63,22 @@ export const Timesheet = ObjectSchema.create({
       description: "The project's record of cost, which sums the approved timesheets.",
     }),
 
-    period_start: Field.date({ label: 'Period Start', group: 'basic', required: true }),
-    period_end: Field.date({ label: 'Period End', group: 'basic', required: true }),
+    // `timesheet_period.hook.ts` makes these the Monday and the Sunday of one week, and refuses a change.
+    period_start: Field.date({
+      label: 'Period Start',
+      group: 'basic',
+      required: true,
+      uiReadonlyWhen: P`has(record.id) && record.id != null`,
+      description: 'A timesheet is always a whole week. Choose any day of the week, and it runs from Monday to Sunday.',
+    }),
+    period_end: Field.date({
+      label: 'Period End',
+      group: 'basic',
+      required: false,
+      storage: { notNull: true },
+      uiReadonly: true,
+      description: 'The Sunday of the week. Filled in for you.',
+    }),
 
     status: Field.select({
       label: 'Status',
@@ -173,13 +187,6 @@ export const Timesheet = ObjectSchema.create({
   },
 
   validations: [
-    {
-      name: 'timesheet_period',
-      type: 'script',
-      severity: 'error',
-      message: 'Period End must be on or after Period Start, and a timesheet covers at most 31 days.',
-      condition: P`has(record.period_start) && record.period_start != null && has(record.period_end) && record.period_end != null && (record.period_end < record.period_start || daysBetween(record.period_start, record.period_end) > 30)`,
-    },
     {
       name: 'timesheet_status_progression',
       type: 'state_machine',

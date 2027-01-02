@@ -1,0 +1,43 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+@theme {
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-fd-primary: #0f766e;
+  --color-brand: #0f766e;
+  --color-loss: #b3341f;
+  --color-tint: #eef5f3;
+  --color-fd-background: #ffffff;
+}
+.dark {
+  --color-fd-primary: #4fc3b6;
+  --color-brand: #4fc3b6;
+  --color-loss: #ff8f78;
+  --color-tint: #13201e;
+}
+
+.display {
+  font-stretch: 88%;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.03;
+  text-wrap: balance;
+}
+/* A screen of the app, drawn as the app draws it: always light. */
+.screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 10px;
+}
+.dark .screen { filter: brightness(0.92); }
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+/* A heading that a link leads to stands below the fixed bars. */
+.prose :is(h1, h2, h3, h4, h5, h6)[id] { scroll-margin-top: 7rem; }

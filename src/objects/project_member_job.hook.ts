@@ -10,7 +10,7 @@ import { checkStaffedJob } from '../logic/project_member_job.js';
 const projectMemberJob: Hook = {
   name: 'project_member_job',
   object: 'psa_project_member',
-  events: ['beforeInsert', 'beforeUpdate'],
+  events: ['beforeInsert', 'beforeUpdate', 'beforeRestore'],
   // After `project_staffing_turn`, which holds the project.
   priority: 90,
   runAs: 'system',
@@ -21,6 +21,16 @@ const projectMemberJob: Hook = {
       reasons: {
         inactive: { message: 'This job is no longer active, so nobody is put on it any more. Choose another job.' },
         not_in_people: { message: 'This person is not in People yet, so they cannot be put on a job. Ask a project director or a project accountant to add them there first.' },
+      },
+    },
+    // A row that comes back from the recycle bin, with the code of restored hours (`time_entry_costing.hook.ts`). A restore that is refused with
+    // VALIDATION_FAILED loses its sentence: objectstack-ai/objectstack#48178.
+    RECORD_LOCKED: {
+      message: 'The job of this staffing row has been deleted, so the row cannot be restored. Put the person on another job of the project.',
+      status: 409,
+      reasons: {
+        inactive: { message: 'The job of this staffing row is no longer active, so the row cannot be restored. Make the job active again first, or put the person on another job.' },
+        not_in_people: { message: 'This person is no longer in People, so they cannot be put back on a job. Ask a project director or a project accountant to add them there first.' },
       },
     },
   },
