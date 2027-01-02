@@ -336,7 +336,7 @@ test('entries that stood twice before the app was updated stay, and a cell that 
     `There are several time entries for this job on ${LAST}, so it is not clear which one to change. Delete all but one of them first.`]);
   for (const id of [first, `twice-${first}`]) {
     expect(said(await dan.user.call('PATCH', `${ENTRIES}/${id}`, { hours: 3 }))).toEqual([409, 'DUPLICATE_VALUE',
-      `There are several time entries on ${LAST} for Before job, from before HotPSA kept them in one. Delete all but one of them, or move them to other days. Then change the one that is left.`]);
+      `There are several time entries on ${LAST} for Before job, from before they were kept in one. Delete all but one of them, or move them to other days. Then change the one that is left.`]);
     expectOk(await dan.user.call('PATCH', `${ENTRIES}/${id}`, { hours: 4, notes: 'As it is' }), 'a note');
   }
   expectOk(await dan.user.call('DELETE', `${ENTRIES}/twice-${first}`), 'delete one');
