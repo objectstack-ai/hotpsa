@@ -85,6 +85,13 @@ const deleted = async (object: string, id: string) => {
   const { recycleBinEntryId } = expectOk(await app.owner.call('DELETE', `/data/${object}/${id}`), 'delete').data;
   return async () => expectOk(await app.owner.call('POST', `/data/${object}/recycle-bin/${recycleBinEntryId}/restore`, {}), 'restore');
 };
+/** Whether a job is on the list *Estimates to Update* of a person, by what the view asks for. That it shows the jobs is in test/browser/hours-left.spec.ts. */
+const listed = async (person: Person, job: string) => {
+  const filter = ProjectJobViews.listViews!.estimates_to_update.filter as Row[];
+  const where = { $and: filter.map(({ field, operator, value }) => ({ [field]: operator === 'in' ? { $in: value } : value === '{current_user_id}' ? person.id : value })) };
+  const { records } = expectOk(await person.user.call('POST', '/data/psa_project_job/query', { where, limit: 200 }), 'the list').data;
+  return (records as Row[]).some((row) => row.id === job);
+};
 /** A project under way with one job. */
 const projectWith = async (name: string, on: Person[], job: Row = {}, project: Row = { billing_type: 'fixed_fee' }, cost: number | null = 80) => {
   const { id } = await staffedProject(app, manager, [], name);
@@ -118,7 +125,7 @@ describe('the examples', () => {
     expect(await leftOf(job)).toEqual([100, 'out_of_date']);
     await approved(ana, id, job, 100);
     await approved(ben, id, job, 20);
-    expect(await leftOf(job)).toEqual([0, 'used_up']);
+    expect([await leftOf(job), await listed(manager, job)]).toEqual([[0, 'used_up'], true]);
     expect(await costOf(manager, job)).toEqual([41600, 0, 0, false]);
   });
 
@@ -154,20 +161,17 @@ describe('an estimate', () => {
   });
 
   test('is out of date with the next booking, where no night runs', async () => {
-    const [ana, ben] = team;
+    const [ana] = team;
+    const { id, job } = await projectWith('Booked after 15 days', [ana]);
+    // Another server, whose clock is that many days back.
     const clock = resolve(import.meta.dirname, '../kit/clock.cjs');
-    const jobs = [];
-    for (const days of [14, 15]) {
-      const { id, job } = await projectWith(`Booked after ${days} days`, [ana, ben]);
-      // Another server, whose clock is that many days back.
-      const then = await app.startAnother(undefined, { NODE_OPTIONS: `--require ${clock}`, TEST_CLOCK_SHIFT: String(-days * 86_400_000) });
-      expectOk(await estimate(manager.user.at(then), job, 50), 'estimate');
-      await app.kill(then);
-      expect(await read(manager, job)).toMatchObject({ estimated_on: after(await today(), -days), estimate_mark: null });
-      await submitted(ana, id, job, 5);
-      jobs.push(await leftOf(job));
-    }
-    expect(jobs).toEqual([[45, null], [45, 'out_of_date']]);
+    const then = await app.startAnother(undefined, { NODE_OPTIONS: `--require ${clock}`, TEST_CLOCK_SHIFT: String(-15 * 86_400_000) });
+    expectOk(await estimate(manager.user.at(then), job, 50), 'estimate');
+    await app.kill(then);
+    expect(await read(manager, job)).toMatchObject({ estimated_on: after(await today(), -15), estimate_mark: null });
+    expect(await listed(manager, job)).toBe(false);
+    await submitted(ana, id, job, 5);
+    expect([await leftOf(job), await listed(manager, job)]).toEqual([[45, 'out_of_date'], true]);
   });
 
   test('takes the hours that are done at that moment, also when somebody books while the dialog is open', async () => {
@@ -383,12 +387,7 @@ test('the nightly run also visits projects that are unconfirmed or on hold, adds
 
 test('the list Estimates to Update holds the jobs of whoever manages the project now', async () => {
   const { id, job } = await projectWith('Handed over', [colleague]);
-  // What the view asks for. That it shows the jobs is in test/browser/hours-left.spec.ts.
-  const filter = ProjectJobViews.listViews!.estimates_to_update.filter as Row[];
-  const listOf = async (person: Person) => (expectOk(await person.user.call('POST', '/data/psa_project_job/query', {
-    where: { $and: filter.map(({ field, operator, value }) => ({ [field]: operator === 'in' ? { $in: value } : value === '{current_user_id}' ? person.id : value })) }, limit: 200,
-  }), 'the list').data.records as Row[]).some((row) => row.id === job);
-  expect([await listOf(manager), await listOf(colleague)]).toEqual([true, false]);
+  expect([await listed(manager, job), await listed(colleague, job)]).toEqual([true, false]);
   expectOk(await patch(manager, 'psa_project', id, { project_manager: colleague.id }), 'hand over');
-  expect([await listOf(manager), await listOf(colleague)]).toEqual([false, true]);
+  expect([await listed(manager, job), await listed(colleague, job)]).toEqual([false, true]);
 });

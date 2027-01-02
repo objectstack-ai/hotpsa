@@ -157,12 +157,13 @@ describe('hours left', () => {
     return { id, job };
   };
   const estimate = (job: string, hours: number) => manager.user.action('psa_project_job', 'estimate_hours_left', { hours_left: hours }, job);
-  const submit = async (person: Person, entry: Answer) => patch(person, 'psa_timesheet', (await rowOf('psa_time_entry', (entry.data.record ?? entry.data).id)).psa_timesheet, { status: 'submitted' });
+  const sheetOf = async (entry: Answer) => (await rowOf('psa_time_entry', (entry.data.record ?? entry.data).id)).psa_timesheet as string;
+  const submit = (person: Person, sheet: string) => patch(person, 'psa_timesheet', sheet, { status: 'submitted' });
 
   test('example 22: 30 people save and submit 3 hours each at the same moment, and 10 of 100 are left', async () => {
     const all = [...team, ...await people(app, 24, 'psa_team_member')];
     const { id, job } = await estimated('Example 22', all);
-    await Promise.all(all.map(async (person) => expectOk(await submit(person, expectOk(await book(person, id, '2026-01-05', { hours: 3 }), 'book')), 'submit')));
+    await Promise.all(all.map(async (person) => expectOk(await submit(person, await sheetOf(expectOk(await book(person, id, '2026-01-05', { hours: 3 }), 'book'))), 'submit')));
     const { hours_left, estimate_mark } = await rowOf('psa_project_job', job);
     expect([Number(hours_left), estimate_mark]).toEqual([10, null]);
     // 90 × 80 wait for approval. None is approved yet, so the 10 left count at the usual cost.
@@ -174,7 +175,9 @@ describe('hours left', () => {
   test('are estimated while people submit: none of their hours is lost or counted twice', async () => {
     const { id, job } = await estimated('Estimated at once', team);
     const entries = await Promise.all(team.map((person) => book(person, id, '2026-01-12', { hours: 2 })));
-    expect(refusals([...entries, ...await Promise.all([...team.map((person, i) => submit(person, entries[i])), estimate(job, 50)])])).toEqual([]);
+    // Nothing else is asked from here on: the estimate has to meet the submissions.
+    const sheets = await Promise.all(entries.map((entry) => sheetOf(expectOk(entry, 'book'))));
+    expect(refusals(await Promise.all([...team.map((person, i) => submit(person, sheets[i])), estimate(job, 50)]))).toEqual([]);
     const now = await rowOf('psa_project_job', job);
     expect(Number(now.submitted_hours)).toBe(12);
     expect(Number(now.expected_hours)).toBe(Number(now.estimated_done_hours) + 50);
