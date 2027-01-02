@@ -17,7 +17,7 @@ app is called *Projects & Time*.
   project, which puts them on the staffing; a project cannot be Active without one.
 - **People**: who works here, their hours a week, and *Sees Cost*, which only a project accountant ticks. With it a project manager sees the cost and
   the margin of the projects they manage, and a project director those of every project.
-- **Cost of people**: what an hour of somebody costs, from a day on. Only a project accountant sees it. Hours take the cost of their day, and without one the usual cost of the job.
+- **Cost of people**: what an hour of somebody costs, from a day on. Of the positions, a project accountant alone sees it. Hours take the cost of their day, and without one the usual cost of the job.
 - **Rate cards**: the jobs that you sell, with the usual price and the usual cost of an hour. A job on a project starts with them. Hours keep the price and the cost they were booked at.
 - **Time**: book hours by project, job and day; the week's timesheet is created for you. The project manager approves it in
   the Inbox, and only approved time counts toward the project. Nobody approves their own. An approved timesheet can be sent back to its person, with a reason.

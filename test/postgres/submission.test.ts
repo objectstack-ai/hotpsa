@@ -294,7 +294,7 @@ describe('what comes back from the recycle bin', () => {
       expectOk(await patchSheet(admin, sheet, values), 'change');
       const answer = await restore('psa_time_entry', bin);
       expect([answer.status, answer.code, answer.message], JSON.stringify(values)).toEqual([409, 'RECORD_LOCKED',
-        'The timesheet of these hours now has another person, project or period, so they cannot be restored to it. Enter them again where they belong.']);
+        'The timesheet of these hours now has another person or project, so they cannot be restored to it. Enter them again where they belong.']);
       expect((await stored(sheet)).entries).toEqual([]);
       expectOk(await patchSheet(admin, sheet, { owner_id: team[2 + at].id, psa_project: project.id, ...week() }), 'change back');
       expectOk(await restore('psa_time_entry', bin), 'restore');

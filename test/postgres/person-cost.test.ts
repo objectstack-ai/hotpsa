@@ -92,6 +92,7 @@ describe('the cost of an hour', () => {
     expect(await change({ entry_date: '2026-02-01' })).toEqual(['person', 80, 800]);
     // The cost of that day is another one by now, and the entry keeps what it took.
     expectOk(await finance.user.call('PATCH', `${COSTS}/${february}`, { cost_rate: 85 }), 'another cost');
+    expect(await change({ hours: 12 })).toEqual(['person', 80, 960]);
     expect(await change({ hours: 1.5, notes: 'Shorter', not_billable: true })).toEqual(['person', 80, 120]);
     // Nobody writes it, and nothing that somebody sends along is kept.
     await finance.user.call('PATCH', `/data/psa_time_entry/${entry.id}`, { cost_source: 'none', cost_rate: 1, cost_amount: 1 });
@@ -114,6 +115,19 @@ describe('the cost of an hour', () => {
     expect(await costOf((await book(dan, id, '2026-02-04', 10)).id)).toEqual(['person', 0, 0]);
     // By hand: 40.15 × 1.5 = 60.225.
     expect(await costOf((await book(dan, id, '2026-03-04', 1.5)).id)).toEqual(['person', 40.15, 60.23]);
+    // The cost of an hour too: 80.335 is 80.34, and 80.34 × 1.5 = 120.51.
+    await addCost(dan, '2026-04-01', 80.335);
+    expect(await costOf((await book(dan, id, '2026-04-08', 1.5)).id)).toEqual(['person', 80.34, 120.51]);
+  });
+
+  test('is that of who worked it, and not of who enters it for them', async () => {
+    const [, , , dan] = team;
+    const { id } = await projectAt('For somebody else', [dan], 50);
+    const { id: owner } = await one(`select id from sys_user where email = '${app.owner.email}'`);
+    await addCost({ user: app.owner, id: owner }, '2026-01-01', 200);
+    const sheet = await app.owner.create('psa_timesheet', { psa_project: id, owner_id: dan.id, period_start: '2026-03-09', period_end: '2026-03-15' });
+    const entry = await app.owner.create('psa_time_entry', { psa_timesheet: sheet.id, psa_project: id, entry_date: '2026-03-11', hours: 2 });
+    expect(await costOf(entry.id)).toEqual(['person', 40.15, 80.3]);
   });
 });
 

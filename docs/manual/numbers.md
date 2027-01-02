@@ -4,11 +4,19 @@ How HotPSA gets from booked hours to the margin of a project, with an example.
 
 ## Cost
 
-Each hour has a cost: the **Usual Cost** of the rate card of its job. It is copied when the hours are booked. Changing the card later does not change them.
+The cost of an hour is found in this order, and a project accountant reads on the time entry, under **Cost Comes From**, which it was:
+
+1. **Person**: what the person costs on the day on which the hour was worked, from **Cost of People**.
+2. **Usual Cost**: that of the rate card of the job.
+3. **None**: neither is known. The hour then has no cost, which is not zero.
+
+It is copied when the hours are booked, and again when their project, job or day changes. Changing a cost later does not change them.
 
 **Labor Cost** of a project is the cost of its approved hours. Hours that are a draft, submitted or rejected are not in it. Nobody types it in.
 
 Hours that are not billable cost too.
+
+**Cost Incomplete** is ticked while submitted or approved hours have no cost. Labor cost and margin of the project are then empty, because a part is not the whole. [For the Project Accountant](project-accountant.md) says how to put it right.
 
 ## Margin
 
@@ -33,7 +41,6 @@ A project from the [demo company](../../README.md#run-it), with a fixed fee of $
 
 - **The work still to come.** While a project is running, its margin reads too high. A project on its first day shows nearly 100 %. Do not rely on it before the project ends. A forecast is being built.
 - **Expenses.** They are entered and approved, but they count neither in the cost nor in the margin.
-- **Different costs of people on one job.** Everybody on a job costs the same.
 - **Time and materials.** The margin is measured against the contract value there too, and not against the hours at their prices. What the approved billable hours are worth stands on the project as **Billable Labor**.
 
 ## Price

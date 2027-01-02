@@ -24,7 +24,7 @@ const timeEntryCosting: Hook = {
         project_closed: { message: '{{project}} is Closed, so no hours can be booked on it. Book them on an open project.' },
         project_cancelled: { message: '{{project}} is Cancelled, so no hours can be booked on it. Book them on an open project.' },
         job_gone: { message: 'The job of these hours has been deleted, so they cannot be restored. Enter them again on another job.' },
-        restored: { message: 'The timesheet of these hours now has another person, project or period, so they cannot be restored to it. Enter them again where they belong.' },
+        restored: { message: 'The timesheet of these hours now has another person or project, so they cannot be restored to it. Enter them again where they belong.' },
       },
     },
     CONCURRENT_UPDATE: {

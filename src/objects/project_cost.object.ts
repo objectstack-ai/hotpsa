@@ -27,7 +27,7 @@ export const ProjectCost = ObjectSchema.create({
   sharingModel: 'private',
   userActions: { transfer: false },
   nameField: 'name',
-  highlightFields: ['psa_project', 'project_manager', 'actual_labor_cost', 'gross_margin', 'gross_margin_percent', 'cost_incomplete'],
+  highlightFields: ['psa_project', 'project_manager', 'cost_incomplete', 'actual_labor_cost', 'gross_margin', 'gross_margin_percent'],
 
   fieldGroups: [
     { key: 'basic', label: 'Project', icon: 'briefcase' },
@@ -106,7 +106,7 @@ export const ProjectCost = ObjectSchema.create({
       requiredPermissions: [SeeProjectCost.name],
       readonly: true,
       expression: F`coalesce(record.entries_without_cost, 0) > 0`,
-      description: 'Ticked while submitted or approved hours have no cost, because neither the person nor the job has one. Cost and margin are empty until then.',
+      description: 'Ticked while submitted or approved hours have no cost, because neither the person nor the job has one. Cost and margin are empty while it is ticked.',
     }),
 
     actual_labor_cost: Field.currency({
